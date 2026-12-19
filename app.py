@@ -10,7 +10,7 @@ import json
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, Qt, QThread, QTimer, QUrl, Signal
+from PySide6.QtCore import QEvent, QSettings, Qt, QThread, QTimer, QUrl, Signal
 from PySide6.QtGui import QColor, QDesktopServices, QImage, QPainter, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
@@ -36,11 +36,12 @@ from PySide6.QtWidgets import (
 from analysis_cloud import analyze_cloud
 from analysis_local import analyze
 from brand import icon
-from dialogs import Notice, cloud_options, panel
+from dialogs import Notice, cloud_options, local_models, panel
 from dialogs import files as choose_files
 from imports import import_batch
 from interface import STYLE, DocumentRow, Picker, masthead, named
 from library import HOME, connect, export, ingest, pdf, search, tokens
+from models import APPLE, LLAMA, LM, OLLAMA, discover
 from performance import Metrics, duration
 from quality import backfill, confirm, transcribe, vision
 from updates import RELEASES, VERSION, download, latest
@@ -194,8 +195,17 @@ class Window(Organizer, QMainWindow):
             button("Seite prüfen …", self.edit_review),
             button("Handschrift lesen", self.read_ink),
         )
-        self.model = QLineEdit("gemma3:4b")
-        line(detail, QLabel("Ollama"), self.model)
+        self.settings = QSettings("Kambium", "Kambium")
+        self.local_provider = self.settings.value("local/provider", OLLAMA)
+        if self.local_provider not in (OLLAMA, APPLE, LM, LLAMA):
+            self.local_provider = OLLAMA
+        self.local_model = self.settings.value("local/model", "gemma3:4b")
+        self.model = QLabel()
+        self.model.setTextFormat(Qt.PlainText)
+        self.model.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        self.model.setMinimumWidth(115)
+        self.update_model_label()
+        line(detail, self.model, button("Modelle …", self.choose_models))
         line(
             detail,
             button("Seite analysieren", lambda: self.ai(True)),
@@ -517,9 +527,13 @@ class Window(Organizer, QMainWindow):
         if not self.current_review():
             self.statusBar().showMessage("Zuerst Bestand prüfen")
             return
-        key, n, model = self.row["doc"], self.row["number"], self.model.text().strip()
+        key, n, model = self.row["doc"], self.row["number"], self.local_model
         self.restore_page = True
-        self.start(lambda notify: transcribe(self.root, key, n, model, notify))
+        self.start(
+            lambda notify: transcribe(
+                self.root, key, n, model, notify, self.local_provider
+            )
+        )
 
     def edit_review(self):
         if not self.row:
@@ -789,6 +803,17 @@ class Window(Organizer, QMainWindow):
             return
         if tag:
             if (
+                Path(sys.executable)
+                .resolve()
+                .is_relative_to(Path.home() / "Applications" / "Kambium.app")
+            ):
+                Notice.information(
+                    self,
+                    "Update verfügbar",
+                    f"Kambium {tag} ist verfügbar. Für ein lokales Update Kambium beenden und Update.command im Projektordner öffnen.",
+                )
+                return
+            if (
                 Notice.question(
                     self,
                     "Update verfügbar",
@@ -861,15 +886,52 @@ class Window(Organizer, QMainWindow):
             )
         )
 
+    def update_model_label(self):
+        title = f"{self.local_provider} · {self.local_model}"
+        self.model.setText(title)
+        self.model.setToolTip(title)
+
+    def choose_models(self):
+        self.centralWidget().setEnabled(False)
+        self.statusBar().showMessage("Suche lokale Modelle …")
+        self.job = Job(lambda notify: discover())
+        self.job.finished.connect(self.show_models)
+        self.job.start()
+
+    def show_models(self):
+        self.centralWidget().setEnabled(True)
+        self.statusBar().clearMessage()
+        if self.job.error:
+            Notice.warning(self, "Lokale Modelle", self.job.error)
+            return
+        self.available_models = self.job.result
+        choice = local_models(self)
+        if choice:
+            self.local_provider, self.local_model = choice
+            self.settings.setValue("local/provider", self.local_provider)
+            self.settings.setValue("local/model", self.local_model)
+            self.update_model_label()
+            self.statusBar().showMessage(self.model.text())
+
     def ai(self, single):
         if not self.row:
             return
         r = self.row
-        model = self.model.text().strip()
+        model = self.local_model
+        self.stop.setText("Analyse stoppen")
+        self.stop.setEnabled(True)
+        self.stop.show()
+        self.restore_page = True
         self.start(
             lambda notify: (
                 analyze(
-                    self.root, r["doc"], model, r["number"] if single else None, notify
+                    self.root,
+                    r["doc"],
+                    model,
+                    r["number"] if single else None,
+                    notify,
+                    self.local_provider,
+                    QThread.currentThread().isInterruptionRequested,
                 )
                 or "Analyse abgeschlossen"
             )

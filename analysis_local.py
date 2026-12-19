@@ -3,6 +3,7 @@ import http.client
 import json
 
 from library import connect, pdf
+from models import OLLAMA, capabilities, generate
 from structure import resolve_pdf
 
 
@@ -28,13 +29,17 @@ def request(route, data):
         conn.close()
 
 
-def analyze(root, key, model, number=None, notify=lambda s: None):
-    if not model or "cloud" in model.lower():
-        raise ValueError("Lokales Modell wählen")
-    info = request("show", {"model": model})
-    if info.get("remote_host") or info.get("remote_model"):
-        raise ValueError("Nur lokale Modelle zulässig")
-    vision = "vision" in info.get("capabilities", [])
+def analyze(
+    root,
+    key,
+    model,
+    number=None,
+    notify=lambda s: None,
+    provider=OLLAMA,
+    cancelled=lambda: False,
+):
+    vision = capabilities(provider, model, request)
+    title = model if provider == OLLAMA else f"{provider} · {model}"
     db = connect(root)
     try:
         with pdf.open(resolve_pdf(root, db, key)) as doc:
@@ -42,10 +47,12 @@ def analyze(root, key, model, number=None, notify=lambda s: None):
                 "select rowid,number,body,model from pages where doc=? order by number",
                 (key,),
             ).fetchall():
+                if cancelled():
+                    return "Analyse gestoppt"
                 n = row["number"]
                 if number is not None and n != number:
                     continue
-                if number is None and row["model"] == model:
+                if number is None and row["model"] == title:
                     continue
                 notify(f"Lokale KI · Seite {n} / {len(doc)}")
                 if not vision and not row["body"].strip():
@@ -68,13 +75,13 @@ def analyze(root, key, model, number=None, notify=lambda s: None):
                             )
                         ).decode()
                     ]
-                result = request("generate", data)["response"].strip()
+                result = generate(provider, data, request)
                 if not result:
                     raise ValueError("Leere Modellantwort")
                 with db:
                     db.execute(
                         "update pages set notes=?,model=? where rowid=?",
-                        (result, model, row["rowid"]),
+                        (result, title, row["rowid"]),
                     )
     finally:
         db.close()

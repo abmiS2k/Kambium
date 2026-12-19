@@ -298,3 +298,81 @@ def files(parent, mode):
     result = dlg.selectedFiles() if dlg.exec() else []
     dlg.deleteLater()
     return result
+
+
+def local_models(parent):
+    from models import APPLE, LLAMA, LM, OLLAMA, local_name
+
+    dlg, layout = panel(parent, "Lokale Modelle", 545)
+    layout.addWidget(
+        label(
+            "Die Suche prüft Apple Intelligence und lokale Server auf diesem Mac. Es werden keine Dokumente gesendet oder Modelle heruntergeladen."
+        )
+    )
+    provider = Picker()
+    provider.addItems([APPLE, LM, LLAMA, OLLAMA])
+    model = Picker()
+    model.setSizeAdjustPolicy(Picker.AdjustToMinimumContentsLengthWithIcon)
+    model.setMinimumContentsLength(18)
+    status = label("")
+    details = label("")
+    for widget in (provider, model, status, details):
+        layout.addWidget(widget)
+    layout.addWidget(
+        label(
+            "Verwende nur vertrauenswürdige lokale Server ohne externe Weiterleitung. Die Bildanalyse übergibt auch Seitenbilder an das gewählte Bildmodell."
+        )
+    )
+    select = actions(dlg, layout, "Modell verwenden")
+
+    def state():
+        name = model.currentText()
+        host = provider.currentText()
+        known = parent.available_models.get(host, {})
+        select.setEnabled(local_name(name) and (name in known or host == OLLAMA))
+        if name in known:
+            mode = {
+                True: "Text und Bild · für Handschrift geeignet",
+                False: "Textanalyse",
+                None: "Bildfähigkeit wird beim Start geprüft",
+            }[known[name]]
+            status.setText(mode)
+        else:
+            status.setText(
+                "Kein Modell erkannt. "
+                + (
+                    "Name manuell eingeben oder Ollama starten."
+                    if host == OLLAMA
+                    else ""
+                )
+            )
+
+    def change(host):
+        model.clear()
+        model.setEditable(host == OLLAMA)
+        model.addItems(sorted(parent.available_models.get(host, {})))
+        if host == parent.local_provider and (
+            host == OLLAMA or model.findText(parent.local_model) >= 0
+        ):
+            model.setCurrentText(parent.local_model)
+        details.setText(
+            {
+                APPLE: "Ab macOS 26 mit aktivierter Apple Intelligence und verfügbarem Systemmodell.",
+                LM: "In LM Studio unter Developer den lokalen Server auf Port 1234 starten. Bereits installierte Modelle können bei Auswahl geladen werden.",
+                LLAMA: "llama-server mit einem lokalen Modell auf Port 8080 starten.",
+                OLLAMA: "Ollama auf Port 11434 starten. Installierte Modelle erscheinen in der Liste.",
+            }[host]
+        )
+        state()
+
+    model.currentTextChanged.connect(state)
+    provider.currentTextChanged.connect(change)
+    initial = (
+        parent.local_provider
+        if parent.available_models.get(parent.local_provider)
+        else next((p for p, m in parent.available_models.items() if m), APPLE)
+    )
+    provider.setCurrentText(initial)
+    change(initial)
+    if dlg.exec() and select.isEnabled():
+        return provider.currentText(), model.currentText().strip()
