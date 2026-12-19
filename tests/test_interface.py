@@ -21,6 +21,7 @@ class Interface(unittest.TestCase):
                     a.text() for m in win.findChildren(QMenu) for a in m.actions()
                 }
                 self.assertIn("Updates …", labels)
+                self.assertIn("Stapelverarbeitung …", labels)
                 self.assertIn("Ordner importieren …", labels)
                 self.assertTrue(win.tools.isHidden())
                 win.review_filter.setCurrentIndex(2)
@@ -53,23 +54,28 @@ class Interface(unittest.TestCase):
             dlg = app.activeModalWidget()
             try:
                 send = dlg.findChild(QPushButton, "primary")
-                key = next(
-                    b
-                    for b in dlg.findChildren(QLineEdit)
-                    if b.echoMode() == QLineEdit.Password
-                )
-                images, consent = dlg.findChildren(QCheckBox)
-                key.setText("test")
+                missing, images, consent = dlg.findChildren(QCheckBox)
                 states.append(send.isEnabled())
                 consent.click()
                 states.append(send.isEnabled())
                 images.click()
                 states.append(send.isEnabled())
+                consent.click()
                 dlg.findChildren(Picker)[0].setCurrentIndex(1)
-                states.append(bool(key.text()))
+                states.append(
+                    send.isEnabled()
+                    or images.isEnabled()
+                    or bool(dlg.findChildren(QLineEdit))
+                )
             finally:
                 dlg.reject()
 
         QTimer.singleShot(50, interact)
-        self.assertIsNone(cloud_options(None, dict(name="Demo", number=1, total=2)))
+        self.assertIsNone(
+            cloud_options(
+                None,
+                dict(name="Demo", number=1, total=2),
+                ("Name", {"a": ("A", True), "b": ("B", False)}),
+            )
+        )
         self.assertEqual(states, [False, True, False, False])

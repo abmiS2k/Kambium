@@ -4,7 +4,7 @@ import zipfile
 from pathlib import Path
 from unittest.mock import patch
 
-from analysis_cloud import analyze_cloud, generate
+from analysis_cloud import analyze_cloud
 from imports import import_batch, synchronize
 from library import connect, digest, export, search
 from quality import backfill
@@ -80,71 +80,119 @@ class Management(unittest.TestCase):
             (65, 1),
         )
 
-    @patch("analysis_cloud.post")
-    def test_cloud(self, post):
-        post.return_value = {
-            "status": "completed",
-            "output": [{"content": [{"type": "output_text", "text": "Lamellen"}]}],
-        }
-        analyze_cloud(
-            self.root,
-            self.key,
-            2,
-            "OpenAI",
-            "demo",
-            "dummy",
-            False,
-            print,
-            lambda: False,
-            lambda p, t: None,
-        )
-        self.assertEqual(post.call_count, 1)
-        payload = post.call_args.args[-1]
-        self.assertFalse(payload["store"])
-        self.assertNotIn("Holz.pdf", str(payload))
-        self.assertNotIn("input_image", str(payload))
-        self.assertEqual(search(self.db, "Lamellen")[2][0]["number"], 2)
-        self.assertEqual(
-            self.db.execute("select count(*) from pages where notes<>''").fetchone()[0],
-            1,
-        )
-        post.return_value = {
-            "candidates": [
-                {"finishReason": "STOP", "content": {"parts": [{"text": "Buche"}]}}
-            ]
-        }
-        analyze_cloud(
-            self.root,
-            self.key,
-            None,
-            "Google Gemini",
-            "demo",
-            "dummy",
-            True,
-            print,
-            lambda: post.call_count > 1,
-            lambda p, t: None,
-        )
-        self.assertEqual(post.call_count, 2)
-        self.assertIn("inlineData", post.call_args.args[-1]["contents"][0]["parts"][1])
-        self.assertEqual(search(self.db, "Buche")[2][0]["number"], 1)
+    @patch("analysis_cloud.session")
+    def test_cloud(self, session):
+        client = session.return_value.__enter__.return_value
+        client.account.return_value = "user"
+        client.models.return_value = {"demo": ("Demo", True)}
+        client.generate.return_value = "Lamellen"
 
-    @patch("analysis_cloud.post")
-    def test_no_leak(self, post):
-        with self.assertRaises(ValueError):
-            generate("Other", "demo", "dummy", "text", None)
-        (self.root / "pdf" / (self.key + ".pdf")).write_bytes(b"changed")
-        with self.assertRaises(ValueError):
+        def run(key, n, images, stop, missing=False):
+            return analyze_cloud(
+                self.root,
+                key,
+                n,
+                "user",
+                "demo",
+                images,
+                missing,
+                lambda x: None,
+                stop,
+                lambda p, t: None,
+            )
+
+        run(self.key, 2, False, lambda: False)
+        self.assertEqual(client.generate.call_count, 1)
+        self.assertNotIn("Holz.pdf", str(client.generate.call_args))
+        self.assertIsNone(client.generate.call_args.args[2])
+        self.assertEqual(search(self.db, "Lamellen")[2][0]["number"], 2)
+        client.generate.return_value = "Buche"
+        run(self.key, None, True, lambda: client.generate.call_count > 1)
+        self.assertTrue(client.generate.call_args.args[2])
+        self.assertEqual(search(self.db, "Buche")[2][0]["number"], 1)
+        client.generate.return_value = "Harz"
+        run(None, None, False, lambda: False, True)
+        self.assertEqual(client.generate.call_count, 65)
+        self.assertEqual(search(self.db, "Lamellen")[2][0]["number"], 2)
+
+    @patch("analysis_cloud.session")
+    def test_no_leak(self, session):
+        client = session.return_value.__enter__.return_value
+        client.account.return_value = "other"
+        client.models.return_value = {"demo": ("Demo", True)}
+
+        def run():
             analyze_cloud(
                 self.root,
                 self.key,
                 2,
-                "OpenAI",
+                "user",
                 "demo",
-                "dummy",
                 True,
+                False,
                 print,
                 lambda: False,
                 lambda p, t: None,
             )
-        post.assert_not_called()
+
+        with self.assertRaises(ValueError):
+            run()
+        client.account.return_value = "user"
+        (self.root / "pdf" / (self.key + ".pdf")).write_bytes(b"changed")
+        with self.assertRaises(ValueError):
+            run()
+        client.generate.assert_not_called()
+
+    def test_bulk(self):
+        from batch import run_pages, rebuild
+
+        with Sample() as d:
+            d.new_page().insert_text((40, 80), "Furnier")
+            d.save(self.source / "Extra.pdf")
+        self.batch()
+        progress = []
+
+        def run(stop):
+            return run_pages(
+                self.root,
+                None,
+                None,
+                "Test",
+                False,
+                lambda text, img: "Ergebnis",
+                lambda _: None,
+                stop,
+                lambda p, t: progress.append(p),
+                True,
+            )
+
+        run(lambda: len(progress) >= 2)
+        self.assertEqual(len(progress), 2)
+        run(lambda: False)
+        self.assertEqual(len(progress), 66)
+        self.assertEqual(progress[-1], 100)
+        self.assertEqual(
+            self.db.execute(
+                "select count(distinct doc) from pages where notes='Ergebnis'"
+            ).fetchone()[0],
+            2,
+        )
+        run(lambda: False)
+        self.assertEqual(len(progress), 66)
+        with self.db:
+            self.db.execute("insert into term_pairs values('test',1,'test','test')")
+        for stop in (True, False):
+            rebuild(self.root, print, lambda: stop, lambda p, t: None)
+            self.assertEqual(
+                self.db.execute(
+                    "select count(*) from term_pairs where doc='test'"
+                ).fetchone()[0],
+                int(stop),
+            )
+            self.assertEqual(
+                self.db.execute(
+                    "select count(*) from pages where pages match 'Ergebnis'"
+                ).fetchone()[0],
+                66,
+            )
+            self.assertTrue(search(self.db, "Furnier")[2])

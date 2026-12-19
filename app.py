@@ -935,32 +935,102 @@ class Window(Organizer, QMainWindow):
         if not QDesktopServices.openUrl(QUrl.fromLocalFile(str(path))):
             Notice.warning(self, "Bitte im Finder öffnen", str(path))
 
-    def cloud(self):
-        if not self.row:
-            Notice.information(self, "Cloud-Analyse", "Wähle zuerst eine PDF aus.")
-            return
-        key = self.row["doc"]
-        config = cloud_options(self, self.row)
-        if not config:
-            return
+    def begin_batch(self, run):
         self.restore_page = True
-        self.stop.setText("Analyse stoppen")
+        self.stop.setText("Stoppen")
         self.stop.setEnabled(True)
         self.stop.show()
-        self.bar.setRange(0, 100)
-        self.bar.setValue(0)
+        self.bar.setRange(0, 0)
         self.bar.show()
-        self.tools_toggle.setChecked(True)
+        self.time_left.setText("Vorbereitung …")
+        self.time_left.show()
         self.start(
-            lambda notify: analyze_cloud(
-                self.root,
-                key,
-                *config,
+            lambda notify: run(
                 notify,
                 QThread.currentThread().isInterruptionRequested,
                 self.measured.emit,
             )
         )
+
+    def bulk(self):
+        from dialogs import bulk_options
+        from batch import rebuild
+
+        choice = bulk_options(self)
+        if not choice:
+            return
+        task, missing = choice
+        if task == "review":
+            return self.check_library()
+        if task == "index":
+            return self.begin_batch(lambda *args: rebuild(self.root, *args))
+        if task == "cloud":
+            return self.cloud(True)
+        model, provider = self.local_model, self.local_provider
+        self.begin_batch(
+            lambda notify, stop, emit: analyze(
+                self.root, None, model, None, notify, provider, stop, emit, missing
+            )
+        )
+
+    def cloud(self, bulk=False, action="read"):
+        from account import link
+
+        self.centralWidget().setEnabled(False)
+        self.stop.setEnabled(True)
+        self.stop.setText("Abbrechen")
+        self.stop.show()
+        self.statusBar().showMessage(
+            "Im Browser bei ChatGPT anmelden …"
+            if action == "login"
+            else "ChatGPT-Konto prüfen …"
+        )
+        self.job = Job(
+            lambda notify: link(action, QThread.currentThread().isInterruptionRequested)
+        )
+        self.cloud_action = action
+        self.cloud_bulk = bulk
+        self.job.finished.connect(self.cloud_ready)
+        self.job.start()
+
+    def cloud_ready(self):
+        self.centralWidget().setEnabled(True)
+        self.stop.hide()
+        self.stop.setText("Import abbrechen")
+        self.statusBar().clearMessage()
+        if self.job.error:
+            Notice.warning(self, "ChatGPT", self.job.error)
+            return
+        if self.cloud_action == "logout":
+            self.statusBar().showMessage("ChatGPT-Konto getrennt")
+            return
+        if not self.job.result:
+            if (
+                Notice.question(
+                    self,
+                    "ChatGPT verknüpfen",
+                    "Mit deinem ChatGPT-Konto über Codex im Browser anmelden? Kambium verwendet eine separate Anmeldung. Dabei werden noch keine Seiten übertragen.",
+                )
+                == Notice.Yes
+            ):
+                self.cloud(self.cloud_bulk, "login")
+            return
+        if not self.cloud_bulk and self.row is None:
+            Notice.information(
+                self,
+                "Cloud-Analyse",
+                "Wähle eine PDF aus oder starte die Stapelverarbeitung unter Werkzeuge.",
+            )
+            return
+        row = None if self.cloud_bulk else self.row
+        config = cloud_options(self, row, self.job.result)
+        if config == "logout":
+            self.cloud(self.cloud_bulk, "logout")
+        elif config:
+            key = row["doc"] if row is not None else None
+            self.begin_batch(
+                lambda *args: analyze_cloud(self.root, key, *config, *args)
+            )
 
     def update_model_label(self):
         title = f"{self.local_provider} · {self.local_model}"
