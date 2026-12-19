@@ -130,6 +130,7 @@ def masthead(w, layout, button):
                 ("Quellen verwalten …", w.sources_dialog),
                 ("Quellen jetzt prüfen", lambda: w.sync(False)),
                 ("Bestand prüfen", w.check_library),
+                ("Stapelverarbeitung …", w.bulk),
                 None,
                 ("Lokale Modelle …", w.choose_models),
                 ("Cloud-Analyse …", w.cloud),

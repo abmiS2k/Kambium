@@ -39,7 +39,8 @@ Unter **Bibliothek → Organisieren** lassen sich PDFs nach Ordner, Quelle und T
 - **Bestand prüfen** arbeitet parallel mit Fortschritt und geschätzter Restzeit.
 - **Werkzeuge** ermöglicht das Entfernen mehrerer PDFs oder eines Ordners. [Auswirkungen auf Index und Quellen](docs/Handbuch.md#bibliothek-verwalten)
 - Einheitliche Dialoge für Import, Verwaltung, Dateiauswahl und Analyse.
-- [Optionale Cloud-Analyse](docs/Handbuch.md#cloud-analyse) mit OpenAI oder Google Gemini. Übertragung nur nach Bestätigung. Ohne API-Schlüssel bleiben die lokalen Funktionen verfügbar.
+- **Werkzeuge → Stapelverarbeitung** für lokale Analyse, Cloud-Analyse, Neuaufbau des Index und Bestandsprüfung aller PDFs.
+- [Cloud-Analyse](docs/Handbuch.md#cloud-analyse) mit ChatGPT über Codex, Modellauswahl aus der Liste und Freigabe pro Auftrag.
 
 ## Entwicklung
 

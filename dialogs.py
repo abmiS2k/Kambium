@@ -14,7 +14,6 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from analysis_cloud import MODELS
 from brand import draw
 from interface import Picker, named
 
@@ -101,75 +100,86 @@ def edit_value(parent, title, hint, text="", choices=None):
     return (box.currentText() if choices else box.text()), accepted
 
 
-def cloud_options(parent, r):
-    dialog, layout = panel(parent, "Cloud-Analyse", 530)
-    layout.addWidget(label(Path(r["name"]).name))
-    provider = Picker()
-    provider.addItems(list(MODELS))
-    model = QLineEdit(MODELS[provider.currentText()])
-    model.setPlaceholderText("Modell-ID")
-    layout.addWidget(label("Anbieter und Modell"))
-    layout.addWidget(provider)
+def cloud_options(parent, r, account):
+    from PySide6.QtWidgets import QPushButton
+
+    name, models = account
+    dlg, layout = panel(parent, "Cloud-Analyse", 545)
+    layout.addWidget(label(f"ChatGPT · {name}"))
+    logout = QPushButton("Konto trennen")
+    logout.clicked.connect(lambda: dlg.done(2))
+    layout.addWidget(logout)
+    model = Picker()
+    for code, (display, _) in models.items():
+        model.addItem(display, code)
+    layout.addWidget(label("Modell"))
     layout.addWidget(model)
-    secret = QLineEdit()
-    secret.setPlaceholderText("API-Schlüssel für diesen Auftrag")
-    secret.setEchoMode(QLineEdit.Password)
-    layout.addWidget(secret)
     extent = Picker()
-    extent.addItems(
-        [f"Aktuelle Seite · {r['number']}", f"Gesamte PDF · {r['total']} Seiten"]
-    )
+    if r is not None:
+        extent.addItem(f"Aktuelle Seite · {r['number']}", r["number"])
+        extent.addItem(f"Gesamte PDF · {r['total']} Seiten", None)
+    else:
+        total, pending = parent.db.execute(
+            "select count(*),count(*) filter(where coalesce(notes,'')='') from pages"
+        ).fetchone()
+        extent.addItem(f"Gesamte Bibliothek · {total} Seiten inkl. Normen", None)
     layout.addWidget(extent)
-    images = QCheckBox("Zusätzlich Seitenbilder mit sichtbaren Notizen senden")
+    missing = QCheckBox("Nur Seiten ohne gespeicherte Analyse")
+    missing.setChecked(r is None)
+    layout.addWidget(missing)
+    images = QCheckBox("Seitenbilder mit sichtbaren Notizen mitsenden")
     layout.addWidget(images)
     hint = label("")
     layout.addWidget(hint)
     consent = QCheckBox("Ich darf diese Inhalte übertragen und stimme zu.")
     layout.addWidget(consent)
-    ok = actions(dialog, layout, "Senden und analysieren")
+    ok = actions(dlg, layout, "Senden und analysieren")
 
     def update():
-        ok.setEnabled(
-            bool(consent.isChecked() and secret.text().strip() and model.text().strip())
-        )
+        ok.setEnabled(consent.isChecked())
 
     def reset():
         consent.setChecked(False)
-        data = (
-            "Text und Seitenbilder"
+        update()
+        missing.setVisible(extent.currentData() is None)
+        vision = models[model.currentData()][1]
+        images.setEnabled(vision)
+        if not vision:
+            images.setChecked(False)
+        content = (
+            "Text mit Ergänzungen und Seitenbilder"
             if images.isChecked()
             else "Text einschliesslich bestätigter Ergänzungen"
         )
-        n = r["total"] if extent.currentIndex() else 1
-        hint.setText(
-            f"{provider.currentText()} erhält {data}. Bis zu {n} kostenpflichtige Anfragen. Es gelten die Datenschutzbedingungen des Anbieters. Neue Ergebnisse ersetzen bisherige KI-Entwürfe pro Seite. Der Schlüssel wird nicht gespeichert."
+        n = (r["total"] if extent.currentIndex() else 1) if r is not None else total
+        if r is None and missing.isChecked():
+            n = pending
+        replace = (
+            "Bestehende Entwürfe bleiben erhalten."
+            if missing.isChecked() and extent.currentData() is None
+            else "Neue Ergebnisse ersetzen bisherige Entwürfe."
         )
-        update()
+        hint.setText(
+            f"OpenAI erhält {content}. Bis zu {n} Seiten. Es gelten die Datenschutzbedingungen und Nutzungslimits deines Codex-Tarifs. {replace}"
+        )
 
-    def provider_changed(name):
-        secret.clear()
-        model.setText(MODELS[name])
-        reset()
-
-    provider.currentTextChanged.connect(provider_changed)
+    model.currentIndexChanged.connect(reset)
     extent.currentIndexChanged.connect(reset)
     images.toggled.connect(reset)
-    model.textChanged.connect(reset)
-    secret.textChanged.connect(update)
+    missing.toggled.connect(reset)
     consent.toggled.connect(update)
     reset()
-    try:
-        if dialog.exec() and ok.isEnabled():
-            return (
-                None if extent.currentIndex() else r["number"],
-                provider.currentText(),
-                model.text().strip(),
-                secret.text().strip(),
-                images.isChecked(),
-            )
-    finally:
-        secret.clear()
-        dialog.deleteLater()
+    choice = dlg.exec()
+    if choice == 2:
+        return "logout"
+    if choice == 1 and ok.isEnabled():
+        return (
+            extent.currentData(),
+            name,
+            model.currentData(),
+            images.isChecked(),
+            missing.isChecked() and extent.currentData() is None,
+        )
 
 
 def confirm_removal(parent, detail, folder=None):
@@ -395,3 +405,57 @@ def glossary(parent):
             return table.currentItem().text(0)
     finally:
         dlg.deleteLater()
+
+
+def bulk_options(parent):
+    count, pages = parent.db.execute(
+        "select count(*),coalesce(sum(total),0) from documents"
+    ).fetchone()
+    if not count:
+        Notice.information(parent, "Stapelverarbeitung", "Importiere zuerst PDFs.")
+        return
+    dlg, layout = panel(parent, "Stapelverarbeitung", 545)
+    layout.addWidget(
+        label(
+            f"Gesamte Bibliothek · {count} PDFs · {pages} Seiten\nAlle Ordner und Normen, unabhängig von Suchfiltern."
+        )
+    )
+    task = Picker()
+    for key, name in [
+        ("local", "Lokal analysieren"),
+        ("cloud", "In der Cloud analysieren …"),
+        ("index", "Suchindex neu aufbauen"),
+        ("review", "Bestand prüfen"),
+    ]:
+        task.addItem(name, key)
+    layout.addWidget(task)
+    missing = QCheckBox("Nur Seiten ohne gespeicherte Analyse")
+    missing.setChecked(True)
+    layout.addWidget(missing)
+    hint = label("")
+    layout.addWidget(hint)
+    ok = actions(dlg, layout, "Starten")
+
+    def change():
+        job = task.currentData()
+        missing.setVisible(job == "local")
+        ok.setText("Weiter" if job == "cloud" else "Starten")
+        hint.setText(
+            {
+                "local": f"{parent.local_provider} · {parent.local_model}\nModellwechsel unter Werkzeuge → Lokale Modelle. "
+                + (
+                    "Vorhandene Entwürfe bleiben erhalten."
+                    if missing.isChecked()
+                    else "Neue Ergebnisse ersetzen vorhandene Entwürfe."
+                ),
+                "cloud": "Konto und Modell im nächsten Schritt wählen. Die Übertragung erfordert eine separate Zustimmung.",
+                "index": "Volltext und Fachbegriffe aus gespeicherten Texten neu indexieren. Ohne erneute OCR oder KI. Notizen und Analysen bleiben erhalten.",
+                "review": "Fehlende Seitenprüfungen ergänzen und auffällige Seiten anzeigen. Ohne KI.",
+            }[job]
+        )
+
+    task.currentIndexChanged.connect(change)
+    missing.toggled.connect(change)
+    change()
+    if dlg.exec():
+        return task.currentData(), missing.isChecked()
