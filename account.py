@@ -167,6 +167,7 @@ def selected_cli(location):
         candidates = (
             folder / name
             for folder in (
+                resources / "codex-cli" / "CodexCLI.app" / "Contents" / "MacOS",
                 resources,
                 resources / "bin",
                 resources / "app.asar.unpacked" / "bin",
@@ -193,7 +194,7 @@ def find_cli(
     if found and Path(found).is_absolute():
         return Path(found)
     for base in (applications, home / "Applications"):
-        for name in ("Codex.app", "ChatGPT.app"):
+        for name in ("ChatGPT.app", "Codex.app"):
             cli = selected_cli(base / name)
             if cli:
                 return cli

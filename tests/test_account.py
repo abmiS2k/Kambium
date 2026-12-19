@@ -125,3 +125,26 @@ class Discovery(unittest.TestCase):
             gui.parent.mkdir()
             gui.touch(mode=0o755)
             self.assertIsNone(find_cli(str(gui)))
+
+    def test_integrated_chatgpt(self):
+        from tempfile import TemporaryDirectory
+        from pathlib import Path
+        from account import find_cli
+
+        with TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            apps = home / "Applications"
+            app = apps / "ChatGPT.app"
+            resources = app / "Contents" / "Resources"
+            cli = resources / "codex-cli/CodexCLI.app/Contents/MacOS/codex"
+            cli.parent.mkdir(parents=True)
+            cli.touch(mode=0o755)
+            self.assertEqual(
+                find_cli(home=home, applications=apps, search=str(home)), cli
+            )
+            self.assertEqual(find_cli(str(app)), cli)
+            legacy = resources / "codex"
+            legacy.touch(mode=0o755)
+            self.assertEqual(find_cli(str(app)), cli)
+            cli.chmod(0o644)
+            self.assertEqual(find_cli(str(app)), legacy)

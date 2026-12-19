@@ -468,7 +468,7 @@ def codex_setup(parent):
     dlg, layout = panel(parent, "Codex einrichten", 540)
     layout.addWidget(
         label(
-            "Wähle die installierte App von OpenAI oder die ausführbare Codex CLI im Finder. Verwende nur eine vertrauenswürdige Originalinstallation."
+            "Wenn Codex in ChatGPT integriert ist, wähle im Finder ChatGPT.app. Kambium sucht darin nach der Codex CLI. Verwende nur eine vertrauenswürdige Originalinstallation."
         )
     )
     location = label("")
@@ -506,7 +506,7 @@ def codex_setup(parent):
 
     def pick():
         path, _ = QFileDialog.getOpenFileName(
-            dlg, "Codex.app oder codex auswählen", "/Applications"
+            dlg, "ChatGPT.app, Codex.app oder codex auswählen", "/Applications"
         )
         if path:
             show(path)
