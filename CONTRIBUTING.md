@@ -1,0 +1,14 @@
+# Entwicklung
+
+- **main** enthält veröffentlichungsfähige Änderungen. Nur von hier werden stabile Releases erstellt.
+- **develop** bündelt die geprüften Änderungen für die nächste Version.
+- **feature/** und **fix/** sind kurzlebige Arbeitsbranches ab develop. Änderungen per Pull Request nach develop übernehmen und nach erfolgreichem Merge den Arbeitsbranch löschen.
+
+## Freigabe
+
+1. Tests und Dokumentation anpassen. Keine PDFs, Bibliotheken, Zugangsdaten oder lokalen Modellgewichte ins Repository aufnehmen.
+2. Pull Request nach develop öffnen. Die automatischen Linux-Tests abwarten. Die Regeln sind im privaten Free-Tarif eine Arbeitsvereinbarung.
+3. Version in updates.py, README und Release-Hinweise aktualisieren. Pull Request von develop nach main erstellen. Tests und Apple-Silicon-Build prüfen. Per Merge-Commit integrieren und develop auf den Stand von main bringen.
+4. **Kambium macOS** auf main mit aktivierter Release-Option starten. Die Prüfsumme und die Update-Erkennung der letzten Version kontrollieren. Beide DMG-Namen bleiben für ältere Installationen erhalten.
+
+Der manuelle macOS-Workflow verbraucht GitHub-Actions-Kontingent. Für reine Entwicklung kann der Mac-Build auch lokal laufen. Hinweise dazu stehen im [Handbuch](docs/Handbuch.md).

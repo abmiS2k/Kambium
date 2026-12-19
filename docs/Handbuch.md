@@ -1,5 +1,7 @@
 # Handbuch für macOS
 
+Ab Version 0.7.0 gibt es [lokale Builds und eine Auswahl lokaler Modelle](Lokal.md).
+
 ## Wechsel von Werkblatt zu Kambium ab 0.4.1
 
 Laufende Importe abschliessen und Werkblatt beenden. Kambium.app aus Kambium.dmg in Programme ziehen. Die alte App wird wegen des neuen Namens nicht automatisch ersetzt. Beide Apps greifen auf dieselbe Bibliothek zu und sollten nie gleichzeitig laufen. Nach dem Prüfen der Bibliothek kann Werkblatt.app aus Programme entfernt werden. Den Datenordner in Application Support beibehalten.
@@ -48,7 +50,7 @@ Nach ausdrücklicher Zustimmung werden vollständige Antworten als KI-Entwurf mi
 
 PyMuPDF extrahiert Text und Wortpositionen. Bei grossen Bildflächen, fehlendem Text mit Grafikinhalt oder auffälligen Steuerzeichen nutzt die App eingebettete Tesseract-OCR auf Deutsch und Englisch. Kleine eingebettete Bilder, mehrspaltige Tabellen, getrennte Wörter und Handschrift können unvollständig sein. Bei einem lokalen Bildmodell wird die Seite einschliesslich Anmerkungen als Bild mitgegeben. Bei Ollama ist PDF-Text auf 10 000 Zeichen pro KI-Aufruf begrenzt. Modellantworten können Fehler enthalten. Zahlen und Normziffern am Original prüfen.
 
-Die lokale KI-Schnittstelle spricht nur mit Ollama unter 127.0.0.1:11434. Die lokale Analyse lehnt erkannte Cloud-Modelle ab. Eine externe Analyse wird ausschliesslich über den gesonderten Cloud-Dialog gestartet. Für strikt lokalen Betrieb in Ollama Cloud-Funktionen deaktivieren und das Gerät nach dem Download vom Netz trennen. Kein API-Schlüssel erforderlich. Die Suche nutzt SQLite FTS5 und Wortanfänge. Sie findet auch KI-Entwürfe, die getrennt vom Original angezeigt werden. Semantische Suche, Fachrechner und automatische Überprüfung der Antworten sind noch offen.
+Der Ollama-Adapter verwendet 127.0.0.1:11434. Alternativ stehen Apple Intelligence, LM Studio und llama.cpp zur Verfügung. Die lokale Analyse lehnt erkannte Cloud-Modelle ab. Eine externe Analyse wird ausschliesslich über den gesonderten Cloud-Dialog gestartet. Für strikt lokalen Betrieb in Ollama Cloud-Funktionen deaktivieren und das Gerät nach dem Download vom Netz trennen. Kein API-Schlüssel erforderlich. Die Suche nutzt SQLite FTS5 und Wortanfänge. Sie findet auch KI-Entwürfe, die getrennt vom Original angezeigt werden. Semantische Suche, Fachrechner und automatische Überprüfung der Antworten sind noch offen.
 
 ## Datenaustausch v1
 
