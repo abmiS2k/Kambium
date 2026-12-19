@@ -1,0 +1,121 @@
+# Handbuch für macOS
+
+## Wechsel von Werkblatt zu Kambium ab 0.4.1
+
+Laufende Importe abschliessen und Werkblatt beenden. Kambium.app aus Kambium.dmg in Programme ziehen. Die alte App wird wegen des neuen Namens nicht automatisch ersetzt. Beide Apps greifen auf dieselbe Bibliothek zu und sollten nie gleichzeitig laufen. Nach dem Prüfen der Bibliothek kann Werkblatt.app aus Programme entfernt werden. Den Datenordner in Application Support beibehalten.
+
+Für bereits installierte Versionen bleiben die macOS-Bundle-ID und der Bibliothekspfad erhalten. Das zweite Download-Archiv Werkblatt.dmg ist bytegleich und für die bisherige Updatefunktion vorgesehen. Neue Exporte tragen die Endung `.kambium`. Das Archivformat von `.werkblatt` bleibt erhalten.
+
+## Auf dem Mac starten
+
+Im Projektordner mit Python 3.12 für Apple Silicon und Internet für die Ersteinrichtung ausführen.
+
+```sh
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt certifi
+python prepare.py
+python app.py
+```
+
+Für eine lokale App mit Installationsabbild im Projektordner `./Build.command` starten. Nach den Tests erzeugt PyInstaller `dist/Kambium.app` und das Skript packt sie in `dist/Kambium.dmg`. Die Anwendung ist für lokale Entwicklung signiert. Apple-Notarisierung und Developer-ID-Signatur stehen aus.
+
+## Bibliothek verwalten
+
+Unter **Verwalten → PDFs entfernen** Dateien über die Kontrollkästchen auswählen. Der Filter sucht im Dateinamen und virtuellen Ordner. **Ordner entfernen** bezieht sich auf den aktuell gewählten Bibliotheksordner mit allen Unterordnern, unabhängig vom Suchbegriff. Direkt zugeordnete Importquellen werden pausiert.
+
+Das Entfernen löscht die Indexeinträge, Prüfungen, manuellen Ergänzungen und KI-Entwürfe. Es gibt keine Rückgängig-Funktion. Bei Bedarf vorher die Bibliothek exportieren. Originale, frühere Exporte und interne PDF-Kopien bleiben bestehen. Die automatische Quellenprüfung ignoriert entfernte Dateipfade, auch wenn sich der Inhalt ändert. Ein expliziter Neuimport der Datei oder eines übergeordneten Ordners hebt die Ausnahme für erfolgreich importierte Pfade auf. Ein neuer Dateipfad gilt als neue Quelle.
+
+**Bestand prüfen** arbeitet ausschliesslich an bisher ungeprüften Seiten. Die App erfasst den Index einmal und verteilt die Arbeit auf bis zu acht Prozesse. Abgeschlossene Blöcke bleiben bei einem Abbruch gespeichert. Die Restzeit ist eine Schätzung. Sind alle Seiten geprüft, werden nur noch die offenen Hinweise angezeigt.
+
+## Cloud-Analyse
+
+**Verwalten → Cloud-Analyse** oder **Seitenprüfung & KI → Cloud-Analyse** öffnen. Anbieter, Modell-ID und persönlichen API-Schlüssel angeben. Verfügbarkeit und Kosten hängen vom jeweiligen API-Konto ab. Den Schlüssel pro Auftrag eingeben. Er wird weder im Index noch im Export gespeichert.
+
+Standardmässig wird nur der erfasste Text der aktuellen Seite einschliesslich bestätigter Ergänzungen gesendet. Bei **Gesamte PDF** erfolgt je Seite eine separate Anfrage. Ohne Seitenbilder werden leere Seiten übersprungen. Optionale Seitenbilder enthalten auch sichtbare Anmerkungen. Dateipfade, das PDF-Archiv und die übrige Bibliothek werden nicht mitgesendet. Nur Dokumente mit entsprechender Berechtigung übermitteln. Die Datenverarbeitung beim Anbieter richtet sich nach dessen Bedingungen. OpenAI erhält die Option `store=false`.
+
+Nach ausdrücklicher Zustimmung werden vollständige Antworten als KI-Entwurf mit Anbieter und Modell gespeichert. Sie ersetzen bisherige Entwürfe pro Seite. Stopp wirkt zwischen Anfragen. Abgeschlossene Ergebnisse bleiben bei Fehler oder Abbruch erhalten und sind auch offline durchsuchbar. Die Originalseite bleibt massgebend. Handschrifterkennung, Import, Suche und Bestandsprüfung starten keine Cloud-Anfragen.
+
+## Bibliothek aufbauen
+
+1. Über **PDFs importieren** eine oder mehrere Dateien auswählen. Die Originale bleiben unverändert. Optionale Kopien und der Seitenindex liegen in `~/Library/Application Support/Werkblatt/`. Identische Dateien werden anhand von SHA-256 übersprungen.
+2. SIA-, DIN-, ISO- und SN_-Dateinamen werden als Normen vorbelegt. Die Auswahl oben links auf ein Dokument setzen und bei Bedarf **Typ ändern**. Zurück auf **Alle Dokumente** wechseln.
+3. **Klebstoffe** priorisiert Unterlagen, **Normen Klebstoffe** priorisiert Normen. Beide Gruppen zeigen die Anzahl Dokumente. Menü und Ergebnisse lassen sich über die Trennlinie verbreitern. Goldgelbe Markierungen liegen über der Vorschau.
+4. Optional Ollama für macOS installieren, lokale Verarbeitung in Ollama aktivieren und vorab `ollama pull gemma3:4b` ausführen. Ollama muss laufen. Für den ersten Versuch **Seite analysieren** auswählen. **PDF analysieren** überspringt bereits mit demselben Modell bearbeitete Seiten. Die Seitenanalyse kann mehrere Minuten dauern. Für einen erneuten Versuch auf einer Seite die Einzelanalyse verwenden.
+5. **Bibliothek exportieren** erzeugt eine unverschlüsselte Datei mit Endung `.kambium`. Sie enthält alle PDFs und KI-Entwürfe. Ausschliesslich auf eigene, vertrauenswürdige Geräte kopieren.
+
+## Technik und Grenzen
+
+PyMuPDF extrahiert Text und Wortpositionen. Bei grossen Bildflächen, fehlendem Text mit Grafikinhalt oder auffälligen Steuerzeichen nutzt die App eingebettete Tesseract-OCR auf Deutsch und Englisch. Kleine eingebettete Bilder, mehrspaltige Tabellen, getrennte Wörter und Handschrift können unvollständig sein. Bei einem lokalen Bildmodell wird die Seite einschliesslich Anmerkungen als Bild mitgegeben. Bei Ollama ist PDF-Text auf 10 000 Zeichen pro KI-Aufruf begrenzt. Modellantworten können Fehler enthalten. Zahlen und Normziffern am Original prüfen.
+
+Die lokale KI-Schnittstelle spricht nur mit Ollama unter 127.0.0.1:11434. Die lokale Analyse lehnt erkannte Cloud-Modelle ab. Eine externe Analyse wird ausschliesslich über den gesonderten Cloud-Dialog gestartet. Für strikt lokalen Betrieb in Ollama Cloud-Funktionen deaktivieren und das Gerät nach dem Download vom Netz trennen. Kein API-Schlüssel erforderlich. Die Suche nutzt SQLite FTS5 und Wortanfänge. Sie findet auch KI-Entwürfe, die getrennt vom Original angezeigt werden. Semantische Suche, Fachrechner und automatische Überprüfung der Antworten sind noch offen.
+
+## Datenaustausch v1
+
+ZIP mit manifest.json (Version, Dokumente, Prüfsumme des Index), library.sqlite (Tabellen documents und pages, UTF-8, FTS5) und pdf/&lt;sha256&gt;.pdf. Seitenzahlen beginnen bei 1. boxes enthält JSON-Listen aus Wort und vier normierten Koordinaten links, oben, rechts, unten nach Seitendrehung. KI-Entwürfe stehen in notes mit Modellbezeichnung in model. Vor dem künftigen Import müssen Pfade, Formatversion und Prüfsummen geprüft werden. Für die Windows-Anwendung ist kein Modell für die reine Indexsuche erforderlich.
+
+## Entwicklung
+
+`QT_QPA_PLATFORM=offscreen python -m unittest discover -s tests -v` verwendet synthetische PDFs. OCR-Sprachdaten vorab mit prepare.py laden. Abhängigkeiten vor Weitergabe lizenzrechtlich prüfen, insbesondere PyMuPDF (AGPL oder kommerzielle Lizenz), Qt/PySide6 und Tesseract-Sprachdaten aus tessdata_fast (Apache 2.0). Keine Nutzerdaten einchecken.
+
+## Ordnerimport ab 0.3.0
+
+**Ordner importieren** liest alle PDFs aus dem ausgewählten Hauptordner und seinen Unterordnern ein. Versteckte Dateien und Ordner, symbolische Links und die eigene Bibliothek werden ausgelassen. Der sichtbare Dokumentname enthält den Pfad ab dem Hauptordner. Identische PDFs behalten den zuerst importierten Namen. Eine geänderte Datei ersetzt nach erfolgreicher Verarbeitung die bisherige Fassung im aktiven Index. Alte lokale PDF-Kopien bleiben im Datenspeicher. KI-Entwürfe der alten Fassung werden nicht auf den neuen Inhalt übertragen. **Import abbrechen** beendet den Vorgang zwischen Seiten oder Dateien. Bereits abgeschlossene Dokumente bleiben erhalten. Einzelne Lesefehler stoppen den Stapel nicht.
+
+## Updates
+
+**Updates …** prüft auf ausdrücklichen Wunsch das neueste stabile GitHub-Release. Ohne angemeldete GitHub-CLI öffnet die App nach Bestätigung die private Release-Seite im Browser. Dort Versionsnummer vergleichen und bei Bedarf Kambium.dmg herunterladen.
+
+Optional mit der GitHub-CLI aus Homebrew und Anmeldung über `gh auth login` kann die App die Version selbst vergleichen, das DMG nach Bestätigung in Downloads speichern und die von GitHub gelieferte SHA-256-Prüfsumme prüfen. Kambium erhält keine eingebauten Zugangsdaten. Die Prüfung überträgt keine Bibliotheksinhalte. Die Prüfsumme ersetzt keine Apple-Notarisierung.
+
+Vor dem Ersetzen der App Kambium beenden, dann die neue App im Finder nach Programme ziehen und die alte Version ersetzen. Die Bibliothek liegt separat. Beim nächsten Start kann macOS erneut die Freigabe verlangen.
+
+### Bestehende Bibliothek übernehmen
+
+Laufende Importe zuerst abschliessen und die alte App beenden. Beim ersten Öffnen sichert Kambium den bisherigen Index als `vor-0.3.sqlite` im Bibliotheksverzeichnis, übernimmt die vorhandenen Dokumente und legt aus den bisherigen relativen Namen Ordner an. Für das Backup wird vorübergehend zusätzlicher Speicher benötigt. Version 0.2.0 speicherte keine vollständigen Quellpfade. Deshalb jeden bisherigen Hauptordner einmal erneut auswählen, das passende Ziel festlegen und die regelmässige Prüfung aktivieren. Identische Inhalte werden ohne neue OCR verknüpft. Die alte Version sollte danach nicht parallel verwendet werden.
+
+### Eigene Struktur und Quellen
+
+- **Ordner erstellen** legt unter der aktuellen Auswahl einen Ordner an. Mehrere Ebenen sind mit `Holz/Konstruktion` möglich. **Umbenennen** ändert den gesamten virtuellen Pfad, auch für zukünftige Zuordnungen. **PDF verschieben** ordnet die ausgewählte PDF einem Ordner zu. Die Suche im Ordner umfasst seine Unterordner. Der Finder bleibt unverändert.
+- Beim Import das Ziel auswählen. Der vorgeschlagene Hauptordner kann durch einen bestehenden Ordner ersetzt werden. Unterordner entstehen mit der ersten PDF. Ein Dokument mit identischem Inhalt hat nur einen Indexeintrag und eine virtuelle Ablage. Manuelle Zuordnungen behalten Vorrang.
+- **Lokale Kopie** bleibt ohne Quelllaufwerk nutzbar. **Am Originalort belassen** speichert nur Index, KI-Ergebnisse und Verweise. Bereits bestehende lokale Kopien bleiben bestehen. Bei fehlenden oder geänderten Originalen kann die Vorschau bis zur nächsten erfolgreichen Prüfung fehlen. Verknüpfte Dateien müssen auch für KI und Export erreichbar sein. Der Export enthält sämtliche PDFs, entfernt absolute Quellpfade und übernimmt die virtuelle Struktur.
+- **Quellen verwalten …** verwaltet die Prüfung bei geöffneter App. Standard sind 30 Minuten, 0 bedeutet nur manuell. **Quellen jetzt prüfen** prüft die aktivierten Quellen sofort. Während anderer Vorgänge wird der automatische Prüftermin übersprungen. Der Abgleich prüft Dateigrösse, Änderungszeiten und Dateikennung, bevor er betroffene Inhalte erneut liest. Die Anwendung ist während der Prüfung und Indexierung vorübergehend gesperrt. Ein abgebrochener Erstimport pausiert seine Quellen.
+- Eine fehlende Quelle oder im Finder entfernte Datei löst keine automatische Löschung aus. Umbenennungen im Finder können als zusätzliche Verknüpfung erkannt werden. Das Entfernen einer Quelle stoppt ihre Überwachung. Gespeicherte Dokumente und für Verknüpfungen benötigte Pfade bleiben erhalten. Bei neuem Inhalt am gleichen Pfad wird der vorherige Indexeintrag nur dann ersetzt, wenn keine weitere Datei darauf verweist.
+
+## Importgeschwindigkeit ab 0.3.1
+
+Kambium verteilt die Textextraktion und OCR auf eigene Prozesse. Die Einstellung **Automatisch** verwendet bis zu acht Prozesse und lässt rechnerisch zwei logische Kerne frei, wenn genug vorhanden sind. **Maximal** erlaubt bis zu zwölf Prozesse. **Reduziert** verwendet zwei, **Einzeln** deaktiviert parallele Verarbeitung. Die Auswahl gilt für diesen Import. Geplante Quellenprüfungen verwenden Automatisch. Einzelne einseitige Dokumente werden direkt verarbeitet.
+
+Die App verarbeitet auch Seiten desselben Dokuments gleichzeitig. Eine begrenzte Warteschlange verhindert das Laden eines gesamten grossen Skripts in den Arbeitsspeicher. Sehr grossformatige Pläne können weiterhin viel Arbeitsspeicher belegen. Bei hoher Speicherauslastung Reduziert wählen. Die OCR bleibt bei 190 dpi mit Deutsch und Englisch. Der Hauptprozess speichert die Ergebnisse in Seitenreihenfolge und bestätigt jede PDF erst nach erfolgreichem Abschluss. Die Fortschrittsanzeige nennt die nächste zu speichernde Seite und die seit Importbeginn verstrichenen Sekunden.
+
+Zum Wechsel aus einer laufenden älteren Version den Import regulär abschliessen oder in Kambium abbrechen und auf das Ende warten. Abgeschlossene PDFs bleiben erhalten. Nach der Installation denselben Ordner mit gleichem Ziel und gleicher Speicherart nochmals auswählen. Bei Abbruch beginnt die unvollständige PDF wieder auf Seite 1. Der manuelle Import prüft bei bereits bekannten Dateien zuerst die Dateikennung, Grösse und Zeitstempel und spart bei unveränderten Dateien die erneute Inhaltsprüfung. Bei der Wiederaufnahme die Option zur periodischen Prüfung erneut aktivieren, sofern gewünscht.
+
+## Dokumentansicht und Importbericht ab 0.3.2
+
+Jede PDF erscheint einmal in der Liste. Die Zähler für Unterlagen und Normen zählen Dokumente. Bei der Suche zeigt Kambium die am besten passende Seite an. Über das Seitenfeld und die Pfeile sind alle Seiten erreichbar, auch solche ohne Treffer. Das Menü Trefferseiten springt zu weiteren Fundstellen. **PDF öffnen** öffnet das vollständige PDF im Standardprogramm. Bei kopierten PDFs ist das die Bibliothekskopie mit internem Dateinamen. Bei Verknüpfungen ist es die Quelldatei. Änderungen im externen Programm können die geöffnete Datei ändern.
+
+Vor einem manuellen Import werden Seiten gezählt. Bekannte unveränderte Dateien und unlesbare PDFs zählen mit je einer Arbeitseinheit. Weitere PDFs zählen gemäss Seitenzahl. Prozentangaben beschreiben abgearbeitete Einheiten inklusive übersprungener Dateien und Fehler. 100 % erscheint erst am Ende. Die geschätzte Restzeit berücksichtigt für die aktuelle Datei deren bisheriges Tempo, für folgende Dateien den Gesamtschnitt. Sie kann bei wechselndem Scananteil stark schwanken. Format Minuten und Sekunden, ab einer Stunde zusätzlich Stunden.
+
+Am Ende des manuellen Imports erscheint der kopierbare Bericht. Er bleibt bis zum nächsten Import oder Schliessen der App über **Importbericht** zugänglich. Er enthält keine Dokumentnamen, Pfade oder PDF-Inhalte. Automatische Quellenprüfungen öffnen keinen Bericht. Die pro Seite gemessene Extraktionszeit umfasst Texterkennung und Wortpositionen. Zeiten paralleler Prozesse überlappen sich. Die Durchsatzmessung berücksichtigt die gesamte verstrichene Zeit einschliesslich Vorbereitung. Die durchschnittlich ausgelasteten Kerne sind das Verhältnis von CPU-Zeit der App samt beendeter Hilfsprozesse zu verstrichener Zeit.
+
+## Lastverteilung ab 0.3.3
+
+Beim Warten auf eine langsame Seite plant Kambium weitere Seiten aus derselben oder den folgenden PDFs ein. Die älteste noch ausstehende Aufgabe erhält Vorrang. Bei weiteren Dateien dient die Dateigrösse pro Seite als grober Hinweis auf mögliche Bilddaten. Die OCR-Entscheidung bleibt unverändert. Bei zwölf Prozessen stehen höchstens 24 Aufträge gleichzeitig zur Bearbeitung an. Einschliesslich bereits berechneter Ergebnisse umfasst der Puffer höchstens 192 Seiten. Die Speicherung folgt weiterhin der ursprünglichen Reihenfolge.
+
+## Qualitätsprüfung und Handschrift ab 0.4.0
+
+Bei neuen Importen prüft Kambium jede Seite automatisch. **Bestand prüfen** untersucht nach einem Update bisher ungeprüfte Seiten in der ganzen Bibliothek. Verknüpfte PDFs müssen verfügbar sein. Der Vorgang lässt sich abbrechen und später fortsetzen. Bereits vollständig geprüfte Dokumente bleiben erhalten. Die Prüfung verändert keine PDF.
+
+- **Prüfen · offen** zeigt mögliche Lücken sowie Stift- und Stempelmarkierungen. Hinweise entstehen bei fehlendem oder sehr kurzem Text, ungewöhnlichen Zeichen, geringer Bildauflösung und starkem Textverlust gegenüber der PDF-Textebene. Grafiken und Titelblätter können solche Hinweise auslösen. Die Prüfung kann fehlenden Text übersehen.
+- **Handschrift · offen** grenzt die Auswahl auf mögliche handschriftliche Ergänzungen ein. Kambium setzt die Stift- und Stempelmarkierungen einer Seite zu einem separaten Bild zusammen. Apple Vision versucht lokal, den Text zu lesen. Auch Skizzen oder normale Stempel können hier auftauchen. Im Menü der Trefferseiten lässt sich zwischen Fundstellen wechseln.
+- **Handschrift lesen** erzeugt bei Bedarf einen neuen Vorschlag mit dem im Feld eingetragenen lokalen Ollama-Bildmodell, beispielsweise gemma3:4b. Dieses muss bereits installiert und Ollama gestartet sein. Ohne separate Stift- oder Stempelmarkierungen verarbeitet es die ganze Seite. So lassen sich auch fest ins Seitenbild eingebettete Ergänzungen gezielt untersuchen. Vorhandene Vorschläge werden bei Erfolg ersetzt.
+- **Seite prüfen …** zeigt den erfassten Text und ein Feld für die Ergänzung. Zahlen, Einheiten und Fachbegriffe mit dem Original vergleichen. Nur bestätigte Ergänzungen fliessen zusätzlich in den Suchindex ein. Leeres Bestätigen schliesst einen Hinweis ohne Ergänzung und entfernt eine frühere Ergänzung. Die normale Texterkennung und bestehende KI-Notizen bleiben unabhängig davon erhalten. Für manuell ergänzte Wörter liegen keine exakten Markierungspositionen vor.
+- **Noch ungeprüft** zeigt Seiten ohne technische Prüfung. **Bestätigt** zeigt manuell geprüfte Seiten. Mit **Alle Seiten** lässt sich der Filter wieder aufheben.
+
+Der Mac-Build kompiliert Vision.swift mit dem macOS SDK. Bei direktem Python-Start ohne kompiliertes Hilfsprogramm bleiben betroffene Seiten zur manuellen Prüfung offen.
+
+## Oberfläche ab 0.5.0
+
+Mit **⌘F** springst du ins Suchfeld. Mit der Eingabetaste startest du die Suche. Über **Importieren** wählst du einen Ordner oder einzelne PDFs aus. **Verwalten** enthält die Ordnerverwaltung, Quellenprüfung, den Export und die Updates. Das private Repository ist jetzt unter `abmiS2k/Kambium` erreichbar.
+
+Links kannst du die Bibliothek filtern und zwischen Unterlagen und Normen umschalten. **Seitenprüfung & KI** öffnet die Werkzeuge für den aktuellen Fund. Bei einem Prüffilter öffnet sich dieser Bereich automatisch. **Vollansicht** blendet die Seitenleiste aus. Mit **Esc** kehrst du zurück.

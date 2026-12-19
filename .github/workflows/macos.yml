@@ -13,17 +13,18 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
           architecture: arm64
       - run: ./Build.command
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: Kambium-Apple-Silicon
           path: dist/Kambium.dmg
           if-no-files-found: error
+          retention-days: 7
 
   release:
     if: inputs.release && github.ref == 'refs/heads/main'
@@ -32,10 +33,10 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           name: Kambium-Apple-Silicon
           path: package
@@ -48,4 +49,4 @@ jobs:
           # Werkblatt through 0.4.0 requests this exact asset name and checksum.
           cp package/Kambium.dmg package/Werkblatt.dmg
           sha256sum package/*.dmg
-          gh release create "v$version" package/Kambium.dmg package/Werkblatt.dmg --target "$GITHUB_SHA" --title "Kambium $version für Apple Silicon" --notes "Neue Kambium-Oberfläche mit App-Symbol, kompakter Suche und aufklappbarer Seitenprüfung. Laufende Importe abschliessen, die bisherige App beenden und Kambium.app nach Programme ziehen. Beide DMGs enthalten dieselbe App. Die Bibliothek bleibt erhalten. Entwicklerversion ohne Apple-Notarisierung."
+          gh release create "v$version" package/Kambium.dmg package/Werkblatt.dmg --target "$GITHUB_SHA" --title "Kambium $version für Apple Silicon" --notes "Parallele Bestandsprüfung, Bibliotheksverwaltung, einheitliche Dialoge und optionale Cloud-Analyse. Laufende Importe abschliessen, die bisherige App beenden und Kambium.app nach Programme ziehen. Beide DMGs enthalten dieselbe App. Die Bibliothek bleibt erhalten. Entwicklerversion ohne Apple-Notarisierung."

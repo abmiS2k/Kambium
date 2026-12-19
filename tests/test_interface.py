@@ -17,7 +17,9 @@ class Interface(unittest.TestCase):
                 win.show()
                 app.processEvents()
                 self.assertFalse(win.windowIcon().isNull())
-                labels = {a.text() for m in win.findChildren(QMenu) for a in m.actions()}
+                labels = {
+                    a.text() for m in win.findChildren(QMenu) for a in m.actions()
+                }
                 self.assertIn("Updates …", labels)
                 self.assertIn("Ordner importieren …", labels)
                 self.assertTrue(win.tools.isHidden())
@@ -33,3 +35,37 @@ class Interface(unittest.TestCase):
             finally:
                 win.close()
             self.assertFalse(win.fit_timer.isActive())
+
+    def test_cloud_consent(self):
+        from PySide6.QtCore import QTimer
+        from PySide6.QtWidgets import QCheckBox, QLineEdit, QPushButton
+        from dialogs import cloud_options
+        from interface import Picker
+
+        app = QApplication.instance() or QApplication([])
+        states = []
+
+        def interact():
+            dlg = app.activeModalWidget()
+            try:
+                send = dlg.findChild(QPushButton, "primary")
+                key = next(
+                    b
+                    for b in dlg.findChildren(QLineEdit)
+                    if b.echoMode() == QLineEdit.Password
+                )
+                images, consent = dlg.findChildren(QCheckBox)
+                key.setText("test")
+                states.append(send.isEnabled())
+                consent.click()
+                states.append(send.isEnabled())
+                images.click()
+                states.append(send.isEnabled())
+                dlg.findChildren(Picker)[0].setCurrentIndex(1)
+                states.append(bool(key.text()))
+            finally:
+                dlg.reject()
+
+        QTimer.singleShot(50, interact)
+        self.assertIsNone(cloud_options(None, dict(name="Demo", number=1, total=2)))
+        self.assertEqual(states, [False, True, False, False])

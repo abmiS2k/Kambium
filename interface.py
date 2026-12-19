@@ -52,6 +52,14 @@ QStatusBar::item {border:0}
 QCheckBox {spacing:6px}
 QProgressBar {border:0;background:#e4ebe3;max-height:7px;border-radius:3px}
 QProgressBar::chunk {background:#157047;border-radius:3px}
+QDialog {background:#fffefa}
+QDialog QListWidget,QFileDialog QListView,QFileDialog QTreeView {border:1px solid #d8ddd4;background:white;border-radius:7px;padding:5px}
+QDialog QListWidget::item {padding:8px}
+QDialog QListWidget::item:selected,QFileDialog QTreeView::item:selected {background:#deede2;color:#153e2b}
+QDialog QPushButton#primary:disabled {background:#dee6df;color:#53695a;border-color:#d2dbd0}
+QDialog QPushButton#danger {background:#963d2c;color:white;border:1px solid #963d2c}
+QDialog QPushButton#danger:disabled {background:#efece6;color:#867b72;border-color:#ded9d0}
+QDialog QDialogButtonBox QPushButton {min-width:85px}
 QToolTip {background:#153e2b;color:white;padding:4px}
 """
 
@@ -116,11 +124,14 @@ def masthead(w, layout, button):
                 ("Ordner erstellen …", lambda: w.edit_folder(False)),
                 ("Ordner umbenennen …", lambda: w.edit_folder(True)),
                 ("PDF verschieben …", w.move_pdf),
+                ("PDFs entfernen …", w.discard),
+                ("Ordner entfernen …", lambda: w.discard(True)),
                 None,
                 ("Quellen verwalten …", w.sources_dialog),
                 ("Quellen jetzt prüfen", lambda: w.sync(False)),
                 ("Bestand prüfen", w.check_library),
                 None,
+                ("Cloud-Analyse …", w.cloud),
                 ("Bibliothek exportieren …", w.save),
                 ("Updates …", w.check_updates),
             ],

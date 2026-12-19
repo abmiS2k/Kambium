@@ -16,15 +16,12 @@ from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
     QComboBox,
-    QDialog,
-    QFileDialog,
     QHBoxLayout,
     QLabel,
     QLineEdit,
     QListWidget,
     QListWidgetItem,
     QMainWindow,
-    QMessageBox,
     QPlainTextEdit,
     QProgressBar,
     QPushButton,
@@ -36,8 +33,11 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from analysis_cloud import analyze_cloud
 from analysis_local import analyze
 from brand import icon
+from dialogs import Notice, cloud_options, panel
+from dialogs import files as choose_files
 from imports import import_batch
 from interface import STYLE, DocumentRow, Picker, masthead, named
 from library import HOME, connect, export, ingest, pdf, search, tokens
@@ -60,6 +60,8 @@ class Job(QThread):
         except Exception as e:
             self.error = str(e) or type(e).__name__
             self.result = ""
+        finally:
+            self.fn = None
 
 
 from organizer import Organizer, options
@@ -175,7 +177,7 @@ class Window(Organizer, QMainWindow):
         self.list.setTextElideMode(Qt.ElideMiddle)
         self.list.currentRowChanged.connect(self.show_page)
         side.addWidget(self.list, 2)
-        self.tools_toggle = QPushButton("Seitenprüfung && lokale KI")
+        self.tools_toggle = QPushButton("Seitenprüfung && KI")
         self.tools_toggle.setIcon(icon("up"))
         self.tools_toggle.setCheckable(True)
         side.addWidget(self.tools_toggle)
@@ -199,6 +201,7 @@ class Window(Organizer, QMainWindow):
             button("Seite analysieren", lambda: self.ai(True)),
             button("PDF analysieren", lambda: self.ai(False)),
         )
+        detail.addWidget(button("Cloud-Analyse …", self.cloud))
         side.addWidget(self.tools)
         self.tools.hide()
         self.tools_toggle.toggled.connect(self.tools.setVisible)
@@ -456,7 +459,7 @@ class Window(Organizer, QMainWindow):
             if review
             and not review["checked"]
             and (review["warning"] or review["kind"])
-            else "Seitenprüfung && lokale KI"
+            else "Seitenprüfung && KI"
         )
         self.source.setText(f"Seite {number} · {r['method']}")
         self.source.setToolTip(r["name"])
@@ -491,13 +494,20 @@ class Window(Organizer, QMainWindow):
         self.docs.setCurrentIndex(0)
         self.directory.setCurrentIndex(0)
         self.review_filter.setCurrentIndex(1)
+        self.bar.setRange(0, 0)
+        self.time_left.setText("Bestand erfassen …")
+        self.bar.show()
+        self.time_left.show()
         self.stop.setText("Prüfung abbrechen")
         self.stop.setEnabled(True)
         self.stop.show()
         self.restore_page = True
         self.start(
             lambda notify: backfill(
-                self.root, notify, QThread.currentThread().isInterruptionRequested
+                self.root,
+                notify,
+                QThread.currentThread().isInterruptionRequested,
+                self.measured.emit,
             )
         )
 
@@ -518,10 +528,8 @@ class Window(Organizer, QMainWindow):
         if not r:
             self.statusBar().showMessage("Zuerst Bestand prüfen")
             return
-        dlg = QDialog(self)
-        dlg.setWindowTitle(f"Seite {r['number']} prüfen")
-        dlg.resize(530, 520)
-        layout = QVBoxLayout(dlg)
+        dlg, layout = panel(self, f"Seite {r['number']} prüfen")
+        dlg.resize(560, 600)
         layout.addWidget(QLabel("Erfasster Text und bisherige Ergänzungen"))
         body = QPlainTextEdit()
         body.setReadOnly(True)
@@ -559,7 +567,7 @@ class Window(Organizer, QMainWindow):
             if not QDesktopServices.openUrl(QUrl.fromLocalFile(str(path.resolve()))):
                 raise OSError("Kein PDF-Programm verfügbar.")
         except OSError as exc:
-            QMessageBox.warning(self, "PDF öffnen", str(exc))
+            Notice.warning(self, "PDF öffnen", str(exc))
 
     def render(self):
         if not self.row or (self.job and self.job.isRunning()):
@@ -648,7 +656,7 @@ class Window(Organizer, QMainWindow):
         else:
             self.statusBar().showMessage(self.job.result or "Bereit")
         if self.job.error and not self.background:
-            QMessageBox.warning(self, "Kambium", self.job.error)
+            Notice.warning(self, "Kambium", self.job.error)
         previous = self.row if self.background or self.restore_page else None
         self.restore_page = False
         self.stop.setText("Import abbrechen")
@@ -688,20 +696,14 @@ class Window(Organizer, QMainWindow):
         e.accept()
 
     def load(self):
-        files, _ = QFileDialog.getOpenFileNames(
-            self, "PDFs auswählen", "", "PDF (*.pdf *.PDF)"
-        )
-        if not files:
-            return
-
-        self.configure_import(files)
+        chosen = choose_files(self, "open")
+        if chosen:
+            self.configure_import(chosen)
 
     def folder(self):
-        directory = QFileDialog.getExistingDirectory(
-            self, "Hauptordner mit allen Unterordnern auswählen"
-        )
-        if directory:
-            self.configure_import(Path(directory))
+        chosen = choose_files(self, "folder")
+        if chosen:
+            self.configure_import(Path(chosen[0]))
 
     def configure_import(self, selection):
         choice = options(self, selection)
@@ -724,10 +726,9 @@ class Window(Organizer, QMainWindow):
         if hasattr(self, "summary_dialog"):
             self.summary_dialog.close()
             self.summary_dialog.deleteLater()
-        dlg = self.summary_dialog = QDialog(self)
-        dlg.setWindowTitle("Importbericht")
-        dlg.resize(660, 430)
-        layout = QVBoxLayout(dlg)
+        dlg, layout = panel(self, "Importbericht")
+        self.summary_dialog = dlg
+        dlg.resize(660, 550)
         text = QPlainTextEdit(self.last_report)
         text.setReadOnly(True)
         layout.addWidget(text)
@@ -780,20 +781,20 @@ class Window(Organizer, QMainWindow):
         self.centralWidget().setEnabled(True)
         self.statusBar().clearMessage()
         if self.job.error:
-            QMessageBox.warning(self, "Updates", self.job.error)
+            Notice.warning(self, "Updates", self.job.error)
             return
         tag = self.job.result
         if tag == "":
-            QMessageBox.information(self, "Updates", f"Kambium {VERSION} ist aktuell.")
+            Notice.information(self, "Updates", f"Kambium {VERSION} ist aktuell.")
             return
         if tag:
             if (
-                QMessageBox.question(
+                Notice.question(
                     self,
                     "Update verfügbar",
                     f"Kambium {tag} herunterladen und das geprüfte Installationsabbild öffnen? Die Installation erfolgt im Finder.",
                 )
-                == QMessageBox.Yes
+                == Notice.Yes
             ):
                 self.centralWidget().setEnabled(False)
                 self.statusBar().showMessage("Update wird geladen und geprüft …")
@@ -812,28 +813,53 @@ class Window(Organizer, QMainWindow):
             self.browser_update("Download nicht möglich. " + self.job.error)
             return
         path = self.job.result
-        QMessageBox.information(
+        Notice.information(
             self,
             "Update bereit",
             f"Gespeichert in {path}. Beende Kambium vor dem Ersetzen im Ordner Programme. Die Bibliothek bleibt erhalten.",
         )
         if not QDesktopServices.openUrl(QUrl.fromLocalFile(str(path))):
-            QMessageBox.warning(self, "Bitte im Finder öffnen", str(path))
+            Notice.warning(self, "Bitte im Finder öffnen", str(path))
 
     def browser_update(self, message):
         if (
-            QMessageBox.question(
+            Notice.question(
                 self,
                 "Kambium " + VERSION,
                 message
                 + f"\n\nInstalliert · {VERSION}\n\nNeueste Version im Browser öffnen? Melde dich bei GitHub an, lade Kambium.dmg und beende Kambium vor dem Ersetzen der App. Die Bibliothek bleibt erhalten.",
             )
-            == QMessageBox.Yes
+            == Notice.Yes
         ):
             if not QDesktopServices.openUrl(QUrl(RELEASES)):
-                QMessageBox.warning(
-                    self, "Browser konnte nicht geöffnet werden", RELEASES
-                )
+                Notice.warning(self, "Browser konnte nicht geöffnet werden", RELEASES)
+
+    def cloud(self):
+        if not self.row:
+            Notice.information(self, "Cloud-Analyse", "Wähle zuerst eine PDF aus.")
+            return
+        key = self.row["doc"]
+        config = cloud_options(self, self.row)
+        if not config:
+            return
+        self.restore_page = True
+        self.stop.setText("Analyse stoppen")
+        self.stop.setEnabled(True)
+        self.stop.show()
+        self.bar.setRange(0, 100)
+        self.bar.setValue(0)
+        self.bar.show()
+        self.tools_toggle.setChecked(True)
+        self.start(
+            lambda notify: analyze_cloud(
+                self.root,
+                key,
+                *config,
+                notify,
+                QThread.currentThread().isInterruptionRequested,
+                self.measured.emit,
+            )
+        )
 
     def ai(self, single):
         if not self.row:
@@ -850,12 +876,8 @@ class Window(Organizer, QMainWindow):
         )
 
     def save(self):
-        path, _ = QFileDialog.getSaveFileName(
-            self,
-            "Alle PDFs und Index exportieren",
-            "Bibliothek.kambium",
-            "Kambium (*.kambium)",
-        )
+        chosen = choose_files(self, "save")
+        path = chosen[0] if chosen else None
         if path:
             self.start(
                 lambda notify: export(self.root, Path(path)) or "Bibliothek exportiert"
@@ -863,8 +885,15 @@ class Window(Organizer, QMainWindow):
 
 
 if __name__ == "__main__":
+    QApplication.setAttribute(Qt.AA_DontUseNativeDialogs)
     app = QApplication(sys.argv)
+    from PySide6.QtCore import QLibraryInfo, QTranslator
+
+    translator = QTranslator(app)
+    if translator.load("qtbase_de", QLibraryInfo.path(QLibraryInfo.TranslationsPath)):
+        app.installTranslator(translator)
     app.setStyle("Fusion")
+    app.setStyleSheet(STYLE)
     app.styleHints().setColorScheme(Qt.ColorScheme.Light)
     app.setApplicationName("Kambium")
     app.setApplicationDisplayName("Kambium")

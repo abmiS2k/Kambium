@@ -10,6 +10,7 @@ import pymupdf as pdf
 
 def install(db):
     db.executescript("""
+    CREATE TABLE IF NOT EXISTS excluded(path TEXT PRIMARY KEY);
     CREATE TABLE IF NOT EXISTS review(
       doc TEXT, number INTEGER, warning TEXT, kind TEXT, draft TEXT,
       confirmed TEXT DEFAULT '', checked INTEGER DEFAULT 0,
@@ -86,7 +87,7 @@ def inspect_page(page, method, text):
                 ):
                     issues.append("Geringe Scanauflösung")
                     break
-        marks = annotations(page)
+        marks = annotations(page) if page is not None else []
         if marks:
             kind = "Stift" if any(a.type[1] == "Ink" for a in marks) else "Stempel"
             draft = vision(layer(page, marks))
@@ -125,43 +126,135 @@ def confirm(db, key, number, text):
         )
 
 
-def backfill(root, notify, cancelled):
+def inspect_batch(path, rows):
+    from structure import stamp
+
+    before = stamp(path)
+    results = []
+    with pdf.open(path) as doc:
+        for n, method, body in rows:
+            # A digital page without annotations needs no rasterisation or page load.
+            page = (
+                doc[n - 1] if method == "OCR" or doc.page_annot_xrefs(n - 1) else None
+            )
+            results.append((n, inspect_page(page, method, body)))
+    if stamp(path) != before:
+        raise ValueError("Datei während der Prüfung geändert")
+    return results
+
+
+def backfill(root, notify, cancelled, emit=lambda p, t: None, workers=None):
+    from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
+    from multiprocessing import get_context
+    from time import monotonic
+
     from library import connect
+    from parallel import worker_count
     from structure import resolve_pdf
 
     db = connect(root)
-    count = errors = 0
+    started = monotonic()
+    count = processed = 0
+    errors = set()
+    pool = None
     try:
-        files = db.execute("""select distinct p.doc from pages p left join review r
-            using(doc,number) where r.doc is null""").fetchall()
-        for i, (key,) in enumerate(files, 1):
-            try:
-                with pdf.open(resolve_pdf(root, db, key)) as doc:
-                    rows = db.execute(
-                        """select p.number,p.method,p.body from pages p left join review r
-                       using(doc,number) where p.doc=? and r.doc is null order by p.number""",
-                        (key,),
-                    ).fetchall()
-                    results = []
-                    for n, method, body in rows:
-                        if cancelled():
-                            return f"Prüfung pausiert · {count} Seiten geprüft"
-                        notify(
-                            f"Bestand prüfen · PDF {i}/{len(files)} · Seite {n}/{len(doc)}"
-                        )
-                        results.append((n, inspect_page(doc[n - 1], method, body)))
-                    with db:
-                        for n, result in results:
-                            record(db, key, n, result)
-                    count += len(results)
-            except (OSError, ValueError, RuntimeError) as exc:
-                errors += 1
-                notify(str(exc))
-        pending, ink = db.execute(
+        # One pass over FTS instead of a full scan per document. Keep only rowids.
+        groups = {}
+        for (
+            pid,
+            key,
+        ) in db.execute("""select p.rowid,p.doc from pages p left join review r
+          on r.doc=p.doc and r.number=p.number where r.doc is null"""):
+            if cancelled():
+                return "Prüfung pausiert"
+            groups.setdefault(key, []).append(pid)
+        total = sum(map(len, groups.values()))
+
+        def batches():
+            for key, ids in sorted(groups.items(), key=lambda pair: -len(pair[1])):
+                try:
+                    path = resolve_pdf(root, db, key)
+                except OSError:
+                    yield key, None, ids
+                    continue
+                for start in range(0, len(ids), 32):
+                    yield key, path, ids[start : start + 32]
+
+        jobs = iter(batches())
+        limit = min(workers or max(2, worker_count()), max(1, (total + 19) // 20))
+        if limit > 1:
+            pool = ProcessPoolExecutor(
+                max_workers=limit, mp_context=get_context("spawn")
+            )
+        pending = {}
+        more = True
+
+        def finish(key, size, results):
+            nonlocal count, processed
+            if results is None:
+                errors.add(key)
+            else:
+                with db:
+                    for n, result in results:
+                        record(db, key, n, result)
+                count += len(results)
+            processed += size
+            elapsed = monotonic() - started
+            emit(
+                min(99, int(100 * processed / total)),
+                round(elapsed * (total - processed) / processed)
+                if elapsed > 0.5
+                else None,
+            )
+            notify(
+                f"Bestand prüfen · {processed}/{total} Seiten · bis zu {limit} Prozesse"
+            )
+
+        while pending or more:
+            if cancelled():
+                return f"Prüfung pausiert · {count} Seiten geprüft"
+            if more and len(pending) < limit * 2:
+                item = next(jobs, None)
+                if item is None:
+                    more = False
+                    continue
+                key, path, ids = item
+                if path is None:
+                    finish(key, len(ids), None)
+                    continue
+                params = ",".join("?" for _ in ids)
+                rows = [
+                    tuple(r)
+                    for r in db.execute(
+                        f"select number,method,body from pages where rowid in ({params})",
+                        ids,
+                    )
+                ]
+                if pool:
+                    pending[pool.submit(inspect_batch, path, rows)] = (key, len(rows))
+                else:
+                    try:
+                        results = inspect_batch(path, rows)
+                    except (OSError, ValueError, RuntimeError, IndexError):
+                        results = None
+                    finish(key, len(rows), results)
+                continue
+            done, _ = wait(pending, timeout=0.15, return_when=FIRST_COMPLETED)
+            for task in done:
+                key, size = pending.pop(task)
+                try:
+                    results = task.result()
+                except (OSError, ValueError, RuntimeError, IndexError):
+                    results = None
+                finish(key, size, results)
+        emit(100, 0)
+        outstanding, ink = db.execute(
             "select count(*),count(nullif(kind,'')) from review where checked=0 and (warning<>'' or kind<>'')"
         ).fetchone()
-        return f"Neu geprüft · {count} · Offen · {pending} · Mögliche Handschrift · {ink} · Nicht prüfbare PDFs · {errors}"
+        return f"Neu geprüft · {count} · Offen · {outstanding} · Mögliche Handschrift · {ink} · Nicht prüfbare PDFs · {len(errors)} · {monotonic() - started:.1f} s"
     finally:
+        if pool:
+            pool.shutdown(wait=True, cancel_futures=True)
         db.close()
 
 

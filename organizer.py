@@ -6,30 +6,24 @@ from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
     QComboBox,
-    QDialog,
-    QDialogButtonBox,
-    QInputDialog,
     QLabel,
     QListWidget,
     QListWidgetItem,
-    QMessageBox,
     QPushButton,
     QSpinBox,
-    QVBoxLayout,
 )
 
+from dialogs import Notice, actions, edit_value, panel, removal
 from imports import synchronize
 from interface import Picker
 from parallel import worker_count
-from structure import assign, change_folder, folders, under
+from structure import assign, change_folder, folders, remove_entries, under
 
 
 def options(parent, selection):
-    dialog = QDialog(parent)
-    dialog.setWindowTitle("Import einrichten")
-    layout = QVBoxLayout(dialog)
+    dialog, layout = panel(parent, "Import einrichten")
     layout.addWidget(QLabel("Ziel in Kambium · Unterordner werden übernommen"))
-    targets = QComboBox()
+    targets = Picker()
     choices = [""] + folders(parent.db)
     for name in choices:
         targets.addItem(name or "Oberste Ebene", name)
@@ -41,11 +35,11 @@ def options(parent, selection):
         selected = suggested
     targets.setCurrentIndex(max(0, targets.findData(selected)))
     layout.addWidget(targets)
-    mode = QComboBox()
+    mode = Picker()
     mode.addItems(["Lokale Kopie in Kambium", "Am Originalort belassen und verknüpfen"])
     layout.addWidget(mode)
     layout.addWidget(QLabel("Prozesse für Text und OCR"))
-    speed = QComboBox()
+    speed = Picker()
     speed.addItem(f"Automatisch · bis zu {worker_count()}", worker_count())
     speed.addItem(
         f"Maximal · bis zu {min(12, os.cpu_count() or 2)}", min(12, os.cpu_count() or 2)
@@ -69,11 +63,7 @@ def options(parent, selection):
             targets.setCurrentIndex(max(0, targets.findData(saved["folder"])))
             mode.setCurrentIndex(int(not saved["keep"]))
             watch.setChecked(bool(saved["enabled"]))
-    buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
-    buttons.button(QDialogButtonBox.Ok).setText("Importieren")
-    buttons.accepted.connect(dialog.accept)
-    buttons.rejected.connect(dialog.reject)
-    layout.addWidget(buttons)
+    actions(dialog, layout, "Importieren")
     if dialog.exec():
         return dict(
             folder=targets.currentData(),
@@ -126,10 +116,8 @@ class Organizer:
         )
 
     def sources_dialog(self):
-        dialog = QDialog(self)
-        dialog.setWindowTitle("Importquellen")
-        dialog.resize(630, 380)
-        layout = QVBoxLayout(dialog)
+        dialog, layout = panel(self, "Importquellen")
+        dialog.resize(670, 500)
         layout.addWidget(
             QLabel("Markierte Quellen werden geprüft, solange Kambium geöffnet ist.")
         )
@@ -160,10 +148,7 @@ class Organizer:
             )
         )
         layout.addWidget(remove)
-        buttons = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)
-        buttons.accepted.connect(dialog.accept)
-        buttons.rejected.connect(dialog.reject)
-        layout.addWidget(buttons)
+        actions(dialog, layout, "Speichern")
         if dialog.exec():
             active = {
                 items.item(i).data(Qt.UserRole): int(
@@ -184,14 +169,26 @@ class Organizer:
                         self.db.execute("delete from mapping where source=?", (path,))
             self.schedule()
 
+    def discard(self, whole=False):
+        folder = self.directory.currentData() if whole else None
+        if whole and not folder:
+            Notice.information(
+                self, "Ordner entfernen", "Wähle zuerst einen Bibliotheksordner aus."
+            )
+            return
+        keys = removal(self, folder)
+        if keys is None:
+            return
+        count = remove_entries(self.db, keys, folder)
+        self.reload()
+        self.statusBar().showMessage(f"Aus der Bibliothek entfernt · {count} PDFs")
+
     def edit_folder(self, rename):
         old = self.directory.currentData() or ""
         if rename and not old:
-            QMessageBox.information(
-                self, "Ordner", "Bitte zuerst einen Ordner auswählen."
-            )
+            Notice.information(self, "Ordner", "Bitte zuerst einen Ordner auswählen.")
             return
-        name, ok = QInputDialog.getText(
+        name, ok = edit_value(
             self,
             "Ordner",
             "Neuer Pfad in Kambium"
@@ -205,7 +202,7 @@ class Organizer:
         try:
             change_folder(self.db, old if rename else "", new)
         except ValueError as exc:
-            QMessageBox.warning(self, "Ordner", str(exc))
+            Notice.warning(self, "Ordner", str(exc))
             return
         self.reload()
         self.directory.setCurrentIndex(self.directory.findData(new))
@@ -218,13 +215,11 @@ class Organizer:
             "select name from documents where id=?", (key,)
         ).fetchone()[0]
         choices = folders(self.db)
-        target, ok = QInputDialog.getItem(
+        target, ok = edit_value(
             self,
             "PDF in Kambium verschieben",
             Path(name).name,
-            ["/"] + choices,
-            0,
-            False,
+            choices=["/"] + choices,
         )
         if ok:
             assign(self.db, key, "" if target == "/" else target)

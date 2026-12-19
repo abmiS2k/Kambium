@@ -101,6 +101,10 @@ def import_batch(
             for path in files:
                 label = str(path.relative_to(base.parent)) if directory else path.name
                 if automatic:
+                    if db.execute(
+                        "select 1 from excluded where path=?", (str(path),)
+                    ).fetchone():
+                        continue
                     old = db.execute(
                         "select doc,stamp from originals where path=?", (str(path),)
                     ).fetchone()

@@ -201,6 +201,8 @@ def ingest(
                 "insert or replace into originals values(?,?,?)",
                 (str(path), key, before),
             )
+            if not automatic:
+                db.execute("delete from excluded where path=?", (str(path),))
             if (
                 previous
                 and previous != key
@@ -279,7 +281,13 @@ def export(root, destination):
             snapshot = sqlite3.connect(Path(temp) / "snapshot.sqlite")
             try:
                 db.backup(snapshot)
-                for table in ["sources", "originals", "mapping", "settings"]:
+                for table in [
+                    "sources",
+                    "originals",
+                    "mapping",
+                    "settings",
+                    "excluded",
+                ]:
                     snapshot.execute("delete from " + table)
                 snapshot.execute("insert into settings values(30)")
                 snapshot.commit()

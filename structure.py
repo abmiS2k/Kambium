@@ -115,3 +115,36 @@ def migrate(db):
     except Exception:
         db.rollback()
         raise
+
+
+def remove_entries(db, keys, folder=None):
+    """Discard index entries only. Never unlink a PDF or delete a watched source."""
+    keys = set(keys)
+    if folder is not None:
+        if not folder or folder not in folders(db):
+            raise ValueError("Bitte einen Bibliotheksordner wählen.")
+        keys.update(
+            k
+            for k, f in db.execute("select doc,folder from placement")
+            if under(f, folder)
+        )
+    with db:
+        db.execute("create temp table if not exists discarded(id text primary key)")
+        db.execute("delete from discarded")
+        db.executemany("insert into discarded values(?)", [(k,) for k in keys])
+        db.execute(
+            "insert or ignore into excluded select path from originals where doc in discarded"
+        )
+        db.execute("delete from originals where doc in discarded")
+        db.execute("delete from pages where doc in discarded")
+        db.execute("delete from placement where doc in discarded")
+        removed = db.execute("delete from documents where id in discarded").rowcount
+        db.execute("delete from discarded")
+        if folder:
+            # Keep source settings but pause direct watchers for this subtree.
+            for name in folders(db):
+                if under(name, folder):
+                    db.execute("update sources set enabled=0 where folder=?", (name,))
+                    db.execute("delete from mapping where folder=?", (name,))
+                    db.execute("delete from folders where name=?", (name,))
+    return removed
