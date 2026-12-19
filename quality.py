@@ -119,6 +119,9 @@ def confirm(db, key, number, text):
             body = body.removesuffix("\n" + row["confirmed"])
         if text:
             body += "\n" + text
+        from retrieval import update_pairs
+
+        update_pairs(db, key, number, body, replace=True)
         db.execute("update pages set body=? where rowid=?", (body, row["rowid"]))
         db.execute(
             "update review set confirmed=?,checked=1,draft='' where doc=? and number=?",

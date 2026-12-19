@@ -10,20 +10,26 @@ Kambium ist eine lokale PDF-Bibliothek für Unterrichtsunterlagen, Normen und ha
 2. Über **Importieren** einen Hauptordner oder einzelne PDFs auswählen. Kopien und Verknüpfungen sind möglich.
 3. Mit **⌘F** suchen. Die Reiter trennen Unterlagen und Normen. Über **Seitenprüfung & KI** lassen sich Hinweise bearbeiten und Analysen starten.
 
+## Neu in 0.9.0
+
+- **Fachbegriffe** zeigt 48 Begriffsgruppen mit 137 Bezeichnungen und automatisch erkannte Begriffspaare aus der Bibliothek. **Synonyme** erweitert die Suche und lässt sich abschalten.
+- **Nur Analysen** durchsucht gespeicherte Ergebnisse ohne Modellaufruf. Bei **PDFs + Analysen** haben PDF-Treffer Vorrang.
+- Schnellere Ordnersuche und schnellerer PDF-Wechsel. Bestehende Bibliotheken werden beim ersten Öffnen einmalig für das Verzeichnis eingelesen. Ein erneuter Import ist nicht nötig.
+
 ## Neu in 0.8.0
 
-Unter **Bibliothek → Verwalten** lassen sich PDFs nach Ordner, Quelle und Typ filtern, gemeinsam verschieben und aus der Bibliothek entfernen. **Nur Auswahl** zeigt auch Markierungen aus anderen Ordnern.
+Unter **Bibliothek → Organisieren** lassen sich PDFs nach Ordner, Quelle und Typ filtern, gemeinsam verschieben und aus der Bibliothek entfernen. **Nur Auswahl** zeigt auch Markierungen aus anderen Ordnern.
 
 ## Neu in 0.7.0
 
 - [Lokale Installation und Updates](docs/Lokal.md) ohne kostenpflichtiges Apple-Entwicklerkonto.
-- **Verwalten → Lokale Modelle** erkennt das Systemmodell von Apple Intelligence sowie Modelle laufender LM-Studio-, llama.cpp- und Ollama-Server.
+- **Werkzeuge → Lokale Modelle** erkennt das Systemmodell von Apple Intelligence sowie Modelle laufender LM-Studio-, llama.cpp- und Ollama-Server.
 - [Entwicklungsablauf](CONTRIBUTING.md) mit main, develop und automatischen Pull-Request-Tests.
 
 ## Bibliothek
 
 - **Bestand prüfen** arbeitet parallel mit Fortschritt und geschätzter Restzeit.
-- **Verwalten** ermöglicht das Entfernen mehrerer PDFs oder eines Ordners. [Auswirkungen auf Index und Quellen](docs/Handbuch.md#bibliothek-verwalten)
+- **Werkzeuge** ermöglicht das Entfernen mehrerer PDFs oder eines Ordners. [Auswirkungen auf Index und Quellen](docs/Handbuch.md#bibliothek-verwalten)
 - Einheitliche Dialoge für Import, Verwaltung, Dateiauswahl und Analyse.
 - [Optionale Cloud-Analyse](docs/Handbuch.md#cloud-analyse) mit OpenAI oder Google Gemini. Übertragung nur nach Bestätigung. Ohne API-Schlüssel bleiben die lokalen Funktionen verfügbar.
 

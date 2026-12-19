@@ -119,7 +119,7 @@ def masthead(w, layout, button):
     )
     row.addWidget(
         menu_button(
-            "Verwalten",
+            "Werkzeuge",
             [
                 ("Ordner erstellen …", lambda: w.edit_folder(False)),
                 ("Ordner umbenennen …", lambda: w.edit_folder(True)),

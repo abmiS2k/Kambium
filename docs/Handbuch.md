@@ -24,19 +24,51 @@ Für eine lokale App mit Installationsabbild im Projektordner `./Build.command` 
 
 ## Bibliothek verwalten
 
-Unter **Bibliothek → Verwalten** zeigt der Ordnerbaum die Anzahl PDFs inklusive Unterordnern. Quelle, Typ und Suchbegriffe lassen sich kombinieren. Die Suche berücksichtigt Dateinamen, Ordner und Originalpfade. Einzelimporte werden nach Herkunftsordner gruppiert. Identische PDFs zählen einmal und erscheinen unter jeder verknüpften Quelle.
+Unter **Bibliothek → Organisieren** zeigt der Ordnerbaum die Anzahl PDFs inklusive Unterordnern. Quelle, Typ und Suchbegriffe lassen sich kombinieren. Die Suche berücksichtigt Dateinamen, Ordner und Originalpfade. Einzelimporte werden nach Herkunftsordner gruppiert. Identische PDFs zählen einmal und erscheinen unter jeder verknüpften Quelle.
 
 Ein Klick markiert ein PDF, ⇧ + Klick einen Bereich. **Alle Treffer auswählen** oder ⌘A in der Tabelle fügt alle gefilterten PDFs hinzu, auch ausserhalb des sichtbaren Ausschnitts. Beim Filterwechsel bleiben Markierungen erhalten. Mit **Nur Auswahl** vor dem Entfernen oder Verschieben alle markierten PDFs prüfen. **Auswahl aufheben** leert die gesamte Auswahl. Verschieben ändert nur den Bibliotheksordner. Entfernen betrifft alle Verknüpfungen des gewählten PDFs.
 
-**Verwalten → Ordner entfernen** bezieht sich auf den aktuell gewählten Bibliotheksordner mit allen Unterordnern, unabhängig vom Suchbegriff. Direkt zugeordnete Importquellen werden pausiert.
+**Werkzeuge → Ordner entfernen** bezieht sich auf den aktuell gewählten Bibliotheksordner mit allen Unterordnern, unabhängig vom Suchbegriff. Direkt zugeordnete Importquellen werden pausiert.
 
 Das Entfernen löscht die Indexeinträge, Prüfungen, manuellen Ergänzungen und KI-Entwürfe. Es gibt keine Rückgängig-Funktion. Bei Bedarf vorher die Bibliothek exportieren. Originale, frühere Exporte und interne PDF-Kopien bleiben bestehen. Die automatische Quellenprüfung ignoriert entfernte Dateipfade, auch wenn sich der Inhalt ändert. Ein expliziter Neuimport der Datei oder eines übergeordneten Ordners hebt die Ausnahme für erfolgreich importierte Pfade auf. Ein neuer Dateipfad gilt als neue Quelle.
 
 **Bestand prüfen** arbeitet ausschliesslich an bisher ungeprüften Seiten. Die App erfasst den Index einmal und verteilt die Arbeit auf bis zu acht Prozesse. Abgeschlossene Blöcke bleiben bei einem Abbruch gespeichert. Die Restzeit ist eine Schätzung. Sind alle Seiten geprüft, werden nur noch die offenen Hinweise angezeigt.
 
+## Fachbegriffe und Synonyme
+
+In der Bibliothek öffnet **Fachbegriffe …** das durchsuchbare Verzeichnis. Es enthält deutsche, schweizerische und englische Bezeichnungen sowie Abkürzungen. Die Spalte **Seiten** zählt die Seiten mit mindestens einer der aufgeführten Bezeichnungen in der gesamten Bibliothek. Jede Seite zählt einmal. Die eigentliche Suche berücksichtigt zusätzlich aktive Filter und Wortanfänge.
+
+- **Schublade** findet auch «Schubkasten» und «drawer». **MDF** findet «mitteldichte Faserplatte» und «medium density fibreboard».
+- Kambium erweitert vollständige Suchbegriffe. Weitere Wörter müssen auf derselben Seite vorkommen. Die Suche nach **Schublade Holz** findet damit auch «Schubkasten aus Holz». Mit ausgeschaltetem **Synonyme** bleibt die normale Wortanfangssuche aktiv.
+- Innerhalb von Unterlagen und Normen stehen direkte PDF-Treffer vor PDF-Treffern über Synonyme. Es folgen Fundstellen, die den gespeicherten KI-Entwurf benötigen. Über der Seite steht die gefundene alternative Bezeichnung.
+- Bei bestehenden Bibliotheken liest Kambium einmalig den erfassten Text. Neue Importe und bestätigte Ergänzungen aktualisieren das Verzeichnis. Eindeutige Schreibmuster wie «Stirnholz (auch: Hirnholz)» oder «Furnier (engl. veneer)» liefern zusätzliche Einzelwortpaare. KI-Entwürfe liefern keine neuen Gleichsetzungen. Beim Entfernen eines PDFs entfallen die nur daraus stammenden Einträge.
+- Bei **Aus PDF** zeigt der Mauszeiger über der Herkunft bis zu fünf Belegstellen. Die Erkennung kann fehlerhaft sein. Ein Synonym ist eine Suchhilfe und keine verbindliche fachliche Definition.
+
+## Gespeicherte Analysen offline nachschlagen
+
+Nach einer erfolgreichen Analyse speichert Kambium den Entwurf und die Modellbezeichnung zur jeweiligen Seite. Der lokale Volltextindex wird beim Speichern aktualisiert. Vorhandene Entwürfe sind sofort nutzbar. Pro Seite bleibt der letzte gespeicherte Entwurf erhalten.
+
+Im Auswahlfeld neben dem Ordner stehen drei Suchbereiche zur Verfügung.
+
+- **PDFs + Analysen** priorisiert innerhalb jeder Dokumentart Seiten, auf denen der erfasste PDF-Text alle Suchbegriffe enthält. Hängt ein Treffer vom Entwurf ab, öffnet sich dieser über der Originalseite.
+- **Nur PDF-Text** berücksichtigt den digitalen Text, OCR und bestätigte Ergänzungen. Ungeprüfte Modellausgaben bleiben aus der Suche ausgeschlossen.
+- **Nur Analysen** zeigt ohne Suchbegriff alle bereits analysierten Seiten im gewählten Bereich. Mit einem Suchwort wie «Faserrichtung» werden die gespeicherten Entwürfe nach Wortanfängen durchsucht. Mit **Analyse lesen** lässt sich der Entwurf auf- und zuklappen.
+
+Die Suche startet kein Sprachmodell und stellt keine Netzwerkanfrage. Sie erzeugt keine neuen Antworten. Modelltexte können Fehler enthalten. Im Zweifel gilt die PDF-Seite. Fehlt bei einer Verknüpfung das Quelllaufwerk, bleibt der gespeicherte Text abrufbar. Die Originalansicht benötigt die Datei oder eine lokale Kopie.
+
+### Abruf aus einer exportierten Bibliothek
+
+Für die spätere Windows-Anwendung ist der Abruf in `retrieval.py` von Qt und den Modellanbietern getrennt. Der Export enthält die Analyse zusammen mit der Quelle in `library.sqlite`. Das folgende Beispiel liest aus einer lokal entpackten Datenbank bis zu zehn gespeicherte Entwürfe als JSON. Es benötigt nur Python 3.12 mit SQLite FTS5.
+
+```sh
+python3 retrieval.py library.sqlite "Faserrichtung" --limit 10
+```
+
+`body` enthält den erfassten Text einschliesslich bestätigter Ergänzungen. `notes` enthält den KI-Entwurf. `name`, `doc`, `number` und `model` liefern Dateinamen, Dokumentkennung, PDF-Seite und Modell. Die Datenbank wird schreibgeschützt geöffnet.
+
 ## Cloud-Analyse
 
-**Verwalten → Cloud-Analyse** oder **Seitenprüfung & KI → Cloud-Analyse** öffnen. Anbieter, Modell-ID und persönlichen API-Schlüssel angeben. Verfügbarkeit und Kosten hängen vom jeweiligen API-Konto ab. Den Schlüssel pro Auftrag eingeben. Er wird weder im Index noch im Export gespeichert.
+**Werkzeuge → Cloud-Analyse** oder **Seitenprüfung & KI → Cloud-Analyse** öffnen. Anbieter, Modell-ID und persönlichen API-Schlüssel angeben. Verfügbarkeit und Kosten hängen vom jeweiligen API-Konto ab. Den Schlüssel pro Auftrag eingeben. Er wird weder im Index noch im Export gespeichert.
 
 Standardmässig wird nur der erfasste Text der aktuellen Seite einschliesslich bestätigter Ergänzungen gesendet. Bei **Gesamte PDF** erfolgt je Seite eine separate Anfrage. Ohne Seitenbilder werden leere Seiten übersprungen. Optionale Seitenbilder enthalten auch sichtbare Anmerkungen. Dateipfade, das PDF-Archiv und die übrige Bibliothek werden nicht mitgesendet. Nur Dokumente mit entsprechender Berechtigung übermitteln. Die Datenverarbeitung beim Anbieter richtet sich nach dessen Bedingungen. OpenAI erhält die Option `store=false`.
 
@@ -122,6 +154,6 @@ Der Mac-Build kompiliert Vision.swift mit dem macOS SDK. Bei direktem Python-Sta
 
 ## Oberfläche ab 0.5.0
 
-Mit **⌘F** springst du ins Suchfeld. Mit der Eingabetaste startest du die Suche. Über **Importieren** wählst du einen Ordner oder einzelne PDFs aus. **Verwalten** enthält die Ordnerverwaltung, Quellenprüfung, den Export und die Updates. Das private Repository ist jetzt unter `abmiS2k/Kambium` erreichbar.
+Mit **⌘F** springst du ins Suchfeld. Mit der Eingabetaste startest du die Suche. Über **Importieren** wählst du einen Ordner oder einzelne PDFs aus. **Werkzeuge** enthält die Ordnerverwaltung, Quellenprüfung, den Export und die Updates. Das private Repository ist jetzt unter `abmiS2k/Kambium` erreichbar.
 
 Links kannst du die Bibliothek filtern und zwischen Unterlagen und Normen umschalten. **Seitenprüfung & KI** öffnet die Werkzeuge für den aktuellen Fund. Bei einem Prüffilter öffnet sich dieser Bereich automatisch. **Vollansicht** blendet die Seitenleiste aus. Mit **Esc** kehrst du zurück.

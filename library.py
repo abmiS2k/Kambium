@@ -1,7 +1,6 @@
 import hashlib
 import json
 import os
-import re
 import shutil
 import sqlite3
 import sys
@@ -13,6 +12,10 @@ from time import monotonic
 import pymupdf as pdf
 
 from quality import inspect_page, install, record
+from retrieval import install_terms, update_pairs
+from retrieval import page_index as page_index
+from retrieval import search as search
+from retrieval import tokens as tokens
 from structure import destination, migrate, resolve_pdf, stamp
 
 DATA = Path(getattr(sys, "_MEIPASS", Path(__file__).parent)) / "tessdata"
@@ -33,6 +36,7 @@ def connect(root):
         raise ValueError("Neuere Bibliotheksversion")
     if version == 2:
         install(db)
+        install_terms(db)
         return db
     if version == 1:
         # Preserve the complete legacy index before adding virtual folders.
@@ -44,6 +48,7 @@ def connect(root):
                 snapshot.replace(backup)
         migrate(db)
         install(db)
+        install_terms(db)
         return db
     db.execute("pragma journal_mode=WAL")
     db.executescript("""
@@ -53,6 +58,7 @@ def connect(root):
  """)
     migrate(db)
     install(db)
+    install_terms(db)
     return db
 
 
@@ -181,6 +187,7 @@ def ingest(
                             "insert into pages values(?,?,?,?,'','',?)",
                             (key, i, method, body, boxes),
                         )
+                        update_pairs(db, key, i, body)
                         record(db, key, i, review)
                         if metrics:
                             metrics.page(method, elapsed, pid, review)
@@ -217,59 +224,6 @@ def ingest(
         return not bool(exists)
     finally:
         db.close()
-
-
-def tokens(s):
-    return re.findall(r"[^\W_]+", s.casefold())
-
-
-def search(db, query="", doc=None):
-    preferred = bool(
-        re.search(
-            r"\b(?:norm(?:en)?|sia|din|iso)\b|\b\d+\.\d+\.\d+\b", query, re.IGNORECASE
-        )
-    )
-    ref = re.search(
-        r"\b(sia|din|iso)[ -]*(?:norm[ -]*)?(\d{2,6})(?::(\d{4}))?\b", query, re.I
-    )
-    if ref:
-        query = query[: ref.start()] + " " + query[ref.end() :]
-    query = re.sub(r"\b(?:norm(?:en)?|sia|din|iso)\b", " ", query, flags=re.IGNORECASE)
-    if preferred:
-        query = re.sub(
-            r"\b(?:was|sagt|die|der|den|zu|laut|nach|gemäss|in|steht|zum)\b",
-            " ",
-            query,
-            flags=re.IGNORECASE,
-        )
-    words = tokens(query)
-    where = []
-    args = []
-    if doc:
-        where.append("doc=?")
-        args.append(doc)
-    if ref:
-        # The identifier selects standards by filename. Keep course material for comparison.
-        clause = "lower(name) like ?"
-        args.append("%" + ref[1].lower() + "%" + ref[2] + "%" + (ref[3] or "") + "%")
-        if words:
-            where.append("(standard=0 or (" + clause + "))")
-        else:
-            where.append(
-                "((standard=1 and "
-                + clause
-                + ") or (standard=0 and pages.rowid in (select rowid from pages where pages match ?)))"
-            )
-            args.append(ref[1] + " AND " + ref[2])
-    if words:
-        where.append("pages match ?")
-        args.append(" AND ".join('"' + w + '"*' for w in words))
-    order = "rank," if words else ""
-    sql = "select pages.rowid as pid,doc,number,method,name,standard,model,total from pages join documents on doc=id"
-    if where:
-        sql += " where " + " AND ".join(where)
-    rows = db.execute(sql + " order by " + order + "name,number", args).fetchall()
-    return preferred, words, rows
 
 
 def export(root, destination):

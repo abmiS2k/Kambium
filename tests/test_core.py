@@ -87,3 +87,43 @@ class Core(unittest.TestCase):
         with self.assertRaises(ValueError):
             analyze(self.root, digest(self.file), "demo")
         self.assertEqual(mock.call_count, 1)
+
+    def test_grouped_scope_and_relevance(self):
+        from library import page_index
+        from structure import assign
+
+        key = digest(self.file)
+        assign(self.db, key, "A/Teil")
+        other = self.root / "SIA_241_2025.pdf"
+        with pdf.open() as d:
+            d.new_page().insert_text((50, 80), "Holz und Eiche")
+            d.save(other)
+        ingest(self.root, other, True)
+        assign(self.db, digest(other), "AB")
+        with self.db:
+            self.db.execute(
+                "update pages set body='Holz Holz Holz' where doc=? and number=2",
+                (key,),
+            )
+        page_index(self.db)
+        for term in [
+            "Holz",
+            "SIA 241",
+            "SIA 241 Holz",
+            "Normen",
+            "Eiche",
+            "Holz Eiche",
+        ]:
+            expected = {}
+            pref, words, rows = search(self.db, term)
+            for row in rows:
+                expected.setdefault(row["doc"], []).append(row["number"])
+            p, w, grouped = search(self.db, term, grouped=True)
+            self.assertEqual((p, w), (pref, words))
+            actual = {
+                r["doc"]: list(map(int, r["numbers"].split(","))) for r in grouped
+            }
+            self.assertEqual(list(actual.items()), list(expected.items()))
+        for scope in [dict(folder="A"), dict(doc=key)]:
+            rows = list(search(self.db, "Holz", grouped=True, **scope)[2])
+            self.assertEqual([(r["doc"], r["numbers"]) for r in rows], [(key, "2,1")])
