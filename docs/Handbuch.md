@@ -76,6 +76,8 @@ Nach ausdrücklicher Zustimmung werden vollständige Antworten als KI-Entwurf mi
 
 ## Bibliothek aufbauen
 
+Über **Importieren → Ordner importieren …** öffnet sich die native macOS-Auswahl mit der Finder-Seitenleiste. Wähle den Hauptordner für den rekursiven Import. Über **PDFs importieren …** kannst du mit gedrückter ⌘-Taste mehrere Dateien auswählen. Anschliessend legst du in Kambium den Bibliotheksordner und die Ablage als Kopie oder Verknüpfung fest. Bei Abbruch der Auswahl startet kein Import.
+
 1. Über **PDFs importieren** eine oder mehrere Dateien auswählen. Die Originale bleiben unverändert. Optionale Kopien und der Seitenindex liegen in `~/Library/Application Support/Werkblatt/`. Identische Dateien werden anhand von SHA-256 übersprungen.
 2. SIA-, DIN-, ISO- und SN_-Dateinamen werden als Normen vorbelegt. Die Auswahl oben links auf ein Dokument setzen und bei Bedarf **Typ ändern**. Zurück auf **Alle Dokumente** wechseln.
 3. **Klebstoffe** priorisiert Unterlagen, **Normen Klebstoffe** priorisiert Normen. Beide Gruppen zeigen die Anzahl Dokumente. Menü und Ergebnisse lassen sich über die Trennlinie verbreitern. Goldgelbe Markierungen liegen über der Vorschau.
