@@ -131,6 +131,7 @@ def masthead(w, layout, button):
                 ("Quellen jetzt prüfen", lambda: w.sync(False)),
                 ("Bestand prüfen", w.check_library),
                 None,
+                ("Lokale Modelle …", w.choose_models),
                 ("Cloud-Analyse …", w.cloud),
                 ("Bibliothek exportieren …", w.save),
                 ("Updates …", w.check_updates),
