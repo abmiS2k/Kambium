@@ -40,7 +40,7 @@ from dialogs import Notice, cloud_options, local_models, panel
 from dialogs import files as choose_files
 from imports import import_batch
 from interface import STYLE, DocumentRow, Picker, masthead, named
-from library import HOME, connect, export, ingest, pdf, search, tokens
+from library import HOME, connect, export, ingest, page_index, pdf, search, tokens
 from models import APPLE, LLAMA, LM, OLLAMA, discover
 from performance import Metrics, duration
 from quality import backfill, confirm, transcribe, vision
@@ -99,6 +99,9 @@ class Window(Organizer, QMainWindow):
         self.query = QLineEdit()
         self.query.setPlaceholderText("Bibliothek durchsuchen …")
         self.query.returnPressed.connect(self.refresh)
+        self.query.textChanged.connect(
+            lambda text: self.refresh() if not text.strip() else None
+        )
         masthead(self, layout, button)
         self.stats = named(QLabel(), "meta")
         self.statusBar().addPermanentWidget(self.stats)
@@ -132,7 +135,7 @@ class Window(Organizer, QMainWindow):
         heading.addStretch()
         self.count = named(QLabel(), "meta")
         heading.addWidget(self.count)
-        heading.addWidget(button("Verwalten", self.discard))
+        heading.addWidget(button("Organisieren", self.discard))
         side.addLayout(heading)
         self.setup_structure(side)
         self.directory.setMinimumContentsLength(10)
@@ -222,9 +225,7 @@ class Window(Organizer, QMainWindow):
                 icon("down", "#ffffff") if on else icon("up")
             )
         )
-        self.review_filter.currentIndexChanged.connect(
-            lambda idx: self.tools_toggle.setChecked(bool(idx))
-        )
+
         right = QWidget()
         split.addWidget(right)
         main = QVBoxLayout(right)
@@ -309,11 +310,18 @@ class Window(Organizer, QMainWindow):
         return super().eventFilter(watched, event)
 
     def reload(self):
+        revision = (
+            self.db.execute("pragma data_version").fetchone()[0],
+            self.db.total_changes,
+        )
+        if revision != getattr(self, "_indexed", None):
+            page_index(self.db)
+            self._indexed = revision
         self.fill_directories()
         docs, pages = self.db.execute(
             "select count(*),coalesce(sum(total),0) from documents"
         ).fetchone()
-        self.count.setText(f"{docs} PDFs")
+        self.count.setText(f"{docs:,} PDFs".replace(",", "’"))
         self.stats.setText(
             f"{pages:,} Seiten    ·    Kambium {VERSION}    ".replace(",", "’")
         )
@@ -336,39 +344,31 @@ class Window(Organizer, QMainWindow):
     def refresh(self):
         mode = self.review_filter.currentIndex()
         key = self.docs.currentData()
+        self.buckets = [[], []]
+        self.matches = {}
         if not mode and not self.query.text().strip():
             pref, self.words = False, []
             rows = self.db.execute(
                 "select id as doc,name,total,standard,1 as number from documents where ? is null or id=? order by name collate nocase",
                 (key, key),
             )
+            for r in rows:
+                if r["doc"] in self.visible_docs:
+                    self.buckets[r["standard"]].append(r)
+                    self.matches[r["doc"]] = [1]
         else:
-            pref, self.words, rows = search(self.db, self.query.text(), key)
-        rows = [r for r in rows if r["doc"] in self.visible_docs]
-        if mode:
-            rule = [
-                "",
-                "checked=0 and (warning<>'' or kind<>'')",
-                "checked=0 and kind<>''",
-                "1",
-                "checked=1",
-            ][mode]
-            selected = set(
-                map(
-                    tuple,
-                    self.db.execute("select doc,number from review where " + rule),
-                )
+            pref, self.words, rows = search(
+                self.db,
+                self.query.text(),
+                key,
+                grouped=True,
+                folder=self.directory.currentData(),
+                mode=mode,
             )
-            rows = [
-                r for r in rows if ((r["doc"], r["number"]) in selected) != (mode == 3)
-            ]
-        self.buckets = [[], []]
-        self.matches = {}
-        for r in rows:
-            if r["doc"] not in self.matches:
-                self.buckets[r["standard"]].append(r)
-                self.matches[r["doc"]] = []
-            self.matches[r["doc"]].append(r["number"])
+            for row in rows:
+                pages = list(map(int, row["numbers"].split(",")))
+                self.matches[row["doc"]] = pages
+                self.buckets[row["standard"]].append(dict(row, number=pages[0]))
         self.kind.setEnabled(bool(self.docs.currentData()))
         self.select(int(pref if self.buckets[pref] else not pref))
 
@@ -432,7 +432,7 @@ class Window(Organizer, QMainWindow):
         self.page_rows = {
             r["number"]: r
             for r in self.db.execute(
-                "select pages.rowid as pid,doc,number,method,name,standard,model,total from pages join documents on doc=id where doc=?",
+                "select pages.rowid as pid,doc,number,method,name,standard,model,total from pages join documents on doc=id where pages.rowid in (select pid from page_lookup where doc=?1) and doc=?1",
                 (key,),
             )
         }

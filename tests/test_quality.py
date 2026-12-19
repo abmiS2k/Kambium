@@ -78,3 +78,24 @@ class Quality(unittest.TestCase):
         self.assertEqual(w.matches[self.key], [1])
         self.assertIn("Leimfuge", w.notes.toPlainText())
         app.processEvents()
+
+    def test_clear_and_reindex(self):
+        from structure import remove_entries
+
+        app = QApplication.instance() or QApplication([])
+        w = Window(self.root)
+        self.addCleanup(w.close)
+        w.query.setText("Werkvertrag")
+        w.refresh()
+        self.assertEqual(w.matches[self.key], [1])
+        w.query.clear()
+        self.assertFalse(w.words)
+        self.assertTrue(w.hit_pages.isHidden())
+        remove_entries(self.db, [self.key])
+        w.reload()
+        self.assertFalse(w.page_rows)
+        with patch("quality.vision", return_value=""):
+            ingest(self.root, self.file)
+        w.reload()
+        self.assertEqual(set(w.page_rows), {1, 2})
+        app.processEvents()

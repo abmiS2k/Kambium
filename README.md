@@ -12,18 +12,18 @@ Kambium ist eine lokale PDF-Bibliothek für Unterrichtsunterlagen, Normen und ha
 
 ## Neu in 0.8.0
 
-Unter **Bibliothek → Verwalten** lassen sich PDFs nach Ordner, Quelle und Typ filtern, gemeinsam verschieben und aus der Bibliothek entfernen. **Nur Auswahl** zeigt auch Markierungen aus anderen Ordnern.
+Unter **Bibliothek → Organisieren** lassen sich PDFs nach Ordner, Quelle und Typ filtern, gemeinsam verschieben und aus der Bibliothek entfernen. **Nur Auswahl** zeigt auch Markierungen aus anderen Ordnern.
 
 ## Neu in 0.7.0
 
 - [Lokale Installation und Updates](docs/Lokal.md) ohne kostenpflichtiges Apple-Entwicklerkonto.
-- **Verwalten → Lokale Modelle** erkennt das Systemmodell von Apple Intelligence sowie Modelle laufender LM-Studio-, llama.cpp- und Ollama-Server.
+- **Werkzeuge → Lokale Modelle** erkennt das Systemmodell von Apple Intelligence sowie Modelle laufender LM-Studio-, llama.cpp- und Ollama-Server.
 - [Entwicklungsablauf](CONTRIBUTING.md) mit main, develop und automatischen Pull-Request-Tests.
 
 ## Bibliothek
 
 - **Bestand prüfen** arbeitet parallel mit Fortschritt und geschätzter Restzeit.
-- **Verwalten** ermöglicht das Entfernen mehrerer PDFs oder eines Ordners. [Auswirkungen auf Index und Quellen](docs/Handbuch.md#bibliothek-verwalten)
+- **Werkzeuge** ermöglicht das Entfernen mehrerer PDFs oder eines Ordners. [Auswirkungen auf Index und Quellen](docs/Handbuch.md#bibliothek-verwalten)
 - Einheitliche Dialoge für Import, Verwaltung, Dateiauswahl und Analyse.
 - [Optionale Cloud-Analyse](docs/Handbuch.md#cloud-analyse) mit OpenAI oder Google Gemini. Übertragung nur nach Bestätigung. Ohne API-Schlüssel bleiben die lokalen Funktionen verfügbar.
 

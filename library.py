@@ -223,7 +223,14 @@ def tokens(s):
     return re.findall(r"[^\W_]+", s.casefold())
 
 
-def search(db, query="", doc=None):
+def page_index(db):
+    """Connection-local lookup. FTS5 cannot index its doc metadata column."""
+    db.execute("drop table if exists temp.page_lookup")
+    db.execute("create temp table page_lookup as select rowid pid,doc from pages")
+    db.execute("create index temp.by_document on page_lookup(doc,pid)")
+
+
+def search(db, query="", doc=None, *, grouped=False, folder="", mode=0):
     preferred = bool(
         re.search(
             r"\b(?:norm(?:en)?|sia|din|iso)\b|\b\d+\.\d+\.\d+\b", query, re.IGNORECASE
@@ -248,6 +255,27 @@ def search(db, query="", doc=None):
     if doc:
         where.append("doc=?")
         args.append(doc)
+    if grouped and (doc or folder):
+        # Unary + keeps SQLite from restarting the FTS scan once per candidate rowid.
+        if doc:
+            where.append("+pages.rowid in (select pid from page_lookup where doc=?)")
+            args.append(doc)
+        else:
+            where.append("""+pages.rowid in (select pid from page_lookup where doc in
+                (select doc from placement where folder=? or instr(folder,? || '/')=1))""")
+            args.extend((folder, folder))
+    if mode:
+        condition = [
+            "",
+            "checked=0 and (warning<>'' or kind<>'')",
+            "checked=0 and kind<>''",
+            "1",
+            "checked=1",
+        ][mode]
+        test = "not exists" if mode == 3 else "exists"
+        where.append(
+            f"{test} (select 1 from review r where r.doc=pages.doc and r.number=pages.number and {condition})"
+        )
     if ref:
         # The identifier selects standards by filename. Keep course material for comparison.
         clause = "lower(name) like ?"
@@ -264,6 +292,20 @@ def search(db, query="", doc=None):
     if words:
         where.append("pages match ?")
         args.append(" AND ".join('"' + w + '"*' for w in words))
+    if grouped:
+        # Order within each PDF by relevance and page number. Return one row per PDF.
+        score = "bm25(pages)" if words else "0"
+        join = " join documents on doc=id" if ref else ""
+        filters = " where " + " and ".join(where) if where else ""
+        sql = f"""with hits as (
+                select doc,number,{score} as score from pages{join}{filters}
+                order by score,number
+            ), grouped as (
+                select doc,min(score) best,group_concat(number) numbers from hits group by doc
+            )
+            select doc,name,standard,total,numbers from grouped join documents on id=doc
+            order by best,name,doc"""
+        return preferred, words, db.execute(sql, args)
     order = "rank," if words else ""
     sql = "select pages.rowid as pid,doc,number,method,name,standard,model,total from pages join documents on doc=id"
     if where:

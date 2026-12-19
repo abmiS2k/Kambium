@@ -211,6 +211,7 @@ class Manager:
         self.table.setSelectionMode(QTableView.NoSelection)
         self.table.setShowGrid(False)
         self.table.setWordWrap(False)
+        self.table.setTextElideMode(Qt.ElideMiddle)
         self.table.verticalHeader().hide()
         self.table.verticalHeader().setDefaultSectionSize(34)
         header = self.table.horizontalHeader()
@@ -241,6 +242,9 @@ class Manager:
         self.summary = label("")
         line.addWidget(self.summary, 1)
         self.all = button(line, "Alle Treffer auswählen", self.select_all)
+        self.inspect = button(
+            line, "Auswahl prüfen", lambda: self.only.setChecked(True)
+        )
         self.clear = button(line, "Auswahl aufheben", self.reset)
         line = QHBoxLayout()
         layout.addLayout(line)
@@ -299,6 +303,7 @@ class Manager:
         count = len(self.model.selected)
         self.detail = f"{fmt(count)} PDFs · {fmt(self.pages)} Seiten"
         hidden = count - self.marked_here
+        self.inspect.setVisible(bool(hidden))
         if hidden:
             self.detail += f" · davon {fmt(hidden)} ausgeblendet"
         self.status.setText(
