@@ -99,7 +99,7 @@ class Updates(unittest.TestCase):
             def fake(args, **kwargs):
                 if args[1] == "api":
                     return Mock(stdout="sha256:" + digest(sample))
-                (Path(kwargs["cwd"]) / "Werkblatt.dmg").write_bytes(b"dmg")
+                (Path(kwargs["cwd"]) / "Kambium.dmg").write_bytes(b"dmg")
 
             with patch("updates.subprocess.run", side_effect=fake):
                 self.assertEqual(download("v0.10.0").read_bytes(), b"dmg")

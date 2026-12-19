@@ -74,7 +74,7 @@ class Window(Organizer, QMainWindow):
         self.job = None
         self.row = None
         self.zoom = 1
-        self.setWindowTitle(f"Werkblatt {VERSION} · Verwaltung")
+        self.setWindowTitle(f"Kambium {VERSION} · Verwaltung")
         self.resize(1350, 870)
         shell = QWidget()
         self.setCentralWidget(shell)
@@ -96,7 +96,7 @@ class Window(Organizer, QMainWindow):
         self.query.returnPressed.connect(self.refresh)
         line(
             layout,
-            QLabel("WERKBLATT   /   MAC"),
+            QLabel("KAMBIUM   /   MAC"),
             self.query,
             button("Suchen", self.refresh),
             button("Ordner importieren", self.folder),
@@ -565,7 +565,7 @@ class Window(Organizer, QMainWindow):
         else:
             self.statusBar().showMessage(self.job.result or "Bereit")
         if self.job.error and not self.background:
-            QMessageBox.warning(self, "Werkblatt", self.job.error)
+            QMessageBox.warning(self, "Kambium", self.job.error)
         previous = self.row if self.background or self.restore_page else None
         self.restore_page = False
         self.stop.setText("Import abbrechen")
@@ -699,7 +699,7 @@ class Window(Organizer, QMainWindow):
         tag = self.job.result
         if tag == "":
             QMessageBox.information(
-                self, "Updates", f"Werkblatt {VERSION} ist aktuell."
+                self, "Updates", f"Kambium {VERSION} ist aktuell."
             )
             return
         if tag:
@@ -707,7 +707,7 @@ class Window(Organizer, QMainWindow):
                 QMessageBox.question(
                     self,
                     "Update verfügbar",
-                    f"Werkblatt {tag} herunterladen und das geprüfte Installationsabbild öffnen? Die Installation erfolgt im Finder.",
+                    f"Kambium {tag} herunterladen und das geprüfte Installationsabbild öffnen? Die Installation erfolgt im Finder.",
                 )
                 == QMessageBox.Yes
             ):
@@ -731,7 +731,7 @@ class Window(Organizer, QMainWindow):
         QMessageBox.information(
             self,
             "Update bereit",
-            f"Gespeichert in {path}. Beende Werkblatt vor dem Ersetzen im Ordner Programme. Die Bibliothek bleibt erhalten.",
+            f"Gespeichert in {path}. Beende Kambium vor dem Ersetzen im Ordner Programme. Die Bibliothek bleibt erhalten.",
         )
         if not QDesktopServices.openUrl(QUrl.fromLocalFile(str(path))):
             QMessageBox.warning(self, "Bitte im Finder öffnen", str(path))
@@ -740,9 +740,9 @@ class Window(Organizer, QMainWindow):
         if (
             QMessageBox.question(
                 self,
-                "Werkblatt " + VERSION,
+                "Kambium " + VERSION,
                 message
-                + f"\n\nInstalliert · {VERSION}\n\nNeueste Version im Browser öffnen? Melde dich bei GitHub an, lade Werkblatt.dmg und beende Werkblatt vor dem Ersetzen der App. Die Bibliothek bleibt erhalten.",
+                + f"\n\nInstalliert · {VERSION}\n\nNeueste Version im Browser öffnen? Melde dich bei GitHub an, lade Kambium.dmg und beende Kambium vor dem Ersetzen der App. Die Bibliothek bleibt erhalten.",
             )
             == QMessageBox.Yes
         ):
@@ -769,8 +769,8 @@ class Window(Organizer, QMainWindow):
         path, _ = QFileDialog.getSaveFileName(
             self,
             "Alle PDFs und Index exportieren",
-            "Bibliothek.werkblatt",
-            "Werkblatt (*.werkblatt)",
+            "Bibliothek.kambium",
+            "Kambium (*.kambium)",
         )
         if path:
             self.start(
@@ -780,6 +780,8 @@ class Window(Organizer, QMainWindow):
 
 if __name__ == "__main__":
     app = QApplication(sys.argv)
+    app.setApplicationName("Kambium")
+    app.setApplicationDisplayName("Kambium")
     if "--self-test" in sys.argv:
         import tempfile
 

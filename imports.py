@@ -82,7 +82,7 @@ def import_batch(
             base = item.resolve()
             if base.is_relative_to(library):
                 raise ValueError(
-                    "Bitte eine Quelle ausserhalb der Werkblatt-Bibliothek wählen."
+                    "Bitte eine Quelle ausserhalb der Kambium-Bibliothek wählen."
                 )
             target = folder if folder is not None else (base.name if directory else "")
             if not automatic:

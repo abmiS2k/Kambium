@@ -20,7 +20,7 @@ def install(db):
 
 
 def vision(png):
-    tool = Path(getattr(sys, "_MEIPASS", Path(__file__).parent)) / "WerkblattVision"
+    tool = Path(getattr(sys, "_MEIPASS", Path(__file__).parent)) / "KambiumVision"
     return (
         subprocess.run(
             [str(tool)], input=png, capture_output=True, check=True, timeout=30

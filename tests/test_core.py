@@ -51,7 +51,7 @@ class Core(unittest.TestCase):
         self.assertEqual(len(search(self.db)[2]), 2)
 
     def test_export(self):
-        path = self.root / "test.werkblatt"
+        path = self.root / "test.kambium"
         export(self.root, path)
         with zipfile.ZipFile(path) as z:
             self.assertIsNone(z.testzip())

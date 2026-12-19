@@ -98,7 +98,7 @@ class Metrics:
         system = platform.system()
         system_version = platform.mac_ver()[0] or platform.release()
         lines = [
-            f"Werkblatt {VERSION} · {status}",
+            f"Kambium {VERSION} · {status}",
             f"{system} {system_version} · {platform.machine()} · {os.cpu_count()} logische Kerne",
             f"Prozesse   Limit {self.workers} · {len(self.processes)} an Seiten beteiligt",
             "Ablage   " + ("Kopie" if self.keep else "Verknüpfung"),

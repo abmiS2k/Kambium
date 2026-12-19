@@ -5,7 +5,7 @@ import re
 import subprocess
 from pathlib import Path
 
-VERSION = "0.4.0"
+VERSION = "0.4.1"
 REPO = "abmiS2k/Werkblatt"
 RELEASES = f"https://github.com/{REPO}/releases/latest"
 
@@ -75,13 +75,13 @@ def download(tag):
                 "api",
                 f"repos/{REPO}/releases/tags/{tag}",
                 "--jq",
-                '.assets[] | select(.name=="Werkblatt.dmg") | .digest',
+                '.assets[] | select(.name=="Kambium.dmg") | .digest',
             ],
             timeout=20,
             **options,
         ).stdout.strip()
         if not re.fullmatch(r"sha256:[0-9a-f]{64}", checksum):
-            raise ValueError("Keine verifizierbare Prüfsumme für Werkblatt.dmg.")
+            raise ValueError("Keine verifizierbare Prüfsumme für Kambium.dmg.")
         subprocess.run(
             [
                 gh,
@@ -91,15 +91,15 @@ def download(tag):
                 "--repo",
                 REPO,
                 "--pattern",
-                "Werkblatt.dmg",
+                "Kambium.dmg",
             ],
             timeout=300,
             **options,
         )
-        path = Path(temp) / "Werkblatt.dmg"
+        path = Path(temp) / "Kambium.dmg"
         if "sha256:" + digest(path) != checksum:
             raise ValueError("Prüfsumme stimmt nicht. Download verworfen.")
-        dest = folder / f"Werkblatt-{tag}.dmg"
+        dest = folder / f"Kambium-{tag}.dmg"
         if dest.exists() and not dest.is_symlink() and digest(dest) == checksum[7:]:
             return dest
         os.link(path, dest)

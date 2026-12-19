@@ -10,6 +10,7 @@ __pycache__/
 *.db
 *.zip
 *.werkblatt
+*.kambium
 *.traineddata
 .env*
 .ruff_cache/

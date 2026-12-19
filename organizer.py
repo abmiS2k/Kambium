@@ -27,7 +27,7 @@ def options(parent, selection):
     dialog = QDialog(parent)
     dialog.setWindowTitle("Import einrichten")
     layout = QVBoxLayout(dialog)
-    layout.addWidget(QLabel("Ziel in Werkblatt · Unterordner werden übernommen"))
+    layout.addWidget(QLabel("Ziel in Kambium · Unterordner werden übernommen"))
     targets = QComboBox()
     choices = [""] + folders(parent.db)
     for name in choices:
@@ -42,7 +42,7 @@ def options(parent, selection):
     layout.addWidget(targets)
     mode = QComboBox()
     mode.addItems(
-        ["Lokale Kopie in Werkblatt", "Am Originalort belassen und verknüpfen"]
+        ["Lokale Kopie in Kambium", "Am Originalort belassen und verknüpfen"]
     )
     layout.addWidget(mode)
     layout.addWidget(QLabel("Prozesse für Text und OCR"))
@@ -143,7 +143,7 @@ class Organizer:
         dialog.resize(630, 380)
         layout = QVBoxLayout(dialog)
         layout.addWidget(
-            QLabel("Markierte Quellen werden geprüft, solange Werkblatt geöffnet ist.")
+            QLabel("Markierte Quellen werden geprüft, solange Kambium geöffnet ist.")
         )
         items = QListWidget()
         layout.addWidget(items)
@@ -206,7 +206,7 @@ class Organizer:
         name, ok = QInputDialog.getText(
             self,
             "Ordner",
-            "Neuer Pfad in Werkblatt"
+            "Neuer Pfad in Kambium"
             if rename
             else "Neuer Unterordner · / für weitere Ebenen",
             text=old if rename else "",
@@ -232,7 +232,7 @@ class Organizer:
         choices = folders(self.db)
         target, ok = QInputDialog.getItem(
             self,
-            "PDF in Werkblatt verschieben",
+            "PDF in Kambium verschieben",
             Path(name).name,
             ["/"] + choices,
             0,
