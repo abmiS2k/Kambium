@@ -1,6 +1,11 @@
 name: Werkblatt macOS
 on:
   workflow_dispatch:
+    inputs:
+      release:
+        type: boolean
+        description: 'Als privates Release bereitstellen'
+        default: false
 permissions:
   contents: read
 jobs:
@@ -19,3 +24,26 @@ jobs:
           name: Werkblatt-Apple-Silicon
           path: dist/Werkblatt.dmg
           if-no-files-found: error
+
+  release:
+    if: inputs.release && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: Werkblatt-Apple-Silicon
+          path: package
+      - name: Private Mac-Version bereitstellen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(gh repo view --json visibility --jq .visibility)" = PRIVATE
+          version=$(python3 -c 'from updates import VERSION; print(VERSION)')
+          sha256sum package/Werkblatt.dmg
+          gh release create "v$version" package/Werkblatt.dmg --target "$GITHUB_SHA" --title "Werkblatt $version für Apple Silicon" --notes "Werkblatt beenden und die App aus dem DMG in Programme ersetzen. Die Bibliothek bleibt erhalten. Entwicklerversion ohne Apple-Notarisierung."
