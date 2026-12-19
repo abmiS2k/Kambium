@@ -14,3 +14,9 @@ Den macOS-Build erst starten, wenn der Auftraggeber ausdrücklich eine Version t
 4. **Kambium macOS** auf main mit aktivierter Release-Option starten. Die Prüfsumme und die Update-Erkennung der letzten Version kontrollieren. Als Installationsabbild nur `Kambium.dmg` veröffentlichen.
 
 Der manuelle macOS-Workflow verbraucht GitHub-Actions-Kontingent. Für reine Entwicklung kann der Mac-Build auch lokal laufen. Hinweise dazu stehen im [Handbuch](docs/Handbuch.md).
+
+## Öffentliche Downloads
+
+Das Quellprojekt bleibt privat. Für die nächste ausdrücklich gewünschte Freigabe die App auf Apple Silicon testen, insbesondere PDF-Positionen, Handschrift, OCR, Signatur, Lizenzhinweise und die Kompatibilität mit vorhandenen Bibliotheken. Die bisherige Version 0.9.1 und ältere Builds enthalten PyMuPDF und dürfen nicht in den öffentlichen Download-Kanal kopiert werden.
+
+Nach dem privaten Release im zugehörigen geprüften Checkout mit einem für beide Repositories berechtigten Maintainer-Konto `python3 publish_download.py --publish vX.Y.Z` ausführen. Das Skript überträgt ausschliesslich die geprüfte DMG in das eigenständige öffentliche Repository abmiS2k/Kambium-Downloads. Niemals den privaten Git-Verlauf dorthin pushen. Anschliessend ohne Anmeldung den veröffentlichten Download und dessen Prüfsumme prüfen. Die automatisch von GitHub erzeugten Quellarchive dürfen nur den öffentlichen README-Stand enthalten.

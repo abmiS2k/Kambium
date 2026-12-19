@@ -6,9 +6,10 @@ from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QLineEdit
 
 from app import QApplication, Window
-from library import connect, digest, ingest, pdf
+from library import connect, digest, ingest
 from quality import confirm
 from retrieval import directory, matching_aliases, page_index, search, stored_analyses
+from sample_pdf import Sample
 from structure import remove_entries
 
 
@@ -18,7 +19,7 @@ class Glossary(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
         file = self.root / "Technik.pdf"
-        with pdf.open() as d:
+        with Sample() as d:
             for text in [
                 "Schubkasten aus Holz",
                 "Schublade aus Holz",

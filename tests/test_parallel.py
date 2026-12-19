@@ -4,8 +4,9 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from imports import import_batch
-from library import connect, pdf
+from library import connect
 from parallel import worker_count
+from sample_pdf import Sample
 
 
 class Parallel(unittest.TestCase):
@@ -20,7 +21,7 @@ class Parallel(unittest.TestCase):
             source = root / "src"
             source.mkdir()
             for i, n in enumerate([1, 1, 9, 1, 2, 1]):
-                with pdf.open() as d:
+                with Sample() as d:
                     for j in range(n):
                         d.new_page().insert_text((50, 60), f"Werkblatt {i} Seite {j}")
                     d.save(source / f"{i}.pdf")
@@ -48,7 +49,7 @@ class Parallel(unittest.TestCase):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
             src = root / "multi.pdf"
-            with pdf.open() as doc:
+            with Sample() as doc:
                 for i in range(12):
                     doc.new_page().insert_text((40, 60), str(i))
                 doc.save(src)

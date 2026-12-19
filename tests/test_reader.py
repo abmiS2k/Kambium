@@ -5,8 +5,8 @@ from unittest.mock import patch
 
 from app import QApplication, Window
 from imports import import_batch
-from library import pdf
 from performance import Metrics, duration
+from sample_pdf import Sample
 
 
 class Reader(unittest.TestCase):
@@ -15,7 +15,7 @@ class Reader(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name) / "store"
         self.path = Path(tmp.name) / "privat.pdf"
-        with pdf.open() as doc:
+        with Sample() as doc:
             for word in ["Klebstoffe", "Holz", "Klebstoffe"]:
                 doc.new_page().insert_text((50, 60), word)
             doc.save(self.path)

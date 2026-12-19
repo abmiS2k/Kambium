@@ -3,14 +3,12 @@ import json
 import os
 import shutil
 import sqlite3
-import sys
 import tempfile
 import zipfile
 from pathlib import Path
 from time import monotonic
 
-import pymupdf as pdf
-
+import pdf_backend as pdf
 from quality import inspect_page, install, record
 from retrieval import install_terms, update_pairs
 from retrieval import page_index as page_index
@@ -18,7 +16,6 @@ from retrieval import search as search
 from retrieval import tokens as tokens
 from structure import destination, migrate, resolve_pdf, stamp
 
-DATA = Path(getattr(sys, "_MEIPASS", Path(__file__).parent)) / "tessdata"
 HOME = Path.home() / "Library" / "Application Support" / "Werkblatt"
 
 
@@ -63,39 +60,7 @@ def connect(root):
 
 
 def extract(page, force=False):
-    tp = page.get_textpage(flags=pdf.TEXTFLAGS_TEXT)
-    text = page.get_text(textpage=tp)
-    broken = (
-        sum(ord(c) < 32 and c not in "\r\t\n" or c == "�" for c in text)
-        > len(text) * 0.02
-    )
-    image = any(
-        (pdf.Rect(b["bbox"]) & page.cropbox).get_area() > 0.38 * page.rect.get_area()
-        for b in page.get_image_info()
-    )
-    use = (
-        force
-        or broken
-        or image
-        or (len(text.strip()) < 35 and (page.get_images() or page.get_drawings()))
-    )
-    if use:
-        tp = page.get_textpage_ocr(
-            language="deu+eng", dpi=190, full=True, tessdata=str(DATA)
-        )
-        text = page.get_text(textpage=tp)
-    boxes = []
-    rotation = page.rotation_matrix
-    dimensions = [page.rect.width, page.rect.height] * 2
-    for x, y, u, v, w, *_ in page.get_text("words", textpage=tp):
-        r = pdf.Rect(x, y, u, v) * rotation
-        boxes.append(
-            [
-                w,
-                *[round(a / b, 6) for a, b in zip(r, dimensions)],
-            ]
-        )
-    method = "OCR" if use else "PDF"
+    method, text, boxes = page.extract(force)
     return (
         method,
         text,
@@ -158,7 +123,7 @@ def ingest(
                 target = prior["folder"]
             if not exists:
                 with pdf.open(path) as doc:
-                    if doc.needs_pass or not doc.is_pdf or not len(doc):
+                    if not len(doc):
                         raise ValueError("PDF leer, ungültig oder passwortgeschützt")
                     db.execute(
                         "insert into documents values(?,?,?,?)",

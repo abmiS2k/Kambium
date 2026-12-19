@@ -36,16 +36,16 @@ from PySide6.QtWidgets import (
 from analysis_cloud import analyze_cloud
 from analysis_local import analyze
 from brand import icon
-from dialogs import glossary, Notice, cloud_options, local_models, panel
+from dialogs import Notice, cloud_options, glossary, local_models, panel
 from dialogs import files as choose_files
 from imports import import_batch
 from interface import STYLE, DocumentRow, Picker, masthead, named
 from library import HOME, connect, export, ingest, page_index, pdf, search, tokens
 from models import APPLE, LLAMA, LM, OLLAMA, discover
-from retrieval import matching_aliases, needs_analysis, saved_page
 from performance import Metrics, duration
 from quality import backfill, confirm, transcribe, vision
-from updates import RELEASES, VERSION, download, latest
+from retrieval import matching_aliases, needs_analysis, saved_page
+from updates import VERSION, download, latest
 
 
 class Job(QThread):
@@ -699,13 +699,17 @@ class Window(Organizer, QMainWindow):
         with opened as d:
             p = d[r["number"] - 1]
             z = min(
-                5500 / max(p.rect.width, p.rect.height),
-                max(400, self.view.viewport().width() - 20) * self.zoom / p.rect.width,
+                5500 / max(p.width, p.height),
+                max(400, self.view.viewport().width() - 20) * self.zoom / p.width,
             )
-            pix = p.get_pixmap(matrix=pdf.Matrix(z, z))
+            pix = p.render(z)
             img = QPixmap.fromImage(
                 QImage(
-                    pix.samples, pix.width, pix.height, pix.stride, QImage.Format_RGB888
+                    pix.tobytes(),
+                    pix.width,
+                    pix.height,
+                    pix.width * 3,
+                    QImage.Format_RGB888,
                 ).copy()
             )
         painter = QPainter(img)
@@ -902,41 +906,25 @@ class Window(Organizer, QMainWindow):
         if tag == "":
             Notice.information(self, "Updates", f"Kambium {VERSION} ist aktuell.")
             return
-        if tag:
-            if (
-                Path(sys.executable)
-                .resolve()
-                .is_relative_to(Path.home() / "Applications" / "Kambium.app")
-            ):
-                Notice.information(
-                    self,
-                    "Update verfügbar",
-                    f"Kambium {tag} ist verfügbar. Für ein lokales Update Kambium beenden und Update.command im Projektordner öffnen.",
-                )
-                return
-            if (
-                Notice.question(
-                    self,
-                    "Update verfügbar",
-                    f"Kambium {tag} herunterladen und das geprüfte Installationsabbild öffnen? Die Installation erfolgt im Finder.",
-                )
-                == Notice.Yes
-            ):
-                self.centralWidget().setEnabled(False)
-                self.statusBar().showMessage("Update wird geladen und geprüft …")
-                self.job = Job(lambda notify: download(tag))
-                self.job.finished.connect(self.download_finished)
-                self.job.start()
-            return
-        self.browser_update(
-            "Kein Zugriff über die GitHub-CLI. Vergleiche die Version im Browser mit der installierten Version."
-        )
+        if (
+            Notice.question(
+                self,
+                "Update verfügbar",
+                f"Kambium {tag} ohne Anmeldung herunterladen und nach Prüfung öffnen? Die Installation erfolgt im Finder. Bei lokalen Builds kannst du stattdessen Update.command verwenden.",
+            )
+            == Notice.Yes
+        ):
+            self.centralWidget().setEnabled(False)
+            self.statusBar().showMessage("Update wird geladen und geprüft …")
+            self.job = Job(lambda notify: download(tag))
+            self.job.finished.connect(self.download_finished)
+            self.job.start()
 
     def download_finished(self):
         self.centralWidget().setEnabled(True)
         self.statusBar().clearMessage()
         if self.job.error:
-            self.browser_update("Download nicht möglich. " + self.job.error)
+            Notice.warning(self, "Download nicht möglich", self.job.error)
             return
         path = self.job.result
         Notice.information(
@@ -946,19 +934,6 @@ class Window(Organizer, QMainWindow):
         )
         if not QDesktopServices.openUrl(QUrl.fromLocalFile(str(path))):
             Notice.warning(self, "Bitte im Finder öffnen", str(path))
-
-    def browser_update(self, message):
-        if (
-            Notice.question(
-                self,
-                "Kambium " + VERSION,
-                message
-                + f"\n\nInstalliert · {VERSION}\n\nNeueste Version im Browser öffnen? Melde dich bei GitHub an, lade Kambium.dmg und beende Kambium vor dem Ersetzen der App. Die Bibliothek bleibt erhalten.",
-            )
-            == Notice.Yes
-        ):
-            if not QDesktopServices.openUrl(QUrl(RELEASES)):
-                Notice.warning(self, "Browser konnte nicht geöffnet werden", RELEASES)
 
     def cloud(self):
         if not self.row:
@@ -1065,30 +1040,28 @@ if __name__ == "__main__":
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             example = root / "Test.pdf"
-            with pdf.open() as d:
+            from sample_pdf import Sample
+
+            with Sample() as d:
                 d.new_page().insert_text((55, 95), "Werkvertrag", fontsize=36)
                 d.save(example)
             if sys.platform == "darwin":
                 with pdf.open(example) as test_doc:
-                    if (
-                        "werkvertrag"
-                        not in vision(
-                            test_doc[0]
-                            .get_pixmap(matrix=pdf.Matrix(2, 2))
-                            .tobytes("png")
-                        ).lower()
-                    ):
+                    if "werkvertrag" not in vision(test_doc[0].png(1684)).lower():
                         raise RuntimeError("Vision-Selbsttest fehlgeschlagen")
             ingest(root, example, force=True)
             # The frozen app must spawn real OCR workers, not extra GUI instances.
             with tempfile.TemporaryDirectory() as sample:
                 sample_pdf = Path(sample) / "Scans.pdf"
-                with pdf.open(example) as source, pdf.open() as dst:
-                    scan = source[0].get_pixmap(matrix=pdf.Matrix(2, 2)).tobytes("png")
-                    for _ in range(3):
-                        page = dst.new_page()
-                        page.insert_image(page.rect, stream=scan)
-                    dst.save(sample_pdf)
+                with pdf.open(example) as source:
+                    scan = source[0].render(2)
+                    scan.save(
+                        sample_pdf,
+                        "PDF",
+                        resolution=144,
+                        save_all=True,
+                        append_images=[scan.copy(), scan.copy()],
+                    )
                 import_batch(root, [sample_pdf], lambda message: None, workers=2)
             with connect(root) as verification:
                 if len(search(verification, "Werkvertrag")[2]) != 4:

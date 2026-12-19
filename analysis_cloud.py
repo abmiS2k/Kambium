@@ -123,7 +123,7 @@ def analyze_cloud(
             data = resolve_pdf(root, db, key).read_bytes()
             if hashlib.sha256(data).hexdigest() != key:
                 raise ValueError("PDF geändert. Bitte zuerst Quellen prüfen.")
-            doc = pdf.open(stream=data, filetype="pdf")
+            doc = pdf.open(stream=data)
         for i, (pid, n, body) in enumerate(rows, 1):
             if cancelled():
                 return f"Cloud-Analyse gestoppt · {completed} Seiten gespeichert"
@@ -131,10 +131,7 @@ def analyze_cloud(
             image = None
             if doc:
                 page = doc[n - 1]
-                scale = 1800 / max(page.rect.width, page.rect.height)
-                image = base64.b64encode(
-                    page.get_pixmap(matrix=pdf.Matrix(scale, scale)).tobytes("png")
-                ).decode()
+                image = base64.b64encode(page.png(1800)).decode()
             if body.strip() or image:
                 if cancelled():
                     return f"Cloud-Analyse gestoppt · {completed} Seiten gespeichert"

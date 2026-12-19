@@ -86,7 +86,7 @@ Nach ausdrücklicher Zustimmung werden vollständige Antworten als KI-Entwurf mi
 
 ## Technik und Grenzen
 
-PyMuPDF extrahiert Text und Wortpositionen. Bei grossen Bildflächen, fehlendem Text mit Grafikinhalt oder auffälligen Steuerzeichen nutzt die App eingebettete Tesseract-OCR auf Deutsch und Englisch. Kleine eingebettete Bilder, mehrspaltige Tabellen, getrennte Wörter und Handschrift können unvollständig sein. Bei einem lokalen Bildmodell wird die Seite einschliesslich Anmerkungen als Bild mitgegeben. Bei Ollama ist PDF-Text auf 10 000 Zeichen pro KI-Aufruf begrenzt. Modellantworten können Fehler enthalten. Zahlen und Normziffern am Original prüfen.
+PDFium extrahiert Text und Wortpositionen. Bei grossen Bildflächen, fehlendem Text mit Grafikinhalt oder auffälligen Steuerzeichen nutzt die App eingebettete Tesseract-OCR auf Deutsch und Englisch. Kleine eingebettete Bilder, mehrspaltige Tabellen, getrennte Wörter und Handschrift können unvollständig sein. Bei einem lokalen Bildmodell wird die Seite einschliesslich Anmerkungen als Bild mitgegeben. Bei Ollama ist PDF-Text auf 10 000 Zeichen pro KI-Aufruf begrenzt. Modellantworten können Fehler enthalten. Zahlen und Normziffern am Original prüfen.
 
 Der Ollama-Adapter verwendet 127.0.0.1:11434. Alternativ stehen Apple Intelligence, LM Studio und llama.cpp zur Verfügung. Die lokale Analyse lehnt erkannte Cloud-Modelle ab. Eine externe Analyse wird ausschliesslich über den gesonderten Cloud-Dialog gestartet. Für strikt lokalen Betrieb in Ollama Cloud-Funktionen deaktivieren und das Gerät nach dem Download vom Netz trennen. Kein API-Schlüssel erforderlich. Die Suche nutzt SQLite FTS5 und Wortanfänge. Sie findet auch KI-Entwürfe, die getrennt vom Original angezeigt werden. Semantische Suche, Fachrechner und automatische Überprüfung der Antworten sind noch offen.
 
@@ -96,7 +96,7 @@ ZIP mit manifest.json (Version, Dokumente, Prüfsumme des Index), library.sqlite
 
 ## Entwicklung
 
-`QT_QPA_PLATFORM=offscreen python -m unittest discover -s tests -v` verwendet synthetische PDFs. OCR-Sprachdaten vorab mit prepare.py laden. Abhängigkeiten vor Weitergabe lizenzrechtlich prüfen, insbesondere PyMuPDF (AGPL oder kommerzielle Lizenz), Qt/PySide6 und Tesseract-Sprachdaten aus tessdata_fast (Apache 2.0). Keine Nutzerdaten einchecken.
+`QT_QPA_PLATFORM=offscreen python -m unittest discover -s tests -v` verwendet synthetische PDFs. OCR-Sprachdaten vorab mit prepare.py laden. Abhängigkeiten vor Weitergabe lizenzrechtlich prüfen, insbesondere PDFium samt Abhängigkeiten, Qt/PySide6 und Tesseract-Sprachdaten aus tessdata_fast (Apache 2.0). Keine Nutzerdaten einchecken.
 
 ## Ordnerimport ab 0.3.0
 
@@ -104,11 +104,9 @@ ZIP mit manifest.json (Version, Dokumente, Prüfsumme des Index), library.sqlite
 
 ## Updates
 
-**Updates …** prüft auf ausdrücklichen Wunsch das neueste stabile GitHub-Release. Bei fehlender GitHub-CLI, fehlenden Zugriffsrechten oder Verbindungsproblemen öffnet die App nach Bestätigung die private Release-Seite im Browser. Dort Versionsnummer vergleichen und bei Bedarf Kambium.dmg herunterladen.
+Ab der ersten öffentlichen PDFium-Version (Apple Silicon, macOS 15 oder neuer) unter **Werkzeuge → Updates …** die aktuelle Version prüfen. Der Abruf erfolgt nur auf Wunsch, ohne GitHub-Konto, Browser-Anmeldung oder GitHub-CLI. Kambium kontaktiert das öffentliche Download-Repository per HTTPS und überträgt keine Bibliotheksinhalte. Bei einer neuen Version fragt die App vor dem Download nach. Sie prüft Grösse und SHA-256-Prüfsumme und öffnet die DMG im Finder.
 
-Optional mit der GitHub-CLI aus Homebrew und Anmeldung über `gh auth login` kann die App die Version selbst vergleichen, das DMG nach Bestätigung in Downloads speichern und die von GitHub gelieferte SHA-256-Prüfsumme prüfen. Kambium erhält keine eingebauten Zugangsdaten. Die Prüfung überträgt keine Bibliotheksinhalte. Die Prüfsumme ersetzt keine Apple-Notarisierung.
-
-Zur Diagnose im Terminal `gh auth status --hostname github.com` und `gh release view --repo abmiS2k/Kambium --json tagName` ausführen. Die Anmeldung im Browser gilt nicht automatisch für die GitHub-CLI. Die App sucht `gh` in `/opt/homebrew/bin`, `/usr/local/bin` und `/usr/bin`. Bei einer DMG-Installation erfolgt der Austausch der App im Finder. Für einen lokalen Build mit automatischem Austausch siehe [Kambium lokal aktualisieren](Lokal.md).
+Version 0.9.1 und älter kennen den neuen Download-Ort noch nicht. Einmalig die erste freigegebene PDFium-Version unter [Kambium-Downloads](https://github.com/abmiS2k/Kambium-Downloads/releases) herunterladen und installieren. Frühere DMGs bleiben privat. Der optionale lokale Quellcode-Build über Update.command benötigt weiterhin Zugriff auf das private Repository.
 
 Vor dem Ersetzen der App Kambium beenden, dann die neue App im Finder nach Programme ziehen und die alte Version ersetzen. Die Bibliothek liegt separat. Beim nächsten Start kann macOS erneut die Freigabe verlangen.
 
