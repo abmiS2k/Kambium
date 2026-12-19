@@ -66,13 +66,22 @@ python3 retrieval.py library.sqlite "Faserrichtung" --limit 10
 
 `body` enthält den erfassten Text einschliesslich bestätigter Ergänzungen. `notes` enthält den KI-Entwurf. `name`, `doc`, `number` und `model` liefern Dateinamen, Dokumentkennung, PDF-Seite und Modell. Die Datenbank wird schreibgeschützt geöffnet.
 
+## Stapelverarbeitung
+
+Unter **Werkzeuge → Stapelverarbeitung** gilt jeder Auftrag für die gesamte Bibliothek einschliesslich Normen und aller Ordner. Suchfilter schränken den Auftrag nicht ein. Jede importierte PDF wird pro Dokument-ID einmal berücksichtigt.
+
+- **Lokal analysieren** nutzt das unter **Werkzeuge → Lokale Modelle** gewählte Modell. Bei Bildmodellen müssen die unveränderten PDFs erreichbar sein.
+- **In der Cloud analysieren** öffnet die gesonderte Freigabe. Standardmässig verarbeiten beide Analysearten nur Seiten ohne Entwurf. Für eine Neuanalyse diese Option abwählen. Erfolgreiche Antworten ersetzen dann bisherige Entwürfe. Bereits gespeicherte Seiten bleiben bei Abbruch oder Fehler erhalten. Für die Fortsetzung bei fehlenden Entwürfen denselben Auftrag erneut starten.
+- **Suchindex neu aufbauen** erneuert den Volltextindex samt Analysen und die Begriffspaare aus den erfassten Texten. OCR und KI bleiben aus. Ein Abbruch erhält den alten Index.
+- **Bestand prüfen** ergänzt fehlende Prüfungen und zeigt auffällige Seiten.
+
 ## Cloud-Analyse
 
-**Werkzeuge → Cloud-Analyse** oder **Seitenprüfung & KI → Cloud-Analyse** öffnen. Anbieter, Modell-ID und persönlichen API-Schlüssel angeben. Verfügbarkeit und Kosten hängen vom jeweiligen API-Konto ab. Den Schlüssel pro Auftrag eingeben. Er wird weder im Index noch im Export gespeichert.
+Für diese Entwicklungsfassung die aktuelle [Codex CLI](https://developers.openai.com/codex/cli/) oder die Codex-App mit CLI unter Programme installieren. Ein ChatGPT-Konto mit Codex-Zugriff ist erforderlich. Unter **Werkzeuge → Cloud-Analyse** die Anmeldung im Browser bestätigen und ein Modell aus der Liste wählen. Die Auswahl stammt vom Codex-Client. Zugriff und Nutzungslimits hängen vom Konto ab. Der frühere Schlüsselzugang für OpenAI und Gemini entfällt. Über **Konto trennen** meldest du die separate Codex-Sitzung wieder ab. Codex verwaltet die Anmeldung unter `~/Library/Application Support/Kambium/ChatGPT` ausserhalb der Bibliothek. Zugangsdaten gehören nicht in einen Export.
 
-Standardmässig wird nur der erfasste Text der aktuellen Seite einschliesslich bestätigter Ergänzungen gesendet. Bei **Gesamte PDF** erfolgt je Seite eine separate Anfrage. Ohne Seitenbilder werden leere Seiten übersprungen. Optionale Seitenbilder enthalten auch sichtbare Anmerkungen. Dateipfade, das PDF-Archiv und die übrige Bibliothek werden nicht mitgesendet. Nur Dokumente mit entsprechender Berechtigung übermitteln. Die Datenverarbeitung beim Anbieter richtet sich nach dessen Bedingungen. OpenAI erhält die Option `store=false`.
+Eine Seite oder eine ganze PDF auswählen. Für alle PDFs **Werkzeuge → Stapelverarbeitung** verwenden. Erst nach Zustimmung erhält OpenAI pro Seite den erfassten Text einschliesslich bestätigter Ergänzungen. Optional werden bei bildfähigen Modellen Seitenbilder samt sichtbaren Notizen übertragen. Ohne Bilder werden textlose Seiten übersprungen. Übermittle nur freigegebene Inhalte. Es gelten die Datenverarbeitungsbedingungen deines Kontos. Jede Seite nutzt eine eigene temporäre Sitzung. Grosse Aufträge können das Codex-Kontingent ausschöpfen. Bei einem Modellfehler stoppt der Lauf.
 
-Nach ausdrücklicher Zustimmung werden vollständige Antworten als KI-Entwurf mit Anbieter und Modell gespeichert. Sie ersetzen bisherige Entwürfe pro Seite. Stopp wirkt zwischen Anfragen. Abgeschlossene Ergebnisse bleiben bei Fehler oder Abbruch erhalten und sind auch offline durchsuchbar. Die Originalseite bleibt massgebend. Handschrifterkennung, Import, Suche und Bestandsprüfung starten keine Cloud-Anfragen.
+Gespeicherte Entwürfe lassen sich offline ohne weitere KI durchsuchen. Die Originalseite bleibt massgebend. Import, Suche und Bestandsprüfung lösen keine Cloud-Analyse aus.
 
 ## Bibliothek aufbauen
 

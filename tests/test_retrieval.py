@@ -37,16 +37,18 @@ class Offline(unittest.TestCase):
             side_effect=[{}, {"response": "Furnier Furnier Furnier"}],
         ):
             analyze(self.root, self.key, "lokal", 1)
-        with patch(
-            "analysis_cloud.generate", return_value="Querschnitt und Faserrichtung"
-        ):
+        with patch("analysis_cloud.session") as session:
+            client = session.return_value.__enter__.return_value
+            client.account.return_value = "demo-user"
+            client.models.return_value = {"demo": ("Demo", True)}
+            client.generate.return_value = "Querschnitt und Faserrichtung"
             analyze_cloud(
                 self.root,
                 self.key,
                 2,
-                "OpenAI",
+                "demo-user",
                 "demo",
-                "test",
+                False,
                 False,
                 lambda _: None,
                 lambda: False,
@@ -89,7 +91,7 @@ class Offline(unittest.TestCase):
             capture_output=True,
         )
         (row,) = json.loads(result.stdout)
-        self.assertEqual(row["model"], "OpenAI · demo")
+        self.assertEqual(row["model"], "ChatGPT · demo")
         self.assertIn("Furnier", row["body"])
         self.assertEqual(row["notes"], "Querschnitt und Faserrichtung")
         self.assertEqual(row["number"], 2)
@@ -116,7 +118,7 @@ class Offline(unittest.TestCase):
             self.assertEqual(win.hit_pages.count(), 2)
             win.query.setText("Faser")
             win.scope.setCurrentIndex(0)
-            self.assertIn("OpenAI", win.analysis_text.toPlainText())
+            self.assertIn("ChatGPT", win.analysis_text.toPlainText())
             win.scope.setCurrentIndex(1)
             self.assertIsNone(win.row)
             self.assertFalse(win.analysis_text.isVisible())
