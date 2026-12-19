@@ -9,7 +9,9 @@ python prepare.py
 QT_QPA_PLATFORM=offscreen python -m unittest discover -s tests -v
 mkdir -p build
 xcrun swiftc -target arm64-apple-macos13.0 -O Vision.swift -o build/KambiumVision
-python -m PyInstaller --clean --noconfirm --windowed --name Kambium --target-arch arm64 --osx-bundle-identifier ch.werkblatt.import --add-binary "build/KambiumVision:." --add-data 'tessdata:tessdata' app.py
+QT_QPA_PLATFORM=offscreen python brand.py
+iconutil -c icns build/Kambium.iconset -o build/Kambium.icns
+python -m PyInstaller --clean --noconfirm --windowed --name Kambium --icon build/Kambium.icns --target-arch arm64 --osx-bundle-identifier ch.werkblatt.import --add-binary "build/KambiumVision:." --add-data 'tessdata:tessdata' app.py
 version=$(python -c 'from updates import VERSION; print(VERSION)')
 plutil -replace CFBundleShortVersionString -string "$version" dist/Kambium.app/Contents/Info.plist
 plutil -replace CFBundleVersion -string "$version" dist/Kambium.app/Contents/Info.plist

@@ -6,7 +6,7 @@ Erster Entwicklungsstand für Apple Silicon. Die Verwaltung importiert PDFs, erk
 
 Laufende Importe abschliessen und Werkblatt beenden. Kambium.app aus Kambium.dmg in Programme ziehen. Die alte App wird wegen des neuen Namens nicht automatisch ersetzt. Beide Apps greifen auf dieselbe Bibliothek zu und sollten nie gleichzeitig laufen. Nach dem Prüfen der Bibliothek kann Werkblatt.app aus Programme entfernt werden. Den Datenordner in Application Support beibehalten.
 
-Für bereits installierte Versionen bleiben die GitHub-Adresse, die macOS-Bundle-ID und der Bibliothekspfad erhalten. Das zweite Download-Archiv Werkblatt.dmg ist bytegleich und für die bisherige Updatefunktion vorgesehen. Neue Exporte tragen die Endung `.kambium`. Das Archivformat von `.werkblatt` bleibt erhalten.
+Für bereits installierte Versionen bleiben die macOS-Bundle-ID und der Bibliothekspfad erhalten. Das zweite Download-Archiv Werkblatt.dmg ist bytegleich und für die bisherige Updatefunktion vorgesehen. Neue Exporte tragen die Endung `.kambium`. Das Archivformat von `.werkblatt` bleibt erhalten.
 
 ## Auf dem Mac starten
 
@@ -99,3 +99,9 @@ Bei neuen Importen prüft Kambium jede Seite automatisch. **Bestand prüfen** un
 - **Noch ungeprüft** zeigt Seiten ohne technische Prüfung. **Bestätigt** zeigt manuell geprüfte Seiten. Mit **Alle Seiten** lässt sich der Filter wieder aufheben.
 
 Der Mac-Build kompiliert Vision.swift mit dem macOS SDK. Bei direktem Python-Start ohne kompiliertes Hilfsprogramm bleiben betroffene Seiten zur manuellen Prüfung offen.
+
+## Oberfläche ab 0.5.0
+
+Mit **⌘F** springst du ins Suchfeld. Mit der Eingabetaste startest du die Suche. Über **Importieren** wählst du einen Ordner oder einzelne PDFs aus. **Verwalten** enthält die Ordnerverwaltung, Quellenprüfung, den Export und die Updates. Das private Repository ist jetzt unter `abmiS2k/Kambium` erreichbar.
+
+Links kannst du die Bibliothek filtern und zwischen Unterlagen und Normen umschalten. **Seitenprüfung & lokale KI** öffnet die Werkzeuge für den aktuellen Fund. Bei einem Prüffilter öffnet sich dieser Bereich automatisch. **Vollansicht** blendet die Seitenleiste aus. Mit **Esc** kehrst du zurück.

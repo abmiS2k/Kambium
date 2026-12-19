@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
 )
 
 from imports import synchronize
+from interface import Picker
 from parallel import worker_count
 from structure import assign, change_folder, folders, under
 
@@ -41,9 +42,7 @@ def options(parent, selection):
     targets.setCurrentIndex(max(0, targets.findData(selected)))
     layout.addWidget(targets)
     mode = QComboBox()
-    mode.addItems(
-        ["Lokale Kopie in Kambium", "Am Originalort belassen und verknüpfen"]
-    )
+    mode.addItems(["Lokale Kopie in Kambium", "Am Originalort belassen und verknüpfen"])
     layout.addWidget(mode)
     layout.addWidget(QLabel("Prozesse für Text und OCR"))
     speed = QComboBox()
@@ -85,24 +84,13 @@ def options(parent, selection):
 
 
 class Organizer:
-    def setup_structure(self, side, line, button):
-        self.directory = QComboBox()
+    def setup_structure(self, side):
+        self.directory = Picker()
         self.directory.setSizeAdjustPolicy(
             QComboBox.AdjustToMinimumContentsLengthWithIcon
         )
         self.directory.currentIndexChanged.connect(self.reload)
         side.addWidget(self.directory)
-        line(
-            side,
-            button("+ Ordner", lambda: self.edit_folder(False)),
-            button("Umbenennen", lambda: self.edit_folder(True)),
-            button("PDF verschieben", self.move_pdf),
-        )
-        line(
-            side,
-            button("Quellen …", self.sources_dialog),
-            button("Jetzt prüfen", lambda: self.sync(False)),
-        )
         self.timer = QTimer(self)
         self.timer.timeout.connect(lambda: self.sync(True))
         self.background = False

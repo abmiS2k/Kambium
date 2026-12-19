@@ -5,8 +5,8 @@ import re
 import subprocess
 from pathlib import Path
 
-VERSION = "0.4.1"
-REPO = "abmiS2k/Werkblatt"
+VERSION = "0.5.0"
+REPO = "abmiS2k/Kambium"
 RELEASES = f"https://github.com/{REPO}/releases/latest"
 
 

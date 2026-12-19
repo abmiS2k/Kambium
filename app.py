@@ -10,7 +10,7 @@ import json
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QThread, QUrl, Signal
+from PySide6.QtCore import QEvent, Qt, QThread, QTimer, QUrl, Signal
 from PySide6.QtGui import QColor, QDesktopServices, QImage, QPainter, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
@@ -37,10 +37,12 @@ from PySide6.QtWidgets import (
 )
 
 from analysis_local import analyze
-from quality import backfill, confirm, transcribe, vision
+from brand import icon
 from imports import import_batch
+from interface import STYLE, DocumentRow, Picker, masthead, named
 from library import HOME, connect, export, ingest, pdf, search, tokens
 from performance import Metrics, duration
+from quality import backfill, confirm, transcribe, vision
 from updates import RELEASES, VERSION, download, latest
 
 
@@ -94,16 +96,9 @@ class Window(Organizer, QMainWindow):
         self.query = QLineEdit()
         self.query.setPlaceholderText("Bibliothek durchsuchen …")
         self.query.returnPressed.connect(self.refresh)
-        line(
-            layout,
-            QLabel("KAMBIUM   /   MAC"),
-            self.query,
-            button("Suchen", self.refresh),
-            button("Ordner importieren", self.folder),
-            button("PDFs importieren", self.load),
-            button("Bibliothek exportieren", self.save),
-            button("Updates …", self.check_updates),
-        )
+        masthead(self, layout, button)
+        self.stats = named(QLabel(), "meta")
+        self.statusBar().addPermanentWidget(self.stats)
         self.metrics = None
         self.bar = QProgressBar()
         self.bar.setTextVisible(False)
@@ -119,20 +114,37 @@ class Window(Organizer, QMainWindow):
         self.statusBar().addPermanentWidget(self.stop)
         self.stop.hide()
         split = QSplitter()
-        layout.addWidget(split)
+        split.setHandleWidth(1)
+        split.setChildrenCollapsible(False)
+        layout.addWidget(split, 1)
         self.left = QWidget()
         split.addWidget(self.left)
         side = QVBoxLayout(self.left)
-        self.setup_structure(side, line, button)
-        self.docs = QComboBox()
-        self.docs.setMinimumWidth(325)
+        named(self.left, "left")
+        self.left.setMinimumWidth(350)
+        side.setContentsMargins(18, 16, 18, 14)
+        side.setSpacing(9)
+        heading = QHBoxLayout()
+        heading.addWidget(named(QLabel("Bibliothek"), "heading"))
+        heading.addStretch()
+        self.count = named(QLabel(), "meta")
+        heading.addWidget(self.count)
+        side.addLayout(heading)
+        self.setup_structure(side)
+        self.directory.setMinimumContentsLength(10)
+        self.docs = Picker()
+        self.docs.setMinimumWidth(205)
         self.docs.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
         self.docs.setMinimumContentsLength(22)
         self.docs.view().setTextElideMode(Qt.ElideMiddle)
         self.docs.currentIndexChanged.connect(self.refresh)
-        side.addWidget(self.docs)
+        self.kind = button("Typ ändern", self.toggle)
+        self.kind.setToolTip(
+            "Ausgewähltes Dokument zwischen Unterlagen und Normen wechseln"
+        )
+        line(side, self.docs, self.kind)
         self.restore_page = False
-        self.review_filter = QComboBox()
+        self.review_filter = Picker()
         self.review_filter.addItems(
             [
                 "Alle Seiten",
@@ -147,47 +159,84 @@ class Window(Organizer, QMainWindow):
         )
         self.review_filter.currentIndexChanged.connect(self.refresh)
         line(side, self.review_filter, button("Bestand prüfen", self.check_library))
-        self.kind = button("Quellentyp ändern", self.toggle)
-        side.addWidget(self.kind)
+        side.addSpacing(6)
         self.groups = [
             button("Unterlagen", lambda: self.select(0)),
             button("Normen", lambda: self.select(1)),
         ]
+        for group in self.groups:
+            group.setCheckable(True)
         line(side, *self.groups)
-        self.list = QListWidget()
+        self.list = named(QListWidget(), "files")
+        self.list.setItemDelegate(DocumentRow(self.list))
+        self.list.setMinimumHeight(75)
+        self.list.setMouseTracking(True)
+        self.list.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.list.setTextElideMode(Qt.ElideMiddle)
         self.list.currentRowChanged.connect(self.show_page)
         side.addWidget(self.list, 2)
-        side.addWidget(QLabel("Lokale KI  ·  Ollama"))
-        self.model = QLineEdit("gemma3:4b")
-        side.addWidget(self.model)
-        line(
-            side,
-            button("Seite analysieren", lambda: self.ai(True)),
-            button("Dokument analysieren", lambda: self.ai(False)),
-        )
-        line(
-            side,
-            button("Handschrift lesen", self.read_ink),
-            button("Seite prüfen …", self.edit_review),
-        )
+        self.tools_toggle = QPushButton("Seitenprüfung && lokale KI")
+        self.tools_toggle.setIcon(icon("up"))
+        self.tools_toggle.setCheckable(True)
+        side.addWidget(self.tools_toggle)
+        self.tools = QWidget()
+        detail = QVBoxLayout(self.tools)
+        detail.setContentsMargins(0, 0, 0, 0)
         self.notes = QPlainTextEdit()
         self.notes.setReadOnly(True)
-        side.addWidget(self.notes, 1)
+        self.notes.setMinimumHeight(65)
+        self.notes.setMaximumHeight(122)
+        detail.addWidget(self.notes)
+        line(
+            detail,
+            button("Seite prüfen …", self.edit_review),
+            button("Handschrift lesen", self.read_ink),
+        )
+        self.model = QLineEdit("gemma3:4b")
+        line(detail, QLabel("Ollama"), self.model)
+        line(
+            detail,
+            button("Seite analysieren", lambda: self.ai(True)),
+            button("PDF analysieren", lambda: self.ai(False)),
+        )
+        side.addWidget(self.tools)
+        self.tools.hide()
+        self.tools_toggle.toggled.connect(self.tools.setVisible)
+        self.tools_toggle.toggled.connect(
+            lambda on: self.tools_toggle.setIcon(
+                icon("down", "#ffffff") if on else icon("up")
+            )
+        )
+        self.review_filter.currentIndexChanged.connect(
+            lambda idx: self.tools_toggle.setChecked(bool(idx))
+        )
         right = QWidget()
         split.addWidget(right)
         main = QVBoxLayout(right)
-        self.filename = QLabel()
+        named(right, "reader")
+        main.setContentsMargins(0, 0, 0, 0)
+        main.setSpacing(0)
+        title = QHBoxLayout()
+        title.setContentsMargins(20, 10, 18, 6)
+        main.addLayout(title)
+        self.filename = named(QLabel(), "filename")
         self.filename.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         self.filename.setTextFormat(Qt.PlainText)
-        self.filename.setStyleSheet("font-size:16px;font-weight:bold")
-        main.addWidget(self.filename)
+        title.addWidget(self.filename, 1)
+        self.source = named(QLabel(), "source")
+        title.addWidget(self.source)
+        self.external = named(button("PDF öffnen", self.open_pdf), "flat")
+        self.external.setIcon(icon("open"))
+        title.addWidget(self.external)
         self.navigation = QWidget()
         main.addWidget(self.navigation)
         nav = QHBoxLayout(self.navigation)
-        nav.setContentsMargins(0, 0, 0, 0)
+        nav.setContentsMargins(18, 0, 18, 11)
+        nav.setSpacing(5)
         self.page_number = QSpinBox()
-        self.page_number.setMinimumWidth(85)
+        self.page_number.setMinimumWidth(60)
+        self.page_number.setButtonSymbols(QSpinBox.NoButtons)
+        self.page_number.setAlignment(Qt.AlignCenter)
         self.page_number.setKeyboardTracking(False)
         self.page_number.valueChanged.connect(self.goto_page)
         self.page_total = QLabel()
@@ -195,7 +244,7 @@ class Window(Organizer, QMainWindow):
         self.next = button("›", lambda: self.page_number.stepUp())
         self.prev.setToolTip("Vorherige Seite")
         self.next.setToolTip("Nächste Seite")
-        self.hit_pages = QComboBox()
+        self.hit_pages = Picker()
         self.hit_pages.setPlaceholderText("Trefferseiten")
         self.hit_pages.activated.connect(
             lambda idx: self.goto_page(self.hit_pages.itemData(idx))
@@ -209,36 +258,50 @@ class Window(Organizer, QMainWindow):
         ):
             nav.addWidget(widget)
         nav.addStretch()
-        nav.addWidget(button("PDF öffnen", self.open_pdf))
-        self.source = QLabel()
-        self.source.setMinimumWidth(120)
-        self.source.setTextFormat(Qt.PlainText)
         self.highlight = QCheckBox("Treffer")
         self.highlight.setChecked(True)
         self.highlight.clicked.connect(self.render)
         self.full = button("Vollansicht", self.expand)
-        line(
-            main,
-            self.source,
-            self.highlight,
-            button("−", lambda: self.resize_page(0.8)),
-            button("Breite", lambda: self.resize_page(0)),
-            button("+", lambda: self.resize_page(1.25)),
-            self.full,
-        )
-        self.view = QScrollArea()
+        self.full.setIcon(icon("full"))
+        nav.addWidget(self.highlight)
+        nav.addSpacing(6)
+        for text, factor in [("−", 0.8), ("Breite", 0), ("+", 1.25)]:
+            nav.addWidget(button(text, lambda f=factor: self.resize_page(f)))
+        nav.addWidget(self.full)
+        self.view = named(QScrollArea(), "canvas")
         self.image = QLabel()
         self.view.setWidget(self.image)
+        self.view.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOn)
         self.view.setAlignment(Qt.AlignHCenter)
-        main.addWidget(self.view)
-        split.setSizes([425, 870])
-        self.setStyleSheet(
-            "QWidget{font-size:14px} QPushButton{padding:7px;border:1px solid #75968c;border-radius:5px} QPushButton:hover{background:#296958;color:white} QLineEdit,QComboBox{padding:7px} QListWidget::item{padding:9px} QListWidget::item:selected{background:#185848;color:white}"
-        )
+        main.addWidget(self.view, 1)
+        split.setSizes([378, 972])
+        split.setStretchFactor(0, 0)
+        split.setStretchFactor(1, 1)
+        self.setStyleSheet(STYLE)
+        self.fit_timer = QTimer(self)
+        self.fit_timer.setSingleShot(True)
+        self.fit_timer.timeout.connect(self.render)
+        self.view.viewport().installEventFilter(self)
         self.reload()
+
+    def eventFilter(self, watched, event):
+        if (
+            event.type() == QEvent.Resize
+            and watched is self.view.viewport()
+            and event.size().width() != event.oldSize().width()
+        ):
+            self.fit_timer.start(120)
+        return super().eventFilter(watched, event)
 
     def reload(self):
         self.fill_directories()
+        docs, pages = self.db.execute(
+            "select count(*),coalesce(sum(total),0) from documents"
+        ).fetchone()
+        self.count.setText(f"{docs} PDFs")
+        self.stats.setText(
+            f"{pages:,} Seiten    ·    Kambium {VERSION}    ".replace(",", "’")
+        )
         old = self.docs.currentData()
         self.docs.blockSignals(True)
         self.docs.clear()
@@ -295,9 +358,7 @@ class Window(Organizer, QMainWindow):
         for i, b in enumerate(self.groups):
             b.setText(["Unterlagen", "Normen"][i] + f"  ({len(self.buckets[i])})")
             b.setEnabled(bool(self.buckets[i]))
-            b.setStyleSheet(
-                "background:#185848;color:white" if i == n and self.rows else ""
-            )
+            b.setChecked(i == n and bool(self.rows))
         for r in self.rows:
             count = len(self.matches[r["doc"]])
             desc = f"{r['total']} Seiten" if r["total"] != 1 else "1 Seite"
@@ -313,6 +374,8 @@ class Window(Organizer, QMainWindow):
     def show_page(self, i):
         self.row = self.rows[i] if i >= 0 else None
         self.navigation.setEnabled(self.row is not None)
+        self.external.setEnabled(self.row is not None)
+        self.tools.setEnabled(self.row is not None)
         self.page_rows = {}
         self.hit_pages.blockSignals(True)
         self.hit_pages.clear()
@@ -324,13 +387,26 @@ class Window(Organizer, QMainWindow):
                 if self.docs.count() > 1
                 else "Zum Start PDFs importieren"
             )
-            self.filename.clear()
+            self.filename.setText(
+                "Keine passenden Dokumente"
+                if self.docs.count() > 1
+                else "Willkommen bei Kambium"
+            )
+            self.hit_pages.hide()
+            self.image.setText(
+                "Suche oder Filter anpassen"
+                if self.docs.count() > 1
+                else "Über «Importieren» einen Ordner oder PDFs auswählen"
+            )
+            self.image.adjustSize()
+            self.view.setAlignment(Qt.AlignCenter)
             self.page_number.blockSignals(True)
             self.page_number.setRange(0, 0)
             self.page_number.blockSignals(False)
             self.page_total.clear()
             self.hit_pages.blockSignals(False)
             return
+        self.view.setAlignment(Qt.AlignHCenter | Qt.AlignTop)
         key = self.row["doc"]
         self.page_rows = {
             r["number"]: r
@@ -375,6 +451,13 @@ class Window(Organizer, QMainWindow):
         details = self.review_text(review)
         if details:
             self.notes.setPlainText(details + "\n\n" + self.notes.toPlainText())
+        self.tools_toggle.setText(
+            "Seite prüfen · Hinweis"
+            if review
+            and not review["checked"]
+            and (review["warning"] or review["kind"])
+            else "Seitenprüfung && lokale KI"
+        )
         self.source.setText(f"Seite {number} · {r['method']}")
         self.source.setToolTip(r["name"])
         self.boxes = json.loads(page["boxes"])
@@ -598,6 +681,9 @@ class Window(Organizer, QMainWindow):
             e.ignore()
             self.statusBar().showMessage("Verarbeitung läuft. Bitte warten.")
             return
+        self.timer.stop()
+        self.fit_timer.stop()
+        self.view.viewport().removeEventFilter(self)
         self.db.close()
         e.accept()
 
@@ -698,9 +784,7 @@ class Window(Organizer, QMainWindow):
             return
         tag = self.job.result
         if tag == "":
-            QMessageBox.information(
-                self, "Updates", f"Kambium {VERSION} ist aktuell."
-            )
+            QMessageBox.information(self, "Updates", f"Kambium {VERSION} ist aktuell.")
             return
         if tag:
             if (
@@ -780,6 +864,8 @@ class Window(Organizer, QMainWindow):
 
 if __name__ == "__main__":
     app = QApplication(sys.argv)
+    app.setStyle("Fusion")
+    app.styleHints().setColorScheme(Qt.ColorScheme.Light)
     app.setApplicationName("Kambium")
     app.setApplicationDisplayName("Kambium")
     if "--self-test" in sys.argv:
