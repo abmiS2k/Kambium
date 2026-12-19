@@ -36,13 +36,13 @@ from PySide6.QtWidgets import (
 from analysis_cloud import analyze_cloud
 from analysis_local import analyze
 from brand import icon
-from dialogs import Notice, cloud_options, local_models, panel
+from dialogs import glossary, Notice, cloud_options, local_models, panel
 from dialogs import files as choose_files
 from imports import import_batch
 from interface import STYLE, DocumentRow, Picker, masthead, named
 from library import HOME, connect, export, ingest, page_index, pdf, search, tokens
 from models import APPLE, LLAMA, LM, OLLAMA, discover
-from retrieval import needs_analysis, saved_page
+from retrieval import matching_aliases, needs_analysis, saved_page
 from performance import Metrics, duration
 from quality import backfill, confirm, transcribe, vision
 from updates import RELEASES, VERSION, download, latest
@@ -176,6 +176,13 @@ class Window(Organizer, QMainWindow):
         )
         self.review_filter.currentIndexChanged.connect(self.refresh)
         line(side, self.review_filter, button("Bestand prüfen", self.check_library))
+        self.synonyms = QCheckBox("Synonyme")
+        self.synonyms.setChecked(True)
+        self.synonyms.setToolTip(
+            "Auch alternative Fachbegriffe und englische Bezeichnungen finden"
+        )
+        self.synonyms.toggled.connect(self.refresh)
+        line(side, self.synonyms, button("Fachbegriffe …", self.open_glossary))
         side.addSpacing(6)
         self.groups = [
             button("Unterlagen", lambda: self.select(0)),
@@ -260,6 +267,11 @@ class Window(Organizer, QMainWindow):
             "Gespeicherte Analyse anzeigen · offline, ohne Modellaufruf"
         )
         title.addWidget(self.read_analysis)
+        self.alias_hint = named(QLabel(), "source")
+        self.alias_hint.setTextFormat(Qt.PlainText)
+        self.alias_hint.setWordWrap(True)
+        self.alias_hint.setContentsMargins(20, 0, 18, 8)
+        main.addWidget(self.alias_hint)
         self.analysis_text = QPlainTextEdit()
         self.analysis_text.setReadOnly(True)
         self.analysis_text.setAccessibleName("Gespeicherte Analyse")
@@ -362,6 +374,15 @@ class Window(Organizer, QMainWindow):
         self.docs.blockSignals(False)
         self.refresh()
 
+    def open_glossary(self):
+        term = glossary(self)
+        if term:
+            self.query.setText(term)
+            if self.synonyms.isChecked():
+                self.refresh()
+            else:
+                self.synonyms.setChecked(True)
+
     def refresh(self):
         mode = self.review_filter.currentIndex()
         key = self.docs.currentData()
@@ -388,6 +409,7 @@ class Window(Organizer, QMainWindow):
                 folder=self.directory.currentData(),
                 mode=mode,
                 scope=self.scope.currentData(),
+                synonyms=self.synonyms.isChecked(),
             )
             for row in rows:
                 pages = list(map(int, row["numbers"].split(",")))
@@ -430,6 +452,7 @@ class Window(Organizer, QMainWindow):
             self.image.clear()
             self.notes.clear()
             self.read_analysis.hide()
+            self.alias_hint.hide()
             self.analysis_text.clear()
             self.analysis_text.hide()
             self.source.setText(
@@ -504,6 +527,23 @@ class Window(Organizer, QMainWindow):
             and number in self.matches[r["doc"]]
             and needs_analysis(self.db, r["pid"], self.words)
         )
+        aliases = (
+            matching_aliases(
+                self.db,
+                r["pid"],
+                self.words,
+                "body"
+                if self.scope.currentData() == "all" and not indirect
+                else self.scope.currentData(),
+            )
+            if number in self.matches[r["doc"]]
+            else []
+        )
+        self.alias_hint.setText("Gefunden über Synonym · " + " · ".join(aliases))
+        self.alias_hint.setVisible(bool(aliases))
+        self.mark_words = list(self.words) + [
+            t for alias in aliases for t in tokens(alias)
+        ]
         self.read_analysis.setVisible(available)
         self.read_analysis.setChecked(
             bool(available and (self.analysis_only or indirect))
@@ -672,7 +712,7 @@ class Window(Organizer, QMainWindow):
         first = None
         if self.highlight.isChecked() and self.words:
             for word, x, y, u, v in self.boxes:
-                if any(t.startswith(w) for t in tokens(word) for w in self.words):
+                if any(t.startswith(w) for t in tokens(word) for w in self.mark_words):
                     bounds = (
                         int(x * pix.width),
                         int(y * pix.height),

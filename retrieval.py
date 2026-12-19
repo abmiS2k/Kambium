@@ -5,8 +5,221 @@ import re
 SCOPES = ("all", "body", "notes")
 
 
+# Search equivalents, not definitions. Keep phrases together and avoid broad category matches.
+BASE_TERMS = (
+    ("Schreiner", "Tischler", "joiner"),
+    ("Schreinerei", "Tischlerei", "joinery workshop"),
+    ("Schublade", "Schubkasten", "drawer", "Schubladen", "Schubkästen", "drawers"),
+    ("Schubladenauszug", "Schubkastenauszug", "drawer slide"),
+    ("Schubladenführung", "Schubkastenführung", "drawer runner"),
+    ("Türklinke", "Türdrücker", "door lever"),
+    ("Topfscharnier", "Topfband", "concealed cup hinge"),
+    (
+        "Tablar",
+        "Fachboden",
+        "Einlegeboden",
+        "adjustable shelf",
+        "Tablare",
+        "Fachböden",
+        "Einlegeböden",
+    ),
+    ("Sockelleiste", "Fussleiste", "skirting board", "baseboard"),
+    ("Gehrung", "mitre joint", "miter joint"),
+    ("Nut und Feder", "tongue and groove"),
+    ("Schwalbenschwanzverbindung", "dovetail joint"),
+    ("Flachdübel", "Formfeder", "biscuit dowel"),
+    ("Holzdübel", "wooden dowel"),
+    ("Schraubzwinge", "screw clamp"),
+    ("Oberfräse", "handheld router"),
+    ("Tischkreissäge", "table saw"),
+    ("Stichsäge", "jigsaw"),
+    ("Bandsäge", "band saw", "bandsaw"),
+    ("Abrichthobelmaschine", "Abrichthobel", "jointer"),
+    ("Dickenhobelmaschine", "Dickenhobel", "thickness planer"),
+    ("Schleifpapier", "Schmirgelpapier", "sandpaper"),
+    ("Sägeblatt", "saw blade"),
+    ("Schnittgeschwindigkeit", "cutting speed"),
+    ("Vorschubgeschwindigkeit", "feed rate"),
+    ("Drehzahl", "rotational speed"),
+    ("Holzfeuchte", "Holzfeuchtigkeit", "Holzfeuchtegehalt", "wood moisture content"),
+    ("Fasersättigungspunkt", "fiber saturation point", "fibre saturation point"),
+    ("Faserrichtung", "grain direction"),
+    ("Hirnholz", "Stirnholz", "end grain"),
+    ("Kernholz", "heartwood"),
+    ("Splintholz", "sapwood"),
+    ("Jahrring", "annual ring", "growth ring"),
+    ("Vollholz", "Massivholz", "solid wood"),
+    ("Furnier", "veneer"),
+    ("Sperrholz", "plywood"),
+    ("Spanplatte", "particleboard", "particle board", "chipboard"),
+    (
+        "Mitteldichte Faserplatte",
+        "MDF",
+        "medium density fibreboard",
+        "medium density fiberboard",
+    ),
+    ("Grobspanplatte", "OSB", "oriented strand board"),
+    ("Brettschichtholz", "BSH", "glulam", "glued laminated timber"),
+    ("Brettsperrholz", "CLT", "cross laminated timber"),
+    ("Holzleim", "wood glue"),
+    ("Weissleim", "PVAc Leim", "PVAc Klebstoff"),
+    ("Wärmeleitfähigkeit", "thermal conductivity"),
+    ("Wärmedurchgangskoeffizient", "U Wert", "thermal transmittance"),
+    ("Schallschutz", "sound insulation"),
+    ("Brandschutz", "fire protection"),
+    ("Persönliche Schutzausrüstung", "PSA", "personal protective equipment", "PPE"),
+)
+# Only take explicit, single-word equivalences. No inference from co-occurrence.
+PAIR = re.compile(
+    r"\b([^\W\d_]{4,48})[ \t]*\([ \t]*(?:auch:|auch(?=[ \t]+(?-i:[A-ZÄÖÜ]))|synonym:|engl\.?[:]?|englisch:)[ \t]+([^\W\d_]{3,48})[ \t]*\)",
+    re.I,
+)
+
+
+def extract_pairs(text):
+    if "(" not in text:
+        return set()
+    return {(a, b) for a, b in PAIR.findall(text) if a.casefold() != b.casefold()}
+
+
+def update_pairs(db, doc, number, body, *, replace=False):
+    if replace:
+        db.execute("delete from term_pairs where doc=? and number=?", (doc, number))
+    pairs = extract_pairs(body)
+    if pairs:
+        db.executemany(
+            "insert or ignore into term_pairs values(?,?,?,?)",
+            ((doc, number, a, b) for a, b in pairs),
+        )
+
+
+def install_terms(db):
+    if db.execute(
+        "select 1 from sqlite_master where type='table' and name='term_pairs'"
+    ).fetchone():
+        return
+    with db:
+        db.execute("begin immediate")
+        db.execute("""create table if not exists term_pairs(
+          doc text,number integer,term text,alias text,primary key(doc,number,term,alias)) without rowid""")
+        db.execute(
+            "create index if not exists term_pair_names on term_pairs(term,alias)"
+        )
+        db.execute("""create trigger if not exists clear_term_pairs after delete on documents
+        begin delete from term_pairs where doc=old.id; end""")
+        for doc, n, text in db.execute(
+            "select doc,number,body from pages where instr(body,'(')>0"
+        ):
+            update_pairs(db, doc, n, text)
+
+
+def groups(db):
+    yield from BASE_TERMS
+    if db.execute(
+        "select 1 from sqlite_master where type='table' and name='term_pairs'"
+    ).fetchone():
+        yield from (
+            tuple(row)
+            for row in db.execute(
+                "select distinct term,alias from term_pairs order by term,alias"
+            )
+        )
+
+
+def directory(db):
+    """Live page counts, including saved analyses, with each page counted once."""
+    for i, group in enumerate(groups(db)):
+        expr = " OR ".join(phrase(tokens(t)) for t in group)
+        n = db.execute(
+            "select count(*) from pages where pages match ?", (expr,)
+        ).fetchone()[0]
+        yield group, n, ("Grundwortschatz" if i < len(BASE_TERMS) else "Aus PDF")
+
+
+def phrase(words):
+    return '"' + " ".join(words) + '"'
+
+
+def literal(words):
+    return " AND ".join('"' + w + '"*' for w in words)
+
+
+class Terms(list):
+    """Keep the original tokens available for display and literal ranking."""
+
+    def __init__(self, db, words, expand):
+        super().__init__(words)
+        self.parts = []
+        self.alternatives = []
+        if not words or not expand:
+            return
+        mapping = {}
+        for group in groups(db):
+            for name in group:
+                key = tuple(tokens(name))
+                mapping.setdefault(key, {}).update(
+                    {tuple(tokens(other)): other for other in group if other != name}
+                )
+        i = 0
+        while i < len(words):
+            for size in range(min(5, len(words) - i), 0, -1):
+                key = tuple(words[i : i + size])
+                if key in mapping:
+                    break
+            options = list(mapping.get(key, {}).items())[:12]
+            if options:
+                self.alternatives.append((key, options))
+                self.parts.append(
+                    "("
+                    + " OR ".join(
+                        ["(" + literal(key) + ")"] + [phrase(t) for t, _ in options]
+                    )
+                    + ")"
+                )
+            else:
+                self.parts.append(literal(key))
+            i += size
+
+
+def matching_aliases(db, pid, words, scope):
+    """Report only alternatives responsible for the currently displayed hit."""
+
+    def found(expr):
+        if scope != "all":
+            expr = f"{scope} : ({expr})"
+        return db.execute(
+            "select 1 from pages where rowid=? and pages match ?", (pid, expr)
+        ).fetchone()
+
+    result = []
+    for key, options in getattr(words, "alternatives", ()):
+        if not found(literal(key)):
+            # FTS5 ignores umlauts. Read the actual spelling, e.g. Schubkästen,
+            # rather than listing every matching spelling in the dictionary.
+            expr = " OR ".join(phrase(t) for t, _ in options)
+            if scope != "all":
+                expr = f"{scope} : ({expr})"
+            row = db.execute(
+                """select highlight(pages,3,char(1),char(2)),
+                    highlight(pages,4,char(1),char(2)) from pages
+                    where rowid=? and pages match ?""",
+                (pid, expr),
+            ).fetchone()
+            if row:
+                for text in row:
+                    for match in re.findall(r"\x01([^\x02]+)\x02", text or ""):
+                        name = " ".join(match.split())
+                        if name not in result and len(result) < 8:
+                            result.append(name)
+    return result
+
+
 def match_query(words, scope):
-    expr = " AND ".join('"' + w + '"*' for w in words)
+    expr = (
+        " AND ".join(words.parts)
+        if getattr(words, "alternatives", None)
+        else literal(words)
+    )
     return expr if scope == "all" else f"{scope} : ({expr})"
 
 
@@ -42,7 +255,16 @@ def page_index(db):
 
 
 def search(
-    db, query="", doc=None, *, grouped=False, folder="", mode=0, scope="all", limit=None
+    db,
+    query="",
+    doc=None,
+    *,
+    grouped=False,
+    folder="",
+    mode=0,
+    scope="all",
+    limit=None,
+    synonyms=True,
 ):
     if scope not in SCOPES:
         raise ValueError("Unbekannter Suchbereich")
@@ -64,7 +286,7 @@ def search(
             query,
             flags=re.IGNORECASE,
         )
-    words = tokens(query)
+    words = Terms(db, tokens(query), synonyms)
     where = []
     args = []
     if doc:
@@ -115,22 +337,42 @@ def search(
         priority = """case when notes='' then 0 when pages.rowid in
           (select rowid from pages where pages match ?) then 0 else 1 end"""
         args.insert(0, match_query(words, "body"))
+    expanded = "0"
+    if words.alternatives:
+        expanded = "case when pages.rowid in (select rowid from pages where pages match ?) then 0 else 1 end"
+        if scope == "all":
+            # A literal note must not turn a PDF synonym into a literal PDF hit.
+            expanded = """case
+              when pages.rowid in (select rowid from pages where pages match ?) then 0
+              when notes='' or pages.rowid in (select rowid from pages where pages match ?) then 1
+              when pages.rowid in (select rowid from pages where pages match ?) then 0
+              else 1 end"""
+            args[1:1] = [
+                match_query(list(words), "body"),
+                match_query(words, "body"),
+                match_query(list(words), "all"),
+            ]
+        else:
+            args.insert(0, match_query(list(words), scope))
     if grouped:
         # Order within each PDF by relevance and page number. Return one row per PDF.
         score = "bm25(pages)" if words else "0"
         join = " join documents on doc=id" if ref else ""
         filters = " where " + " and ".join(where) if where else ""
         sql = f"""with hits as (
-                select doc,number,{priority} as indirect,{score} as score from pages{join}{filters}
-                order by indirect,score,number
+                select doc,number,{priority} as indirect,{expanded} as expanded,{score} as score from pages{join}{filters}
+                order by indirect,expanded,score,number
             ), grouped as (
-                select doc,min(indirect) indirect,coalesce(min(case when indirect=0 then score end),min(score)) best,group_concat(number) numbers from hits group by doc
+                select doc,min(2*indirect+expanded) tier,group_concat(number) numbers,coalesce(
+                    min(case when indirect=0 and expanded=0 then score end),
+                    min(case when indirect=0 then score end),
+                    min(case when expanded=0 then score end),min(score)) best from hits group by doc
             )
-            select doc,name,standard,total,numbers,indirect from grouped join documents on id=doc
-            order by indirect,best,name,doc"""
+            select doc,name,standard,total,numbers,tier/2 indirect,tier%2 expanded from grouped join documents on id=doc
+            order by tier,best,name,doc"""
         return preferred, words, db.execute(sql, args)
-    order = "indirect,rank," if words else ""
-    sql = f"select pages.rowid as pid,doc,number,method,name,standard,model,total,{priority} as indirect from pages join documents on doc=id"
+    order = "indirect,expanded,rank," if words else ""
+    sql = f"select pages.rowid as pid,doc,number,method,name,standard,model,total,{priority} as indirect,{expanded} as expanded from pages join documents on doc=id"
     if where:
         sql += " where " + " AND ".join(where)
     category = (
@@ -157,7 +399,7 @@ def stored_analyses(database, query="", limit=25):
         db.row_factory = sqlite3.Row
         db.execute("pragma query_only=on")
         db.execute("begin")
-        _, _, rows = search(db, query, scope="notes", limit=limit)
+        _, words, rows = search(db, query, scope="notes", limit=limit)
         # Keep the snapshot open while resolving FTS row IDs.
         results = []
         for hit in rows:
@@ -170,6 +412,7 @@ def stored_analyses(database, query="", limit=25):
                     for key in ("doc", "name", "standard", "number", "method", "model")
                 }
                 | dict(page)
+                | {"synonyms": matching_aliases(db, hit["pid"], words, "notes")}
             )
         return results
 

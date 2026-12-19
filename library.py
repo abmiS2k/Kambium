@@ -11,8 +11,11 @@ from time import monotonic
 
 import pymupdf as pdf
 
-from retrieval import page_index as page_index, search as search, tokens as tokens
 from quality import inspect_page, install, record
+from retrieval import install_terms, update_pairs
+from retrieval import page_index as page_index
+from retrieval import search as search
+from retrieval import tokens as tokens
 from structure import destination, migrate, resolve_pdf, stamp
 
 DATA = Path(getattr(sys, "_MEIPASS", Path(__file__).parent)) / "tessdata"
@@ -33,6 +36,7 @@ def connect(root):
         raise ValueError("Neuere Bibliotheksversion")
     if version == 2:
         install(db)
+        install_terms(db)
         return db
     if version == 1:
         # Preserve the complete legacy index before adding virtual folders.
@@ -44,6 +48,7 @@ def connect(root):
                 snapshot.replace(backup)
         migrate(db)
         install(db)
+        install_terms(db)
         return db
     db.execute("pragma journal_mode=WAL")
     db.executescript("""
@@ -53,6 +58,7 @@ def connect(root):
  """)
     migrate(db)
     install(db)
+    install_terms(db)
     return db
 
 
@@ -181,6 +187,7 @@ def ingest(
                             "insert into pages values(?,?,?,?,'','',?)",
                             (key, i, method, body, boxes),
                         )
+                        update_pairs(db, key, i, body)
                         record(db, key, i, review)
                         if metrics:
                             metrics.page(method, elapsed, pid, review)

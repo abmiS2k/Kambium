@@ -324,3 +324,74 @@ def local_models(parent):
     change(initial)
     if dlg.exec() and select.isEnabled():
         return provider.currentText(), model.currentText().strip()
+
+
+def glossary(parent):
+    from PySide6.QtWidgets import QHeaderView, QTreeWidget, QTreeWidgetItem
+
+    from retrieval import directory
+
+    dlg, layout = panel(parent, "Fachbegriffe und Synonyme", 740)
+    dlg.resize(870, 600)
+    query = QLineEdit()
+    query.setPlaceholderText("Begriff oder Abkürzung filtern …")
+    query.setClearButtonEnabled(True)
+    layout.addWidget(query)
+    table = QTreeWidget()
+    table.setRootIsDecorated(False)
+    table.setHeaderLabels(
+        ["Fachbegriff", "Weitere Bezeichnungen", "Seiten", "Herkunft"]
+    )
+    table.setUniformRowHeights(True)
+    table.setColumnWidth(0, 210)
+    table.setColumnWidth(2, 75)
+    table.header().setStretchLastSection(False)
+    table.header().setSectionResizeMode(1, QHeaderView.Stretch)
+    table.header().setSectionResizeMode(3, QHeaderView.ResizeToContents)
+    layout.addWidget(table, 1)
+    layout.addWidget(
+        label(
+            "Seiten in der gesamten Bibliothek inklusive gespeicherter Analysen. Beim Suchen bleiben deine Filter aktiv. Automatisch erkannte PDF-Paare können ungenau sein."
+        )
+    )
+    button = actions(dlg, layout, "Begriff suchen")
+    rows = []
+    for group, n, source in sorted(
+        directory(parent.db), key=lambda r: (not r[1], r[0][0].casefold())
+    ):
+        other = " · ".join(group[1:])
+        item = QTreeWidgetItem(table, [group[0], other, str(n), source])
+        item.setToolTip(0, group[0])
+        item.setToolTip(1, other)
+        if source == "Aus PDF":
+            citations = parent.db.execute(
+                """select name,number from term_pairs join documents on id=doc
+                where term=? and alias=? order by name,number limit 5""",
+                group,
+            )
+            item.setToolTip(
+                3,
+                "\n".join(
+                    f"{Path(name).name} · S. {number}" for name, number in citations
+                ),
+            )
+        rows.append((item, " ".join(group).casefold()))
+
+    def filter_rows(text):
+        first = None
+        for item, terms in rows:
+            hide = text.casefold().strip() not in terms
+            item.setHidden(hide)
+            if not hide and first is None:
+                first = item
+        table.setCurrentItem(first)
+        button.setEnabled(first is not None)
+
+    query.textChanged.connect(filter_rows)
+    table.itemDoubleClicked.connect(lambda *_: dlg.accept())
+    filter_rows("")
+    try:
+        if dlg.exec() and table.currentItem():
+            return table.currentItem().text(0)
+    finally:
+        dlg.deleteLater()

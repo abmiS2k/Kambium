@@ -34,6 +34,16 @@ Das Entfernen löscht die Indexeinträge, Prüfungen, manuellen Ergänzungen und
 
 **Bestand prüfen** arbeitet ausschliesslich an bisher ungeprüften Seiten. Die App erfasst den Index einmal und verteilt die Arbeit auf bis zu acht Prozesse. Abgeschlossene Blöcke bleiben bei einem Abbruch gespeichert. Die Restzeit ist eine Schätzung. Sind alle Seiten geprüft, werden nur noch die offenen Hinweise angezeigt.
 
+## Fachbegriffe und Synonyme
+
+In der Bibliothek öffnet **Fachbegriffe …** das durchsuchbare Verzeichnis. Es enthält deutsche, schweizerische und englische Bezeichnungen sowie Abkürzungen. Die Spalte **Seiten** zählt die Seiten mit mindestens einer der aufgeführten Bezeichnungen in der gesamten Bibliothek. Jede Seite zählt einmal. Die eigentliche Suche berücksichtigt zusätzlich aktive Filter und Wortanfänge.
+
+- **Schublade** findet auch «Schubkasten» und «drawer». **MDF** findet «mitteldichte Faserplatte» und «medium density fibreboard».
+- Kambium erweitert vollständige Suchbegriffe. Weitere Wörter müssen auf derselben Seite vorkommen. Die Suche nach **Schublade Holz** findet damit auch «Schubkasten aus Holz». Mit ausgeschaltetem **Synonyme** bleibt die normale Wortanfangssuche aktiv.
+- Innerhalb von Unterlagen und Normen stehen direkte PDF-Treffer vor PDF-Treffern über Synonyme. Es folgen Fundstellen, die den gespeicherten KI-Entwurf benötigen. Über der Seite steht die gefundene alternative Bezeichnung.
+- Bei bestehenden Bibliotheken liest Kambium einmalig den erfassten Text. Neue Importe und bestätigte Ergänzungen aktualisieren das Verzeichnis. Eindeutige Schreibmuster wie «Stirnholz (auch: Hirnholz)» oder «Furnier (engl. veneer)» liefern zusätzliche Einzelwortpaare. KI-Entwürfe liefern keine neuen Gleichsetzungen. Beim Entfernen eines PDFs entfallen die nur daraus stammenden Einträge.
+- Bei **Aus PDF** zeigt der Mauszeiger über der Herkunft bis zu fünf Belegstellen. Die Erkennung kann fehlerhaft sein. Ein Synonym ist eine Suchhilfe und keine verbindliche fachliche Definition.
+
 ## Gespeicherte Analysen offline nachschlagen
 
 Nach einer erfolgreichen Analyse speichert Kambium den Entwurf und die Modellbezeichnung zur jeweiligen Seite. Der lokale Volltextindex wird beim Speichern aktualisiert. Vorhandene Entwürfe sind sofort nutzbar. Pro Seite bleibt der letzte gespeicherte Entwurf erhalten.
