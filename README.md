@@ -10,6 +10,10 @@ Kambium ist eine lokale PDF-Bibliothek für Unterrichtsunterlagen, Normen und ha
 2. Über **Importieren** einen Hauptordner oder einzelne PDFs auswählen. Kopien und Verknüpfungen sind möglich.
 3. Mit **⌘F** suchen. Die Reiter trennen Unterlagen und Normen. Über **Seitenprüfung & KI** lassen sich Hinweise bearbeiten und Analysen starten.
 
+## Neu in 0.9.1
+
+Unter **Importieren** öffnet sich für Hauptordner und PDFs die native macOS-Dateiauswahl mit Finder-Seitenleiste. Mehrere PDFs lassen sich mit ⌘ auswählen. Die Ablage und den Zielordner bestimmst du anschliessend in Kambium.
+
 ## Neu in 0.9.0
 
 - **Fachbegriffe** zeigt 48 Begriffsgruppen mit 137 Bezeichnungen und automatisch erkannte Begriffspaare aus der Bibliothek. **Synonyme** erweitert die Suche und lässt sich abschalten.
