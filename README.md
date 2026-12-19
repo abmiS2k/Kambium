@@ -10,6 +10,12 @@ Kambium ist eine lokale PDF-Bibliothek für Unterrichtsunterlagen, Normen und ha
 2. Über **Importieren** einen Hauptordner oder einzelne PDFs auswählen. Kopien und Verknüpfungen sind möglich.
 3. Mit **⌘F** suchen. Die Reiter trennen Unterlagen und Normen. Über **Seitenprüfung & KI** lassen sich Hinweise bearbeiten und Analysen starten.
 
+## Neu in 0.9.0
+
+- **Fachbegriffe** zeigt 48 Begriffsgruppen mit 137 Bezeichnungen und automatisch erkannte Begriffspaare aus der Bibliothek. **Synonyme** erweitert die Suche und lässt sich abschalten.
+- **Nur Analysen** durchsucht gespeicherte Ergebnisse ohne Modellaufruf. Bei **PDFs + Analysen** haben PDF-Treffer Vorrang.
+- Schnellere Ordnersuche und schnellerer PDF-Wechsel. Bestehende Bibliotheken werden beim ersten Öffnen einmalig für das Verzeichnis eingelesen. Ein erneuter Import ist nicht nötig.
+
 ## Neu in 0.8.0
 
 Unter **Bibliothek → Organisieren** lassen sich PDFs nach Ordner, Quelle und Typ filtern, gemeinsam verschieben und aus der Bibliothek entfernen. **Nur Auswahl** zeigt auch Markierungen aus anderen Ordnern.
