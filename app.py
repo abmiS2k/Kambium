@@ -142,6 +142,9 @@ class Window(Organizer, QMainWindow):
                 "Bestätigt",
             ]
         )
+        self.review_filter.setToolTip(
+            "Prüfen zeigt offene Hinweise und mögliche Handschrift im aktuellen Suchbereich."
+        )
         self.review_filter.currentIndexChanged.connect(self.refresh)
         line(side, self.review_filter, button("Bestand prüfen", self.check_library))
         self.kind = button("Quellentyp ändern", self.toggle)
@@ -401,6 +404,10 @@ class Window(Organizer, QMainWindow):
         return "\n".join(lines)
 
     def check_library(self):
+        self.query.clear()
+        self.docs.setCurrentIndex(0)
+        self.directory.setCurrentIndex(0)
+        self.review_filter.setCurrentIndex(1)
         self.stop.setText("Prüfung abbrechen")
         self.stop.setEnabled(True)
         self.stop.show()
@@ -579,7 +586,11 @@ class Window(Organizer, QMainWindow):
                 if r["doc"] == previous["doc"]:
                     self.select(bucket)
                     self.list.setCurrentRow(i)
-                    self.goto_page(previous["number"])
+                    if (
+                        not self.review_filter.currentIndex()
+                        or previous["number"] in self.matches[r["doc"]]
+                    ):
+                        self.goto_page(previous["number"])
                     break
 
     def closeEvent(self, e):
@@ -650,6 +661,7 @@ class Window(Organizer, QMainWindow):
         self.time_left.setText("0 % · Seiten zählen …")
         self.bar.show()
         self.time_left.show()
+        self.review_filter.setCurrentIndex(0)
         self.directory.setCurrentIndex(0)
         self.docs.setCurrentIndex(0)
         self.query.clear()
@@ -669,7 +681,7 @@ class Window(Organizer, QMainWindow):
     def stop_import(self):
         self.job.requestInterruption()
         self.stop.setEnabled(False)
-        self.statusBar().showMessage("Import endet nach der laufenden Seite …")
+        self.statusBar().showMessage("Verarbeitung wird beendet …")
 
     def check_updates(self):
         self.centralWidget().setEnabled(False)

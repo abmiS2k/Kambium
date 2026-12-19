@@ -81,3 +81,15 @@ Am Ende des manuellen Imports erscheint der kopierbare Bericht. Er bleibt bis zu
 ## Lastverteilung ab 0.3.3
 
 Beim Warten auf eine langsame Seite plant Werkblatt weitere Seiten aus derselben oder den folgenden PDFs ein. Die älteste noch ausstehende Aufgabe erhält Vorrang. Bei weiteren Dateien dient die Dateigrösse pro Seite als grober Hinweis auf mögliche Bilddaten. Die OCR-Entscheidung bleibt unverändert. Bei zwölf Prozessen stehen höchstens 24 Aufträge gleichzeitig zur Bearbeitung an. Einschliesslich bereits berechneter Ergebnisse umfasst der Puffer höchstens 192 Seiten. Die Speicherung folgt weiterhin der ursprünglichen Reihenfolge.
+
+## Qualitätsprüfung und Handschrift ab 0.4.0
+
+Bei neuen Importen prüft Werkblatt jede Seite automatisch. **Bestand prüfen** untersucht nach einem Update bisher ungeprüfte Seiten in der ganzen Bibliothek. Verknüpfte PDFs müssen verfügbar sein. Der Vorgang lässt sich abbrechen und später fortsetzen. Bereits vollständig geprüfte Dokumente bleiben erhalten. Die Prüfung verändert keine PDF.
+
+- **Prüfen · offen** zeigt mögliche Lücken sowie Stift- und Stempelmarkierungen. Hinweise entstehen bei fehlendem oder sehr kurzem Text, ungewöhnlichen Zeichen, geringer Bildauflösung und starkem Textverlust gegenüber der PDF-Textebene. Grafiken und Titelblätter können solche Hinweise auslösen. Die Prüfung kann fehlenden Text übersehen.
+- **Handschrift · offen** grenzt die Auswahl auf mögliche handschriftliche Ergänzungen ein. Werkblatt setzt die Stift- und Stempelmarkierungen einer Seite zu einem separaten Bild zusammen. Apple Vision versucht lokal, den Text zu lesen. Auch Skizzen oder normale Stempel können hier auftauchen. Im Menü der Trefferseiten lässt sich zwischen Fundstellen wechseln.
+- **Handschrift lesen** erzeugt bei Bedarf einen neuen Vorschlag mit dem im Feld eingetragenen lokalen Ollama-Bildmodell, beispielsweise gemma3:4b. Dieses muss bereits installiert und Ollama gestartet sein. Ohne separate Stift- oder Stempelmarkierungen verarbeitet es die ganze Seite. So lassen sich auch fest ins Seitenbild eingebettete Ergänzungen gezielt untersuchen. Vorhandene Vorschläge werden bei Erfolg ersetzt.
+- **Seite prüfen …** zeigt den erfassten Text und ein Feld für die Ergänzung. Zahlen, Einheiten und Fachbegriffe mit dem Original vergleichen. Nur bestätigte Ergänzungen fliessen zusätzlich in den Suchindex ein. Leeres Bestätigen schliesst einen Hinweis ohne Ergänzung und entfernt eine frühere Ergänzung. Die normale Texterkennung und bestehende KI-Notizen bleiben unabhängig davon erhalten. Für manuell ergänzte Wörter liegen keine exakten Markierungspositionen vor.
+- **Noch ungeprüft** zeigt Seiten ohne technische Prüfung. **Bestätigt** zeigt manuell geprüfte Seiten. Mit **Alle Seiten** lässt sich der Filter wieder aufheben.
+
+Der Mac-Build kompiliert Vision.swift mit dem macOS SDK. Bei direktem Python-Start ohne kompiliertes Hilfsprogramm bleiben betroffene Seiten zur manuellen Prüfung offen.

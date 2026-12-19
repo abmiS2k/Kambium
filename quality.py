@@ -157,7 +157,10 @@ def backfill(root, notify, cancelled):
             except (OSError, ValueError, RuntimeError) as exc:
                 errors += 1
                 notify(str(exc))
-        return f"{count} Seiten neu geprüft · {errors} PDFs nicht prüfbar"
+        pending, ink = db.execute(
+            "select count(*),count(nullif(kind,'')) from review where checked=0 and (warning<>'' or kind<>'')"
+        ).fetchone()
+        return f"Neu geprüft · {count} · Offen · {pending} · Mögliche Handschrift · {ink} · Nicht prüfbare PDFs · {errors}"
     finally:
         db.close()
 

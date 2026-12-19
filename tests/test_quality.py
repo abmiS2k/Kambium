@@ -46,7 +46,9 @@ class Quality(unittest.TestCase):
         with self.db:
             self.db.execute("delete from review where number=2")
         self.assertIn("pausiert", backfill(self.root, print, lambda: True))
-        self.assertIn("1 Seiten", backfill(self.root, lambda m: None, lambda: False))
+        self.assertIn(
+            "Neu geprüft · 1", backfill(self.root, lambda m: None, lambda: False)
+        )
         self.assertTrue(search(self.db, "Bestätigt")[2])
         with self.db:
             self.db.execute("delete from documents")
@@ -60,9 +62,11 @@ class Quality(unittest.TestCase):
             transcribe(self.root, self.key, 2, "demo", lambda m: None)
             self.assertTrue(request.call_args.args[1]["images"])
         self.assertFalse(search(self.db, "Schublade")[2])
-        with patch("analysis_local.request", return_value={"remote_host": "remote"}):
-            with self.assertRaises(ValueError):
-                transcribe(self.root, self.key, 1, "demo", print)
+        with (
+            patch("analysis_local.request", return_value={"remote_host": "remote"}),
+            self.assertRaises(ValueError),
+        ):
+            transcribe(self.root, self.key, 1, "demo", print)
 
     def test_filter(self):
         app = QApplication.instance() or QApplication([])
