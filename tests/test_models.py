@@ -10,8 +10,9 @@ from analysis_local import analyze
 from app import QApplication, Window
 from dialogs import local_models
 from interface import Picker
-from library import connect, digest, ingest, pdf
+from library import connect, digest, ingest
 from quality import transcribe
+from sample_pdf import Sample
 
 
 class Local(unittest.TestCase):
@@ -79,7 +80,7 @@ class Local(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             f = root / "sample.pdf"
-            with pdf.open() as d:
+            with Sample() as d:
                 d.new_page().insert_text((50, 60), "Werkvertrag")
                 d.save(f)
             ingest(root, f)

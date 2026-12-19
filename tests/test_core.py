@@ -6,10 +6,9 @@ import zipfile
 from pathlib import Path
 from unittest.mock import patch
 
-import pymupdf as pdf
-
 from analysis_local import analyze
 from library import connect, digest, export, ingest, search
+from sample_pdf import Sample
 
 
 class Core(unittest.TestCase):
@@ -18,7 +17,7 @@ class Core(unittest.TestCase):
         self.addCleanup(td.cleanup)
         self.root = Path(td.name)
         self.file = self.root / "demo.pdf"
-        with pdf.open() as doc:
+        with Sample() as doc:
             doc.new_page().insert_text((45, 90), "Klebstoffe und Holz", fontsize=24)
             doc.new_page().insert_text((45, 90), "Eiche")
             doc.save(self.file)
@@ -36,7 +35,7 @@ class Core(unittest.TestCase):
 
     def test_standard_number(self):
         f = self.root / "SIA_241_2025.pdf"
-        with pdf.open() as d:
+        with Sample() as d:
             d.new_page().insert_text((50, 80), "Klebstoffe und Werkstoffe")
             d.save(f)
         ingest(self.root, f, True)
@@ -63,7 +62,7 @@ class Core(unittest.TestCase):
             db.close()
 
     def test_ocr(self):
-        with pdf.open() as doc:
+        with Sample() as doc:
             doc.new_page().insert_text((35, 90), "Werkvertrag", fontsize=36)
             path = self.root / "extra.pdf"
             doc.save(path)
@@ -95,7 +94,7 @@ class Core(unittest.TestCase):
         key = digest(self.file)
         assign(self.db, key, "A/Teil")
         other = self.root / "SIA_241_2025.pdf"
-        with pdf.open() as d:
+        with Sample() as d:
             d.new_page().insert_text((50, 80), "Holz und Eiche")
             d.save(other)
         ingest(self.root, other, True)

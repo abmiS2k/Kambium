@@ -2,13 +2,17 @@
 
 Kambium ist eine lokale PDF-Bibliothek für Unterrichtsunterlagen, Normen und handschriftliche Ergänzungen. Die Suche führt direkt zur markierten Fundstelle im Original. Sie funktioniert ohne Internet.
 
-[Mac-Version herunterladen](https://github.com/abmiS2k/Kambium/releases/latest/download/Kambium.dmg) · [Handbuch](docs/Handbuch.md) · [Versionen](https://github.com/abmiS2k/Kambium/releases)
+[Mac-Version herunterladen](https://github.com/abmiS2k/Kambium-Downloads/releases/latest) · [Handbuch](docs/Handbuch.md) · [Versionen](https://github.com/abmiS2k/Kambium/releases)
 
 ## Einstieg
 
 1. Laufende Importe und Prüfungen abschliessen. Die alte App beenden und Kambium.app nach Programme ziehen. Die Bibliothek bleibt erhalten. Die Entwicklerversion für Apple Silicon ist noch nicht von Apple notarisiert.
 2. Über **Importieren** einen Hauptordner oder einzelne PDFs auswählen. Kopien und Verknüpfungen sind möglich.
 3. Mit **⌘F** suchen. Die Reiter trennen Unterlagen und Normen. Über **Seitenprüfung & KI** lassen sich Hinweise bearbeiten und Analysen starten.
+
+## Neu in 0.10.0
+
+Updates lassen sich unter **Werkzeuge → Updates** ohne GitHub-Konto herunterladen. Kambium prüft die SHA-256-Prüfsumme vor dem Öffnen. Die Installation erfolgt im Finder. PDFium und Tesseract übernehmen die lokale PDF-Verarbeitung und Texterkennung. Erforderlich sind Apple Silicon und macOS 15 oder neuer.
 
 ## Neu in 0.9.1
 
@@ -39,7 +43,7 @@ Unter **Bibliothek → Organisieren** lassen sich PDFs nach Ordner, Quelle und T
 
 ## Entwicklung
 
-Python 3.12, PySide6, PyMuPDF, SQLite FTS5 und Apple Vision. [Lokale Einrichtung](docs/Handbuch.md#auf-dem-mac-starten) und [Technik](docs/Handbuch.md#technik-und-grenzen).
+Python 3.12, PySide6, PDFium, Tesseract, SQLite FTS5 und Apple Vision. [Lokale Einrichtung](docs/Handbuch.md#auf-dem-mac-starten) und [Technik](docs/Handbuch.md#technik-und-grenzen).
 
 ```sh
 QT_QPA_PLATFORM=offscreen python -m unittest discover -s tests

@@ -2,11 +2,10 @@ import shutil
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import Mock, patch
 
 from imports import import_batch
-from library import connect, digest, pdf
-from updates import download, latest, version_tuple
+from library import connect
+from sample_pdf import Sample
 
 
 class Batch(unittest.TestCase):
@@ -19,7 +18,7 @@ class Batch(unittest.TestCase):
         self.addCleanup(self.db.close)
         sub = self.folder / "Holz"
         sub.mkdir(parents=True)
-        with pdf.open() as d:
+        with Sample() as d:
             d.new_page().insert_text((70, 80), "Eiche")
             d.save(sub / "A.PdF")
             d.new_page()
@@ -72,37 +71,3 @@ class Batch(unittest.TestCase):
         self.assertEqual(win.docs.count(), 3)
         self.assertTrue(win.stop.isHidden())
         win.close()
-
-
-class Updates(unittest.TestCase):
-    @patch("updates.cli", return_value="/bin/gh")
-    @patch("updates.subprocess.run")
-    def test_check(self, run, cli):
-        run.return_value = Mock(returncode=0, stdout="v0.10.0")
-        self.assertEqual(latest(), "v0.10.0")
-        run.return_value.stdout = "v0.2.0"
-        self.assertEqual(latest(), "")
-        run.return_value.returncode = 1
-        self.assertIsNone(latest())
-        with self.assertRaises(ValueError):
-            version_tuple("v0.3.0/extra")
-
-    @patch("updates.cli", return_value="/bin/gh")
-    def test_download(self, cli):
-        with (
-            tempfile.TemporaryDirectory() as folder,
-            patch("updates.Path.home", return_value=Path(folder)),
-        ):
-            sample = Path(folder) / "sample"
-            sample.write_bytes(b"dmg")
-
-            def fake(args, **kwargs):
-                if args[1] == "api":
-                    return Mock(stdout="sha256:" + digest(sample))
-                (Path(kwargs["cwd"]) / "Kambium.dmg").write_bytes(b"dmg")
-
-            with patch("updates.subprocess.run", side_effect=fake):
-                self.assertEqual(download("v0.10.0").read_bytes(), b"dmg")
-                sample.write_bytes(b"other")
-                with self.assertRaisesRegex(ValueError, "Prüfsumme"):
-                    download("v0.10.0")

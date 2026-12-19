@@ -17,7 +17,7 @@ def worker_count():
     return min(8, max(1, cores - 2))
 
 
-# Each spawned interpreter owns a single open document. Never share MuPDF
+# Each spawned interpreter owns a single open document. Never share PDFium
 # objects between processes or pass open handles through the queue.
 _cached = None
 _identity = None
@@ -63,7 +63,7 @@ def prepare(db, path, queue):
     plan = Plan(path, signature, key, 0)
     if not known and not any(isinstance(p, Plan) and p.key == key for p in queue):
         with pdf.open(path) as doc:
-            if doc.needs_pass or not doc.is_pdf or not len(doc):
+            if not len(doc):
                 raise ValueError("PDF leer, ungültig oder passwortgeschützt")
             plan.total = len(doc)
         plan.bytes_per_page = path.stat().st_size / plan.total

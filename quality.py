@@ -5,7 +5,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-import pymupdf as pdf
+import pdf_backend as pdf
 
 
 def install(db):
@@ -32,34 +32,11 @@ def vision(png):
 
 
 def layer(page, marks):
-    # Recompose transparent appearances to retain spacing between individual strokes.
-    area = pdf.Rect()
-    for mark in marks:
-        area |= mark.rect
-    area = (area + (-6, -6, 6, 6)) & page.rect
-    if area.is_empty:
-        raise ValueError("Markierungen ausserhalb der Seite")
-    scale = min(4, 2400 / max(area.width, area.height))
-    matrix = pdf.Matrix(scale, scale)
-    with pdf.open() as d:
-        out = d.new_page(width=area.width, height=area.height)
-        for mark in marks:
-            rect = mark.rect
-            if rect.is_empty or not rect.intersects(area):
-                continue
-            if max(rect.width, rect.height) * scale > 3200:
-                raise ValueError("Markierung zu gross")
-            pix = mark.get_pixmap(matrix=matrix, alpha=True)
-            out.insert_image(
-                rect + (-area.x0, -area.y0, -area.x0, -area.y0),
-                pixmap=pix,
-                keep_proportion=False,
-            )
-        return out.get_pixmap(matrix=matrix).tobytes("png")
+    return page.handwriting(marks)
 
 
 def annotations(page):
-    return [a for a in page.annots() if a.type[1] in ("Ink", "Stamp")]
+    return page.marks()
 
 
 def inspect_page(page, method, text):
@@ -77,19 +54,13 @@ def inspect_page(page, method, text):
             original = page.get_text().strip()
             if len(original) > 100 and len(text.strip()) < len(original) * 0.55:
                 issues.append("OCR deutlich kürzer als Textebene")
-            for image in page.get_image_info():
-                rect = pdf.Rect(image["bbox"])
-                if (
-                    rect.get_area() > 0.38 * page.rect.get_area()
-                    and min(image["width"] / rect.width, image["height"] / rect.height)
-                    * 72
-                    < 110
-                ):
+            for area, dpi in page.graphics[0]:
+                if area > 0.38 and dpi < 110:
                     issues.append("Geringe Scanauflösung")
                     break
         marks = annotations(page) if page is not None else []
         if marks:
-            kind = "Stift" if any(a.type[1] == "Ink" for a in marks) else "Stempel"
+            kind = "Stift" if any(a.kind == "Ink" for a in marks) else "Stempel"
             draft = vision(layer(page, marks))
             if not draft:
                 issues.append("Keine Schrift entziffert")
@@ -136,10 +107,7 @@ def inspect_batch(path, rows):
     results = []
     with pdf.open(path) as doc:
         for n, method, body in rows:
-            # A digital page without annotations needs no rasterisation or page load.
-            page = (
-                doc[n - 1] if method == "OCR" or doc.page_annot_xrefs(n - 1) else None
-            )
+            page = doc[n - 1]
             results.append((n, inspect_page(page, method, body)))
     if stamp(path) != before:
         raise ValueError("Datei während der Prüfung geändert")
@@ -278,8 +246,7 @@ def transcribe(root, key, number, model, notify, provider="Ollama"):
             if marks:
                 png = layer(page, marks)
             else:
-                scale = 2200 / max(page.rect.width, page.rect.height)
-                png = page.get_pixmap(matrix=pdf.Matrix(scale, scale)).tobytes("png")
+                png = page.png(2200)
         draft = generate(
             provider,
             {

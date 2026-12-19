@@ -67,14 +67,7 @@ def analyze(
                 )
                 if vision:
                     page = doc[n - 1]
-                    scale = 1500 / max(page.rect.width, page.rect.height)
-                    data["images"] = [
-                        base64.b64encode(
-                            page.get_pixmap(matrix=pdf.Matrix(scale, scale)).tobytes(
-                                "png"
-                            )
-                        ).decode()
-                    ]
+                    data["images"] = [base64.b64encode(page.png(1500)).decode()]
                 result = generate(provider, data, request)
                 if not result:
                     raise ValueError("Leere Modellantwort")
