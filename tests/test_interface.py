@@ -42,6 +42,7 @@ class Interface(unittest.TestCase):
     def test_cloud_consent(self):
         from PySide6.QtCore import QTimer
         from PySide6.QtWidgets import QCheckBox, QLineEdit, QPushButton
+
         from dialogs import cloud_options
         from interface import Picker
 

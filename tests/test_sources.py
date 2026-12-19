@@ -6,15 +6,16 @@ from pathlib import Path
 from unittest.mock import patch
 
 from imports import import_batch, synchronize
-from library import connect, digest, export, pdf, search
+from library import connect, digest, export, search
+from sample_pdf import Sample
 from structure import assign, change_folder, folders, resolve_pdf
 
 
 def make(path, text):
     path.parent.mkdir(parents=True, exist_ok=True)
-    with pdf.open() as d:
+    with Sample() as d:
         d.new_page().insert_text((60, 80), text)
-        path.write_bytes(d.tobytes())
+        d.save(path)
 
 
 def quiet(message):

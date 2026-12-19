@@ -6,8 +6,9 @@ from unittest.mock import patch
 
 from analysis_cloud import analyze_cloud, generate
 from imports import import_batch, synchronize
-from library import connect, digest, export, pdf, search
+from library import connect, digest, export, search
 from quality import backfill
+from sample_pdf import Sample
 from structure import folders, remove_entries
 
 
@@ -19,7 +20,7 @@ class Management(unittest.TestCase):
         self.source = Path(tmp.name) / "Schule"
         self.file = self.source / "Skript" / "Holz.pdf"
         self.file.parent.mkdir(parents=True)
-        with pdf.open() as d:
+        with Sample() as d:
             for n in range(65):
                 d.new_page().insert_text((55, 90), f"Leimholz und Werkstoffe Seite {n}")
             d.save(self.file)

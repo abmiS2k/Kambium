@@ -4,8 +4,9 @@ from pathlib import Path
 from unittest.mock import patch
 
 from app import QApplication, Window
-from library import connect, digest, ingest, pdf, search
+from library import connect, digest, ingest, search
 from quality import backfill, confirm, transcribe
+from sample_pdf import Sample
 
 
 class Quality(unittest.TestCase):
@@ -14,7 +15,7 @@ class Quality(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name) / "db"
         self.file = Path(tmp.name) / "sample.pdf"
-        with pdf.open() as d:
+        with Sample() as d:
             p = d.new_page()
             p.insert_text(
                 (45, 100), "Ein Werkvertrag ist ein Vertrag zwischen zwei Parteien."

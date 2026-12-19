@@ -2,7 +2,7 @@
 
 Kambium ist eine lokale PDF-Bibliothek für Unterrichtsunterlagen, Normen und handschriftliche Ergänzungen. Die Suche führt direkt zur markierten Fundstelle im Original. Sie funktioniert ohne Internet.
 
-[Mac-Version herunterladen](https://github.com/abmiS2k/Kambium/releases/latest/download/Kambium.dmg) · [Handbuch](docs/Handbuch.md) · [Versionen](https://github.com/abmiS2k/Kambium/releases)
+[Mac-Version herunterladen](https://github.com/abmiS2k/Kambium-Downloads/releases/latest) · [Handbuch](docs/Handbuch.md) · [Versionen](https://github.com/abmiS2k/Kambium/releases)
 
 ## Einstieg
 
@@ -39,7 +39,7 @@ Unter **Bibliothek → Organisieren** lassen sich PDFs nach Ordner, Quelle und T
 
 ## Entwicklung
 
-Python 3.12, PySide6, PyMuPDF, SQLite FTS5 und Apple Vision. [Lokale Einrichtung](docs/Handbuch.md#auf-dem-mac-starten) und [Technik](docs/Handbuch.md#technik-und-grenzen).
+Python 3.12, PySide6, PDFium, Tesseract, SQLite FTS5 und Apple Vision. [Lokale Einrichtung](docs/Handbuch.md#auf-dem-mac-starten) und [Technik](docs/Handbuch.md#technik-und-grenzen).
 
 ```sh
 QT_QPA_PLATFORM=offscreen python -m unittest discover -s tests

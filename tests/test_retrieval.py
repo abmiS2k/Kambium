@@ -10,8 +10,9 @@ from unittest.mock import patch
 from analysis_cloud import analyze_cloud
 from analysis_local import analyze
 from app import QApplication, Window
-from library import connect, digest, export, ingest, pdf
+from library import connect, digest, export, ingest
 from retrieval import search, stored_analyses
+from sample_pdf import Sample
 from structure import remove_entries
 
 
@@ -21,7 +22,7 @@ class Offline(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
         path = self.root / "Lernblatt.pdf"
-        with pdf.open() as doc:
+        with Sample() as doc:
             for line in (
                 "Grundlagen der Holzverarbeitung",
                 "Furnier und Holzwerkstoffe",
