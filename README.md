@@ -37,3 +37,15 @@ ZIP mit manifest.json (Version, Dokumente, Prüfsumme des Index), library.sqlite
 ## Entwicklung
 
 `QT_QPA_PLATFORM=offscreen python -m unittest discover -s tests -v` verwendet synthetische PDFs. OCR-Sprachdaten vorab mit prepare.py laden. Abhängigkeiten vor Weitergabe lizenzrechtlich prüfen, insbesondere PyMuPDF (AGPL oder kommerzielle Lizenz), Qt/PySide6 und Tesseract-Sprachdaten aus tessdata_fast (Apache 2.0). Keine Nutzerdaten einchecken.
+
+## Ordnerimport ab 0.2.0
+
+**Ordner importieren** liest alle PDFs aus dem ausgewählten Hauptordner und seinen Unterordnern ein. Versteckte Dateien und Ordner, symbolische Links und die eigene Bibliothek werden ausgelassen. Der sichtbare Dokumentname enthält den Pfad ab dem Hauptordner. Identische PDFs behalten den zuerst importierten Namen. Eine geänderte Datei wird als neues Dokument hinzugefügt. Erneutes Einlesen löscht keine früheren Fassungen. **Import abbrechen** beendet den Vorgang zwischen Seiten oder Dateien. Bereits abgeschlossene Dokumente bleiben erhalten. Einzelne Lesefehler stoppen den Stapel nicht.
+
+## Updates
+
+**Updates …** prüft auf ausdrücklichen Wunsch das neueste stabile GitHub-Release. Ohne angemeldete GitHub-CLI öffnet die App nach Bestätigung die private Release-Seite im Browser. Dort Versionsnummer vergleichen und bei Bedarf Werkblatt.dmg herunterladen.
+
+Optional mit der GitHub-CLI aus Homebrew und Anmeldung über `gh auth login` kann die App die Version selbst vergleichen, das DMG nach Bestätigung in Downloads speichern und die von GitHub gelieferte SHA-256-Prüfsumme prüfen. Werkblatt erhält keine eingebauten Zugangsdaten. Die Prüfung überträgt keine Bibliotheksinhalte. Die Prüfsumme ersetzt keine Apple-Notarisierung.
+
+Vor dem Ersetzen der App Werkblatt beenden, dann die neue App im Finder nach Programme ziehen und die alte Version ersetzen. Die Bibliothek liegt separat. Beim nächsten Start kann macOS erneut die Freigabe verlangen.

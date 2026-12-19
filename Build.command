@@ -8,6 +8,10 @@ python -m pip install -r requirements.txt pyinstaller==6.16.0 certifi
 python prepare.py
 QT_QPA_PLATFORM=offscreen python -m unittest discover -s tests -v
 python -m PyInstaller --clean --noconfirm --windowed --name Werkblatt --target-arch arm64 --osx-bundle-identifier ch.werkblatt.import --add-data 'tessdata:tessdata' app.py
+version=$(python -c 'from updates import VERSION; print(VERSION)')
+plutil -replace CFBundleShortVersionString -string "$version" dist/Werkblatt.app/Contents/Info.plist
+plutil -replace CFBundleVersion -string "$version" dist/Werkblatt.app/Contents/Info.plist
+codesign --force --sign - dist/Werkblatt.app
 codesign --verify --deep --strict dist/Werkblatt.app
 QT_QPA_PLATFORM=offscreen dist/Werkblatt.app/Contents/MacOS/Werkblatt --self-test
 mkdir -p build/Installer

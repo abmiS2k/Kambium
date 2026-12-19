@@ -71,7 +71,7 @@ def extract(page, force=False):
     return "OCR" if use else "PDF", text, json.dumps(boxes, ensure_ascii=False)
 
 
-def ingest(root, path, standard=False, force=False, notify=lambda s: None):
+def ingest(root, path, standard=False, force=False, notify=lambda s: None, label=None):
     db = connect(root)
     try:
         with tempfile.TemporaryDirectory(dir=root) as temp:
@@ -85,7 +85,7 @@ def ingest(root, path, standard=False, force=False, notify=lambda s: None):
                     raise ValueError("PDF leer, ungültig oder passwortgeschützt")
                 db.execute(
                     "insert into documents values(?,?,?,?)",
-                    (key, path.name, int(standard), len(doc)),
+                    (key, label or path.name, int(standard), len(doc)),
                 )
                 for i, page in enumerate(doc, 1):
                     notify(f"{path.name} · Seite {i} / {len(doc)}")

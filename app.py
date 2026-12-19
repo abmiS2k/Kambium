@@ -2,8 +2,8 @@ import json
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QThread, Signal
-from PySide6.QtGui import QColor, QImage, QPainter, QPixmap
+from PySide6.QtCore import Qt, QThread, QUrl, Signal
+from PySide6.QtGui import QColor, QDesktopServices, QImage, QPainter, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
@@ -24,7 +24,9 @@ from PySide6.QtWidgets import (
 )
 
 from analysis_local import analyze
+from imports import import_batch
 from library import HOME, connect, export, ingest, pdf, search, tokens
+from updates import RELEASES, VERSION, download, latest
 
 
 class Job(QThread):
@@ -51,7 +53,7 @@ class Window(QMainWindow):
         self.job = None
         self.row = None
         self.zoom = 1
-        self.setWindowTitle("Werkblatt · Verwaltung")
+        self.setWindowTitle(f"Werkblatt {VERSION} · Verwaltung")
         self.resize(1350, 870)
         shell = QWidget()
         self.setCentralWidget(shell)
@@ -76,9 +78,14 @@ class Window(QMainWindow):
             QLabel("WERKBLATT   /   MAC"),
             self.query,
             button("Suchen", self.refresh),
+            button("Ordner importieren", self.folder),
             button("PDFs importieren", self.load),
             button("Bibliothek exportieren", self.save),
+            button("Updates …", self.check_updates),
         )
+        self.stop = button("Import abbrechen", self.stop_import)
+        self.statusBar().addPermanentWidget(self.stop)
+        self.stop.hide()
         split = QSplitter()
         layout.addWidget(split)
         self.left = QWidget()
@@ -86,6 +93,9 @@ class Window(QMainWindow):
         side = QVBoxLayout(self.left)
         self.docs = QComboBox()
         self.docs.setMinimumWidth(325)
+        self.docs.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.docs.setMinimumContentsLength(22)
+        self.docs.view().setTextElideMode(Qt.ElideMiddle)
         self.docs.currentIndexChanged.connect(self.refresh)
         side.addWidget(self.docs)
         self.kind = button("Quellentyp ändern", self.toggle)
@@ -96,6 +106,7 @@ class Window(QMainWindow):
         ]
         line(side, *self.groups)
         self.list = QListWidget()
+        self.list.setTextElideMode(Qt.ElideMiddle)
         self.list.currentRowChanged.connect(self.show_page)
         side.addWidget(self.list, 2)
         side.addWidget(QLabel("Lokale KI  ·  Ollama"))
@@ -261,7 +272,11 @@ class Window(QMainWindow):
 
     def done(self):
         self.centralWidget().setEnabled(True)
-        self.statusBar().showMessage(self.job.result or "Bereit")
+        self.stop.hide()
+        if self.job.error:
+            self.statusBar().showMessage(self.job.error.splitlines()[0])
+        else:
+            self.statusBar().showMessage(self.job.result or "Bereit")
         if self.job.error:
             QMessageBox.warning(self, "Werkblatt", self.job.error)
         self.reload()
@@ -281,27 +296,101 @@ class Window(QMainWindow):
         if not files:
             return
 
-        def run(notify):
-            errors = []
-            count = 0
-            for f in files:
-                p = Path(f)
-                try:
-                    count += ingest(
-                        self.root,
-                        p,
-                        p.name.upper().startswith(("SIA", "DIN", "SN_", "ISO")),
-                        notify=notify,
-                    )
-                except Exception as e:
-                    errors.append(f"{p.name} · {e}")
-            if errors:
-                raise ValueError("\n".join(errors))
-            return f"{count} importiert · {len(files) - count} Duplikate"
+        self.begin_import(files)
 
+    def folder(self):
+        directory = QFileDialog.getExistingDirectory(
+            self, "Hauptordner mit allen Unterordnern auswählen"
+        )
+        if directory:
+            self.begin_import(Path(directory))
+
+    def begin_import(self, selection):
         self.docs.setCurrentIndex(0)
         self.query.clear()
-        self.start(run)
+        self.stop.setEnabled(True)
+        self.stop.show()
+        self.start(
+            lambda notify: import_batch(
+                self.root,
+                selection,
+                notify,
+                QThread.currentThread().isInterruptionRequested,
+            )
+        )
+
+    def stop_import(self):
+        self.job.requestInterruption()
+        self.stop.setEnabled(False)
+        self.statusBar().showMessage("Import endet nach der laufenden Seite …")
+
+    def check_updates(self):
+        self.centralWidget().setEnabled(False)
+        self.statusBar().showMessage("Prüfe GitHub auf Updates …")
+        self.job = Job(lambda notify: latest())
+        self.job.finished.connect(self.update_result)
+        self.job.start()
+
+    def update_result(self):
+        self.centralWidget().setEnabled(True)
+        self.statusBar().clearMessage()
+        if self.job.error:
+            QMessageBox.warning(self, "Updates", self.job.error)
+            return
+        tag = self.job.result
+        if tag == "":
+            QMessageBox.information(
+                self, "Updates", f"Werkblatt {VERSION} ist aktuell."
+            )
+            return
+        if tag:
+            if (
+                QMessageBox.question(
+                    self,
+                    "Update verfügbar",
+                    f"Werkblatt {tag} herunterladen und das geprüfte Installationsabbild öffnen? Die Installation erfolgt im Finder.",
+                )
+                == QMessageBox.Yes
+            ):
+                self.centralWidget().setEnabled(False)
+                self.statusBar().showMessage("Update wird geladen und geprüft …")
+                self.job = Job(lambda notify: download(tag))
+                self.job.finished.connect(self.download_finished)
+                self.job.start()
+            return
+        self.browser_update(
+            "Kein Zugriff über die GitHub-CLI. Vergleiche die Version im Browser mit der installierten Version."
+        )
+
+    def download_finished(self):
+        self.centralWidget().setEnabled(True)
+        self.statusBar().clearMessage()
+        if self.job.error:
+            self.browser_update("Download nicht möglich. " + self.job.error)
+            return
+        path = self.job.result
+        QMessageBox.information(
+            self,
+            "Update bereit",
+            f"Gespeichert in {path}. Beende Werkblatt vor dem Ersetzen im Ordner Programme. Die Bibliothek bleibt erhalten.",
+        )
+        if not QDesktopServices.openUrl(QUrl.fromLocalFile(str(path))):
+            QMessageBox.warning(self, "Bitte im Finder öffnen", str(path))
+
+    def browser_update(self, message):
+        if (
+            QMessageBox.question(
+                self,
+                "Werkblatt " + VERSION,
+                message
+                + f"\n\nInstalliert · {VERSION}\n\nNeueste Version im Browser öffnen? Melde dich bei GitHub an, lade Werkblatt.dmg und beende Werkblatt vor dem Ersetzen der App. Die Bibliothek bleibt erhalten.",
+            )
+            == QMessageBox.Yes
+        ):
+            if not QDesktopServices.openUrl(QUrl(RELEASES)):
+                QMessageBox.warning(
+                    self, "Browser konnte nicht geöffnet werden", RELEASES
+                )
 
     def ai(self, single):
         if not self.row:
