@@ -51,7 +51,8 @@ def connect(root):
 
 
 def extract(page, force=False):
-    text = page.get_text()
+    tp = page.get_textpage(flags=pdf.TEXTFLAGS_TEXT)
+    text = page.get_text(textpage=tp)
     broken = (
         sum(ord(c) < 32 and c not in "\r\t\n" or c == "�" for c in text)
         > len(text) * 0.02
@@ -66,22 +67,20 @@ def extract(page, force=False):
         or image
         or (len(text.strip()) < 35 and (page.get_images() or page.get_drawings()))
     )
-    tp = None
     if use:
         tp = page.get_textpage_ocr(
             language="deu+eng", dpi=190, full=True, tessdata=str(DATA)
         )
         text = page.get_text(textpage=tp)
     boxes = []
+    rotation = page.rotation_matrix
+    dimensions = [page.rect.width, page.rect.height] * 2
     for x, y, u, v, w, *_ in page.get_text("words", textpage=tp):
-        r = pdf.Rect(x, y, u, v) * page.rotation_matrix
+        r = pdf.Rect(x, y, u, v) * rotation
         boxes.append(
             [
                 w,
-                *[
-                    round(a / b, 6)
-                    for a, b in zip(r, [page.rect.width, page.rect.height] * 2)
-                ],
+                *[round(a / b, 6) for a, b in zip(r, dimensions)],
             ]
         )
     return "OCR" if use else "PDF", text, json.dumps(boxes, ensure_ascii=False)
@@ -99,6 +98,7 @@ def ingest(
     source=None,
     folder="",
     automatic=False,
+    prepared=None,
 ):
     path = Path(path).absolute()
     db = connect(root)
@@ -114,7 +114,18 @@ def ingest(
             and (not keep or (root / "pdf" / (old["doc"] + ".pdf")).is_file())
         ):
             return False
-        key = digest(path)
+        plan = None
+        if prepared:
+            plan, pool, limit = prepared
+            if isinstance(plan, Exception):
+                raise plan
+            if plan.path != path or plan.signature != before:
+                raise ValueError("Datei während der Vorbereitung geändert")
+        key = (
+            plan.key
+            if plan
+            else (old["doc"] if old and old["stamp"] == before else digest(path))
+        )
         local = root / "pdf" / (key + ".pdf")
         previous = old["doc"] if old else None
         prior = db.execute(
@@ -143,9 +154,12 @@ def ingest(
                         "insert into placement values(?,?,?)",
                         (key, target, prior["manual"] if prior else 0),
                     )
-                    for i, page in enumerate(doc, 1):
+                    for i in range(1, len(doc) + 1):
                         notify(f"{path.name} · Seite {i} / {len(doc)}")
-                        method, body, boxes = extract(page, force)
+                        if plan and plan.jobs:
+                            method, body, boxes = plan.next_page(pool, limit)
+                        else:
+                            method, body, boxes = extract(doc[i - 1], force)
                         db.execute(
                             "insert into pages values(?,?,?,?,'','',?)",
                             (key, i, method, body, boxes),

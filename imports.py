@@ -1,3 +1,8 @@
+from concurrent.futures.process import BrokenProcessPool
+from time import monotonic
+
+from parallel import plans, worker_count
+
 """Discovery is read-only. Each changed PDF is indexed in one transaction."""
 
 import os
@@ -45,14 +50,21 @@ def import_batch(
     folder=None,
     watch=True,
     automatic=False,
+    workers=None,
 ):
+    start = monotonic()
+    workers = worker_count() if workers is None else max(1, min(workers, 12))
+    prepared = None
     paths = []
     errors = []
     added = duplicates = 0
 
-    def progress(message):
+    def check():
         if cancelled():
             raise Cancelled
+
+    def progress(message):
+        check()
         notify(message)
 
     def blocked(error):
@@ -99,10 +111,16 @@ def import_batch(
                     ):
                         continue
                 paths.append((path, label, str(base), target))
+        if workers > 1 and paths:
+            progress(f"Import vorbereiten · bis zu {workers} Prozesse")
+            prepared = plans(db, paths, workers, check)
         for idx, (path, label, source, target) in enumerate(paths, 1):
+            batch = next(prepared) if prepared else None
 
             def report(message):
-                progress(f"PDF {idx} / {len(paths)} · {message}")
+                progress(
+                    f"PDF {idx} / {len(paths)} · {message} · {monotonic() - start:.0f} s"
+                )
 
             report(label)
             try:
@@ -116,12 +134,20 @@ def import_batch(
                     source=source,
                     folder=target,
                     automatic=automatic,
+                    prepared=batch,
                 ):
                     added += 1
                 else:
                     duplicates += 1
             except Cancelled:
                 raise
+            except BrokenProcessPool:
+                if prepared:
+                    prepared.close()
+                    prepared = None
+                errors.append(
+                    f"{label} · Importprozess beendet. Restliche PDFs werden einzeln verarbeitet."
+                )
             except Exception as exc:
                 errors.append(f"{label} · {exc}")
         status = (
@@ -138,8 +164,10 @@ def import_batch(
                 )
         status = "Import abgebrochen · Quellen pausiert"
     finally:
+        if prepared:
+            prepared.close()
         db.close()
-    summary = f"{status} · {added} neu · {duplicates} Duplikate · {len(errors)} Fehler"
+    summary = f"{status} · {added} neu · {duplicates} Duplikate · {len(errors)} Fehler · {monotonic() - start:.1f} s"
     if errors:
         raise ValueError(
             summary

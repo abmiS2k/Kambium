@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QThread, QTimer
@@ -18,6 +19,7 @@ from PySide6.QtWidgets import (
 )
 
 from imports import synchronize
+from parallel import worker_count
 from structure import assign, change_folder, folders, under
 
 
@@ -43,6 +45,15 @@ def options(parent, selection):
         ["Lokale Kopie in Werkblatt", "Am Originalort belassen und verknüpfen"]
     )
     layout.addWidget(mode)
+    layout.addWidget(QLabel("Prozesse für Text und OCR"))
+    speed = QComboBox()
+    speed.addItem(f"Automatisch · bis zu {worker_count()}", worker_count())
+    speed.addItem(
+        f"Maximal · bis zu {min(12, os.cpu_count() or 2)}", min(12, os.cpu_count() or 2)
+    )
+    speed.addItem("Reduziert · 2", 2)
+    speed.addItem("Einzeln · 1", 1)
+    layout.addWidget(speed)
     hint = QLabel(
         "Bei Verknüpfungen muss die Quelle für Vorschau, KI und Export erreichbar sein. Bereits angelegte Kopien bleiben erhalten."
     )
@@ -69,6 +80,7 @@ def options(parent, selection):
             folder=targets.currentData(),
             keep=mode.currentIndex() == 0,
             watch=watch.isChecked(),
+            workers=speed.currentData(),
         )
 
 

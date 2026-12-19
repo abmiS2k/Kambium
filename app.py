@@ -1,3 +1,11 @@
+# PyInstaller must dispatch spawned workers before importing the GUI.
+if __name__ == "__main__":
+    import multiprocessing
+    import os
+
+    os.environ.setdefault("OMP_THREAD_LIMIT", "1")
+    multiprocessing.freeze_support()
+
 import json
 import sys
 from pathlib import Path
@@ -475,6 +483,19 @@ if __name__ == "__main__":
                 d.new_page().insert_text((55, 95), "Werkvertrag", fontsize=36)
                 d.save(example)
             ingest(root, example, force=True)
+            # The frozen app must spawn real OCR workers, not extra GUI instances.
+            with tempfile.TemporaryDirectory() as sample:
+                sample_pdf = Path(sample) / "Scans.pdf"
+                with pdf.open(example) as source, pdf.open() as dst:
+                    scan = source[0].get_pixmap(matrix=pdf.Matrix(2, 2)).tobytes("png")
+                    for _ in range(3):
+                        page = dst.new_page()
+                        page.insert_image(page.rect, stream=scan)
+                    dst.save(sample_pdf)
+                import_batch(root, [sample_pdf], lambda message: None, workers=2)
+            with connect(root) as verification:
+                if len(search(verification, "Werkvertrag")[2]) != 4:
+                    raise RuntimeError("Parallele OCR fehlgeschlagen")
             win = Window(root)
             win.show()
             app.processEvents()
