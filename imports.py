@@ -8,7 +8,7 @@ from parallel import plans, worker_count
 import os
 from pathlib import Path
 
-from library import connect, ingest
+from library import connect, ingest, pdf
 from structure import ensure_folder, stamp
 
 
@@ -51,11 +51,14 @@ def import_batch(
     watch=True,
     automatic=False,
     workers=None,
+    metrics=None,
 ):
     start = monotonic()
     workers = worker_count() if workers is None else max(1, min(workers, 12))
     prepared = None
     paths = []
+    weights = []
+    aborted = False
     errors = []
     added = duplicates = 0
 
@@ -111,10 +114,29 @@ def import_batch(
                     ):
                         continue
                 paths.append((path, label, str(base), target))
+        if metrics:
+            for i, (path, *_) in enumerate(paths, 1):
+                progress(f"Seiten zählen · PDF {i} / {len(paths)}")
+                weight = 1
+                try:
+                    # An unchanged file needs only a metadata check.
+                    known = db.execute(
+                        "select 1 from originals where path=? and stamp=?",
+                        (str(path), stamp(path)),
+                    ).fetchone()
+                    if not known:
+                        with pdf.open(path) as d:
+                            weight = max(1, len(d))
+                except Exception:
+                    pass  # ingest reports the specific file error
+                weights.append(weight)
+            metrics.begin(weights, workers, keep)
         if workers > 1 and paths:
             progress(f"Import vorbereiten · bis zu {workers} Prozesse")
             prepared = plans(db, paths, workers, check)
         for idx, (path, label, source, target) in enumerate(paths, 1):
+            if metrics:
+                metrics.start_file(weights[idx - 1])
             batch = next(prepared) if prepared else None
 
             def report(message):
@@ -123,6 +145,7 @@ def import_batch(
                 )
 
             report(label)
+            committed = False
             try:
                 if ingest(
                     root,
@@ -135,7 +158,9 @@ def import_batch(
                     folder=target,
                     automatic=automatic,
                     prepared=batch,
+                    metrics=metrics,
                 ):
+                    committed = True
                     added += 1
                 else:
                     duplicates += 1
@@ -150,12 +175,15 @@ def import_batch(
                 )
             except Exception as exc:
                 errors.append(f"{label} · {exc}")
+            if metrics:
+                metrics.finish_file(weights[idx - 1], committed)
         status = (
             ("Quellen geprüft" if automatic else "Import beendet")
             if paths or automatic
             else "Keine PDFs gefunden"
         )
     except Cancelled:
+        aborted = True
         if not automatic:
             with db:
                 db.executemany(
@@ -168,6 +196,8 @@ def import_batch(
             prepared.close()
         db.close()
     summary = f"{status} · {added} neu · {duplicates} Duplikate · {len(errors)} Fehler · {monotonic() - start:.1f} s"
+    if metrics:
+        metrics.finish(status, added, duplicates, len(errors), aborted)
     if errors:
         raise ValueError(
             summary

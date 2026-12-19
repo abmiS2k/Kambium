@@ -1,5 +1,6 @@
 import hashlib
 import json
+import os
 import re
 import shutil
 import sqlite3
@@ -7,6 +8,7 @@ import sys
 import tempfile
 import zipfile
 from pathlib import Path
+from time import monotonic
 
 import pymupdf as pdf
 
@@ -99,6 +101,7 @@ def ingest(
     folder="",
     automatic=False,
     prepared=None,
+    metrics=None,
 ):
     path = Path(path).absolute()
     db = connect(root)
@@ -157,13 +160,19 @@ def ingest(
                     for i in range(1, len(doc) + 1):
                         notify(f"{path.name} · Seite {i} / {len(doc)}")
                         if plan and plan.jobs:
-                            method, body, boxes = plan.next_page(pool, limit)
+                            method, body, boxes, elapsed, pid = plan.next_page(
+                                pool, limit
+                            )
                         else:
+                            started = monotonic()
                             method, body, boxes = extract(doc[i - 1], force)
+                            elapsed, pid = monotonic() - started, os.getpid()
                         db.execute(
                             "insert into pages values(?,?,?,?,'','',?)",
                             (key, i, method, body, boxes),
                         )
+                        if metrics:
+                            metrics.page(method, elapsed, pid)
             elif not automatic and source:
                 db.execute(
                     "update placement set folder=? where doc=? and manual=0",
@@ -243,7 +252,7 @@ def search(db, query="", doc=None):
         where.append("pages match ?")
         args.append(" AND ".join('"' + w + '"*' for w in words))
     order = "rank," if words else ""
-    sql = "select pages.rowid as pid,doc,number,method,name,standard,model from pages join documents on doc=id"
+    sql = "select pages.rowid as pid,doc,number,method,name,standard,model,total from pages join documents on doc=id"
     if where:
         sql += " where " + " AND ".join(where)
     rows = db.execute(sql + " order by " + order + "name,number", args).fetchall()

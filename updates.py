@@ -5,7 +5,7 @@ import re
 import subprocess
 from pathlib import Path
 
-VERSION = "0.3.1"
+VERSION = "0.3.2"
 REPO = "abmiS2k/Werkblatt"
 RELEASES = f"https://github.com/{REPO}/releases/latest"
 

@@ -6,6 +6,7 @@ from collections import deque
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
+from time import monotonic
 
 from library import digest, extract, pdf
 from structure import stamp
@@ -31,7 +32,9 @@ def read_page(path, signature, number):
             _cached = None
         _cached = pdf.open(path)
         _identity = path, signature
-    return extract(_cached[number])
+    start = monotonic()
+    result = extract(_cached[number])
+    return (*result, monotonic() - start, os.getpid())
 
 
 @dataclass

@@ -16,16 +16,21 @@ from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
     QComboBox,
+    QDialog,
     QFileDialog,
     QHBoxLayout,
     QLabel,
     QLineEdit,
     QListWidget,
+    QListWidgetItem,
     QMainWindow,
     QMessageBox,
     QPlainTextEdit,
+    QProgressBar,
     QPushButton,
     QScrollArea,
+    QSizePolicy,
+    QSpinBox,
     QSplitter,
     QVBoxLayout,
     QWidget,
@@ -34,6 +39,7 @@ from PySide6.QtWidgets import (
 from analysis_local import analyze
 from imports import import_batch
 from library import HOME, connect, export, ingest, pdf, search, tokens
+from performance import Metrics, duration
 from updates import RELEASES, VERSION, download, latest
 
 
@@ -58,6 +64,8 @@ from structure import resolve_pdf
 
 
 class Window(Organizer, QMainWindow):
+    measured = Signal(int, object)
+
     def __init__(self, root=HOME):
         super().__init__()
         self.root = root
@@ -95,6 +103,17 @@ class Window(Organizer, QMainWindow):
             button("Bibliothek exportieren", self.save),
             button("Updates …", self.check_updates),
         )
+        self.metrics = None
+        self.bar = QProgressBar()
+        self.bar.setTextVisible(False)
+        self.bar.setFixedWidth(150)
+        self.time_left = QLabel()
+        self.report_button = button("Importbericht", self.show_summary)
+        self.report_button.hide()
+        for widget in (self.bar, self.time_left, self.report_button):
+            self.statusBar().addPermanentWidget(widget)
+            widget.hide()
+        self.measured.connect(self.display_metrics)
         self.stop = button("Import abbrechen", self.stop_import)
         self.statusBar().addPermanentWidget(self.stop)
         self.stop.hide()
@@ -136,6 +155,39 @@ class Window(Organizer, QMainWindow):
         right = QWidget()
         split.addWidget(right)
         main = QVBoxLayout(right)
+        self.filename = QLabel()
+        self.filename.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        self.filename.setTextFormat(Qt.PlainText)
+        self.filename.setStyleSheet("font-size:16px;font-weight:bold")
+        main.addWidget(self.filename)
+        self.navigation = QWidget()
+        main.addWidget(self.navigation)
+        nav = QHBoxLayout(self.navigation)
+        nav.setContentsMargins(0, 0, 0, 0)
+        self.page_number = QSpinBox()
+        self.page_number.setMinimumWidth(85)
+        self.page_number.setKeyboardTracking(False)
+        self.page_number.valueChanged.connect(self.goto_page)
+        self.page_total = QLabel()
+        self.prev = button("‹", lambda: self.page_number.stepDown())
+        self.next = button("›", lambda: self.page_number.stepUp())
+        self.prev.setToolTip("Vorherige Seite")
+        self.next.setToolTip("Nächste Seite")
+        self.hit_pages = QComboBox()
+        self.hit_pages.setPlaceholderText("Trefferseiten")
+        self.hit_pages.activated.connect(
+            lambda idx: self.goto_page(self.hit_pages.itemData(idx))
+        )
+        for widget in (
+            self.prev,
+            self.page_number,
+            self.page_total,
+            self.next,
+            self.hit_pages,
+        ):
+            nav.addWidget(widget)
+        nav.addStretch()
+        nav.addWidget(button("PDF öffnen", self.open_pdf))
         self.source = QLabel()
         self.source.setMinimumWidth(120)
         self.source.setTextFormat(Qt.PlainText)
@@ -186,12 +238,19 @@ class Window(Organizer, QMainWindow):
             self.db, self.query.text(), self.docs.currentData()
         )
         rows = [r for r in rows if r["doc"] in self.visible_docs]
-        self.buckets = [[r for r in rows if r["standard"] == n] for n in range(2)]
+        self.buckets = [[], []]
+        self.matches = {}
+        for r in rows:
+            if r["doc"] not in self.matches:
+                self.buckets[r["standard"]].append(r)
+                self.matches[r["doc"]] = []
+            self.matches[r["doc"]].append(r["number"])
         self.kind.setEnabled(bool(self.docs.currentData()))
         self.select(int(pref if self.buckets[pref] else not pref))
 
     def select(self, n):
         self.rows = self.buckets[n]
+        self.list.blockSignals(True)
         self.list.clear()
         for i, b in enumerate(self.groups):
             b.setText(["Unterlagen", "Normen"][i] + f"  ({len(self.buckets[i])})")
@@ -199,14 +258,24 @@ class Window(Organizer, QMainWindow):
             b.setStyleSheet(
                 "background:#185848;color:white" if i == n and self.rows else ""
             )
-        self.list.addItems([f"S. {r['number']}   ·   {r['name']}" for r in self.rows])
-        if self.rows:
-            self.list.setCurrentRow(0)
-        else:
-            self.show_page(-1)
+        for r in self.rows:
+            count = len(self.matches[r["doc"]])
+            desc = f"{r['total']} Seiten" if r["total"] != 1 else "1 Seite"
+            if self.words:
+                desc += f"   ·   {count} Trefferseite" + ("n" if count != 1 else "")
+            item = QListWidgetItem(f"{Path(r['name']).name}\n{desc}")
+            item.setToolTip(r["name"])
+            self.list.addItem(item)
+        self.list.setCurrentRow(0 if self.rows else -1)
+        self.list.blockSignals(False)
+        self.show_page(self.list.currentRow())
 
     def show_page(self, i):
         self.row = self.rows[i] if i >= 0 else None
+        self.navigation.setEnabled(self.row is not None)
+        self.page_rows = {}
+        self.hit_pages.blockSignals(True)
+        self.hit_pages.clear()
         if not self.row:
             self.image.clear()
             self.notes.clear()
@@ -215,7 +284,44 @@ class Window(Organizer, QMainWindow):
                 if self.docs.count() > 1
                 else "Zum Start PDFs importieren"
             )
+            self.filename.clear()
+            self.page_number.blockSignals(True)
+            self.page_number.setRange(0, 0)
+            self.page_number.blockSignals(False)
+            self.page_total.clear()
+            self.hit_pages.blockSignals(False)
             return
+        key = self.row["doc"]
+        self.page_rows = {
+            r["number"]: r
+            for r in self.db.execute(
+                "select pages.rowid as pid,doc,number,method,name,standard,model,total from pages join documents on doc=id where doc=?",
+                (key,),
+            )
+        }
+        if self.words:
+            for number in sorted(self.matches[key]):
+                self.hit_pages.addItem(f"Treffer · S. {number}", number)
+        self.hit_pages.setVisible(bool(self.words))
+        self.hit_pages.blockSignals(False)
+        self.filename.setText(Path(self.row["name"]).name)
+        self.filename.setToolTip(self.row["name"])
+        self.page_total.setText(f"/ {self.row['total']}")
+        self.page_number.blockSignals(True)
+        self.page_number.setRange(1, self.row["total"])
+        self.page_number.blockSignals(False)
+        self.goto_page(self.row["number"])
+
+    def goto_page(self, number):
+        if number not in self.page_rows:
+            return
+        self.row = self.page_rows[number]
+        self.page_number.blockSignals(True)
+        self.page_number.setValue(number)
+        self.page_number.blockSignals(False)
+        self.prev.setEnabled(number > 1)
+        self.next.setEnabled(number < self.row["total"])
+        self.hit_pages.setCurrentIndex(self.hit_pages.findData(number))
         r = self.row
         page = self.db.execute(
             "select notes,boxes from pages where rowid=?", (r["pid"],)
@@ -225,10 +331,20 @@ class Window(Organizer, QMainWindow):
             if page["notes"]
             else "Noch keine KI-Analyse. Die Originalseite bleibt massgebend."
         )
-        self.source.setText(f"Seite {r['number']} · {r['method']}")
+        self.source.setText(f"Seite {number} · {r['method']}")
         self.source.setToolTip(r["name"])
         self.boxes = json.loads(page["boxes"])
         self.render()
+
+    def open_pdf(self):
+        if not self.row:
+            return
+        try:
+            path = resolve_pdf(self.root, self.db, self.row["doc"])
+            if not QDesktopServices.openUrl(QUrl.fromLocalFile(str(path.resolve()))):
+                raise OSError("Kein PDF-Programm verfügbar.")
+        except OSError as exc:
+            QMessageBox.warning(self, "PDF öffnen", str(exc))
 
     def render(self):
         if not self.row or (self.job and self.job.isRunning()):
@@ -303,6 +419,15 @@ class Window(Organizer, QMainWindow):
     def done(self):
         self.centralWidget().setEnabled(True)
         self.stop.hide()
+        self.bar.hide()
+        self.time_left.hide()
+        if self.metrics is not None:
+            report = self.metrics.report
+            self.metrics = None
+            if report:
+                self.last_report = report
+                self.report_button.show()
+                self.show_summary()
         if self.job.error:
             self.statusBar().showMessage(self.job.error.splitlines()[0])
         else:
@@ -321,9 +446,10 @@ class Window(Organizer, QMainWindow):
         if previous:
             bucket = previous["standard"]
             for i, r in enumerate(self.buckets[bucket]):
-                if r["doc"] == previous["doc"] and r["number"] == previous["number"]:
+                if r["doc"] == previous["doc"]:
                     self.select(bucket)
                     self.list.setCurrentRow(i)
+                    self.goto_page(previous["number"])
                     break
 
     def closeEvent(self, e):
@@ -355,7 +481,45 @@ class Window(Organizer, QMainWindow):
         if choice:
             self.begin_import(selection, **choice)
 
+    def display_metrics(self, percent, seconds):
+        self.bar.setRange(0, 100)
+        self.bar.setValue(percent)
+        remaining = (
+            "Fertig"
+            if percent == 100
+            else "Restzeit wird geschätzt …"
+            if seconds is None
+            else "Restzeit ca. " + duration(max(seconds, 1))
+        )
+        self.time_left.setText(f"{percent} %   ·   {remaining}")
+
+    def show_summary(self):
+        if hasattr(self, "summary_dialog"):
+            self.summary_dialog.close()
+            self.summary_dialog.deleteLater()
+        dlg = self.summary_dialog = QDialog(self)
+        dlg.setWindowTitle("Importbericht")
+        dlg.resize(660, 430)
+        layout = QVBoxLayout(dlg)
+        text = QPlainTextEdit(self.last_report)
+        text.setReadOnly(True)
+        layout.addWidget(text)
+        copy = QPushButton("Bericht kopieren")
+        copy.clicked.connect(
+            lambda: QApplication.clipboard().setText(text.toPlainText())
+        )
+        layout.addWidget(copy)
+        close = QPushButton("Schliessen")
+        close.clicked.connect(dlg.close)
+        layout.addWidget(close)
+        dlg.show()
+
     def begin_import(self, selection, **choice):
+        self.metrics = Metrics(self.measured.emit)
+        self.bar.setRange(0, 0)
+        self.time_left.setText("0 % · Seiten zählen …")
+        self.bar.show()
+        self.time_left.show()
         self.directory.setCurrentIndex(0)
         self.docs.setCurrentIndex(0)
         self.query.clear()
@@ -367,6 +531,7 @@ class Window(Organizer, QMainWindow):
                 selection,
                 notify,
                 QThread.currentThread().isInterruptionRequested,
+                metrics=self.metrics,
                 **choice,
             )
         )
