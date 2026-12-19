@@ -6,6 +6,8 @@
 
 ## Freigabe
 
+Den macOS-Build erst starten, wenn der Auftraggeber ausdrücklich eine Version testen möchte. Bis dahin bleiben Änderungen auf Arbeitsbranches oder develop. Quellcode-Tests, Oberflächenprüfungen und Leistungsmessungen können jederzeit ohne Paketierung laufen. Für einen Test ohne Veröffentlichung im manuellen Workflow die Release-Option ausgeschaltet lassen. Schritte 3 und 4 gelten für die vereinbarte Veröffentlichung.
+
 1. Tests und Dokumentation anpassen. Keine PDFs, Bibliotheken, Zugangsdaten oder lokalen Modellgewichte ins Repository aufnehmen.
 2. Pull Request nach develop öffnen. Die automatischen Linux-Tests abwarten. Die Regeln sind im privaten Free-Tarif eine Arbeitsvereinbarung.
 3. Version in updates.py, README und Release-Hinweise aktualisieren. Pull Request von develop nach main erstellen. Tests und Apple-Silicon-Build prüfen. Per Merge-Commit integrieren und develop auf den Stand von main bringen.
