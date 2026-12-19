@@ -459,3 +459,62 @@ def bulk_options(parent):
     change()
     if dlg.exec():
         return task.currentData(), missing.isChecked()
+
+
+def codex_setup(parent):
+    from PySide6.QtWidgets import QFileDialog, QPushButton
+    from account import find_cli
+
+    dlg, layout = panel(parent, "Codex einrichten", 540)
+    layout.addWidget(
+        label(
+            "Wenn Codex in ChatGPT integriert ist, wähle im Finder ChatGPT.app. Kambium sucht darin nach der Codex CLI. Verwende nur eine vertrauenswürdige Originalinstallation."
+        )
+    )
+    location = label("")
+    location.setTextInteractionFlags(Qt.TextSelectableByMouse)
+    layout.addWidget(location)
+    choose = QPushButton("Im Finder auswählen …")
+    reset = QPushButton("Automatisch suchen")
+    layout.addWidget(choose)
+    layout.addWidget(reset)
+    layout.addWidget(
+        label(
+            "Kambium benötigt die Codex CLI. Falls die App sie nicht enthält, kannst du sie mit Homebrew im Terminal installieren."
+        )
+    )
+    command = label("brew install --cask codex")
+    command.setTextInteractionFlags(Qt.TextSelectableByMouse)
+    layout.addWidget(command)
+    use = actions(dlg, layout, "Übernehmen")
+    selected = parent.settings.value("cloud/codex", "")
+
+    def show(path):
+        nonlocal selected
+        selected = path
+        cli = find_cli(path)
+        use.setEnabled(cli is not None)
+        location.setText(
+            f"Gefunden · {cli}"
+            if cli
+            else (
+                "Keine ausführbare Codex CLI in dieser Auswahl."
+                if path
+                else "Codex CLI nicht gefunden. Prüfe auch den Ordner Programme in deinem Benutzerordner."
+            )
+        )
+
+    def pick():
+        path, _ = QFileDialog.getOpenFileName(
+            dlg, "ChatGPT.app, Codex.app oder codex auswählen", "/Applications"
+        )
+        if path:
+            show(path)
+
+    choose.clicked.connect(pick)
+    reset.clicked.connect(lambda: show(""))
+    show(selected)
+    if dlg.exec() and use.isEnabled():
+        parent.settings.setValue("cloud/codex", selected)
+        return True
+    return False

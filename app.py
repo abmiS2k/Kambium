@@ -973,8 +973,25 @@ class Window(Organizer, QMainWindow):
             )
         )
 
+    def setup_codex(self):
+        from dialogs import codex_setup
+
+        if codex_setup(self):
+            self.statusBar().showMessage(
+                "Codex gespeichert · Anmeldung über Cloud-Analyse"
+            )
+            return True
+        return False
+
     def cloud(self, bulk=False, action="read"):
-        from account import link
+        from account import link, find_cli
+
+        preferred = self.settings.value("cloud/codex", "")
+        if not find_cli(preferred):
+            if not self.setup_codex():
+                return
+            preferred = self.settings.value("cloud/codex", "")
+        self.cloud_path = preferred
 
         self.centralWidget().setEnabled(False)
         self.stop.setEnabled(True)
@@ -986,7 +1003,9 @@ class Window(Organizer, QMainWindow):
             else "ChatGPT-Konto prüfen …"
         )
         self.job = Job(
-            lambda notify: link(action, QThread.currentThread().isInterruptionRequested)
+            lambda notify: link(
+                action, QThread.currentThread().isInterruptionRequested, preferred
+            )
         )
         self.cloud_action = action
         self.cloud_bulk = bulk
@@ -1029,7 +1048,9 @@ class Window(Organizer, QMainWindow):
         elif config:
             key = row["doc"] if row is not None else None
             self.begin_batch(
-                lambda *args: analyze_cloud(self.root, key, *config, *args)
+                lambda *args: analyze_cloud(
+                    self.root, key, *config, *args, preferred=self.cloud_path
+                )
             )
 
     def update_model_label(self):

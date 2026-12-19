@@ -155,17 +155,75 @@ class Client:
                 return output
 
 
+CLI_NAMES = ("codex", "codex-aarch64-apple-darwin", "codex-cli")
+
+
+def selected_cli(location):
+    path = Path(location)
+    if not path.is_absolute():
+        return None
+    if path.suffix.lower() == ".app":
+        resources = path / "Contents" / "Resources"
+        candidates = (
+            folder / name
+            for folder in (
+                resources / "codex-cli" / "CodexCLI.app" / "Contents" / "MacOS",
+                resources,
+                resources / "bin",
+                resources / "app.asar.unpacked" / "bin",
+                resources / "vendor" / "aarch64-apple-darwin" / "codex",
+            )
+            for name in CLI_NAMES
+        )
+    elif path.name in CLI_NAMES and path.parent.name != "MacOS":
+        candidates = [path]
+    else:
+        return None
+    return next((p for p in candidates if p.is_file() and os.access(p, os.X_OK)), None)
+
+
+def find_cli(
+    preferred="", *, home=None, applications=Path("/Applications"), search=None
+):
+    if preferred:
+        return selected_cli(preferred)
+    home = home or Path.home()
+    if search is None:
+        search = "/opt/homebrew/bin:/usr/local/bin:" + os.environ.get("PATH", "")
+    found = shutil.which("codex", path=search)
+    if found and Path(found).is_absolute():
+        return Path(found)
+    for base in (applications, home / "Applications"):
+        for name in ("ChatGPT.app", "Codex.app"):
+            cli = selected_cli(base / name)
+            if cli:
+                return cli
+    for folder in (
+        home / ".local" / "bin",
+        home / ".codex" / "bin",
+        home / ".volta" / "bin",
+        home / ".npm-global" / "bin",
+    ):
+        cli = selected_cli(folder / "codex")
+        if cli:
+            return cli
+
+
 @contextmanager
-def session(stop=lambda: False):
-    paths = (
-        "/opt/homebrew/bin:/usr/local/bin:/Applications/Codex.app/Contents/Resources:"
-        + os.environ.get("PATH", "")
-    )
-    exe = shutil.which("codex", path=paths)
+def session(stop=lambda: False, preferred=""):
+    exe = find_cli(preferred)
     if not exe:
         raise ValueError(
-            "Bitte zuerst die aktuelle Codex-App oder Codex CLI von OpenAI installieren."
+            "Codex CLI nicht gefunden. Unter Werkzeuge → Codex einrichten die App oder das Programm codex auswählen."
         )
+    paths = os.pathsep.join(
+        [
+            str(exe.parent),
+            "/opt/homebrew/bin",
+            "/usr/local/bin",
+            os.environ.get("PATH", os.defpath),
+        ]
+    )
     HOME.mkdir(parents=True, exist_ok=True, mode=0o700)
     env = {
         k: os.environ[k]
@@ -219,8 +277,8 @@ def session(stop=lambda: False):
                     proc.wait()
 
 
-def link(action, stop):
-    with session(stop) as client:
+def link(action, stop, preferred=""):
+    with session(stop, preferred) as client:
         if action == "logout":
             client.call("account/logout", {})
             return None

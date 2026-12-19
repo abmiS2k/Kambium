@@ -5,10 +5,21 @@ from batch import run_pages
 
 
 def analyze_cloud(
-    root, key, number, name, model, images, missing, notify, cancelled, emit
+    root,
+    key,
+    number,
+    name,
+    model,
+    images,
+    missing,
+    notify,
+    cancelled,
+    emit,
+    *,
+    preferred="",
 ):
     try:
-        with session(cancelled) as client:
+        with session(cancelled, preferred) as client:
             if not name or client.account() != name:
                 raise ValueError("Konto geändert. Bitte erneut bestätigen.")
             models = client.models()
