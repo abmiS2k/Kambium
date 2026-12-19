@@ -34,6 +34,16 @@ class Core(unittest.TestCase):
         self.assertFalse(search(self.db, "Holz")[0])
         self.assertEqual(search(self.db, "Eiche")[2][0]["number"], 2)
 
+    def test_standard_number(self):
+        f = self.root / "SIA_241_2025.pdf"
+        with pdf.open() as d:
+            d.new_page().insert_text((50, 80), "Klebstoffe und Werkstoffe")
+            d.save(f)
+        ingest(self.root, f, True)
+        self.assertEqual(len(search(self.db, "SIA 241 Klebstoffe")[2]), 2)
+        self.assertEqual(len(search(self.db, "SIA 118 Klebstoffe")[2]), 1)
+        self.assertEqual(len(search(self.db, "SIA 241")[2]), 1)
+
     def test_invalid(self):
         self.file.write_bytes(b"Bad")
         with self.assertRaises(Exception):

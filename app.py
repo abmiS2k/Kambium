@@ -332,6 +332,25 @@ class Window(QMainWindow):
 
 if __name__ == "__main__":
     app = QApplication(sys.argv)
+    if "--self-test" in sys.argv:
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            example = root / "Test.pdf"
+            with pdf.open() as d:
+                d.new_page().insert_text((55, 95), "Werkvertrag", fontsize=36)
+                d.save(example)
+            ingest(root, example, force=True)
+            win = Window(root)
+            win.show()
+            app.processEvents()
+            win.query.setText("Werkvertrag")
+            win.refresh()
+            if not win.row or win.image.pixmap().isNull():
+                raise RuntimeError("OCR oder Vorschau fehlgeschlagen")
+            win.close()
+        sys.exit(0)
     win = Window()
     win.show()
     win.render()

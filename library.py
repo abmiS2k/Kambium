@@ -106,8 +106,15 @@ def tokens(s):
 
 def search(db, query="", doc=None):
     preferred = bool(
-        re.search(r"\b(?:norm(?:en)?|sia|din|iso)\b|\b\d+\.\d+\.\d+\b", query, re.IGNORECASE)
+        re.search(
+            r"\b(?:norm(?:en)?|sia|din|iso)\b|\b\d+\.\d+\.\d+\b", query, re.IGNORECASE
+        )
     )
+    ref = re.search(
+        r"\b(sia|din|iso)[ -]*(?:norm[ -]*)?(\d{2,6})(?::(\d{4}))?\b", query, re.I
+    )
+    if ref:
+        query = query[: ref.start()] + " " + query[ref.end() :]
     query = re.sub(r"\b(?:norm(?:en)?|sia|din|iso)\b", " ", query, flags=re.IGNORECASE)
     if preferred:
         query = re.sub(
@@ -122,6 +129,19 @@ def search(db, query="", doc=None):
     if doc:
         where.append("doc=?")
         args.append(doc)
+    if ref:
+        # The identifier selects standards by filename. Keep course material for comparison.
+        clause = "lower(name) like ?"
+        args.append("%" + ref[1].lower() + "%" + ref[2] + "%" + (ref[3] or "") + "%")
+        if words:
+            where.append("(standard=0 or (" + clause + "))")
+        else:
+            where.append(
+                "((standard=1 and "
+                + clause
+                + ") or (standard=0 and pages.rowid in (select rowid from pages where pages match ?)))"
+            )
+            args.append(ref[1] + " AND " + ref[2])
     if words:
         where.append("pages match ?")
         args.append(" AND ".join('"' + w + '"*' for w in words))

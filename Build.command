@@ -9,6 +9,7 @@ python prepare.py
 QT_QPA_PLATFORM=offscreen python -m unittest discover -s tests -v
 python -m PyInstaller --clean --noconfirm --windowed --name Werkblatt --target-arch arm64 --osx-bundle-identifier ch.werkblatt.import --add-data 'tessdata:tessdata' app.py
 codesign --verify --deep --strict dist/Werkblatt.app
+QT_QPA_PLATFORM=offscreen dist/Werkblatt.app/Contents/MacOS/Werkblatt --self-test
 mkdir -p build/Installer
 ditto dist/Werkblatt.app build/Installer/Werkblatt.app
 ln -sfn /Applications build/Installer/Programme
