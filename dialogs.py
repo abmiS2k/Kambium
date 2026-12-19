@@ -200,35 +200,35 @@ def confirm_removal(parent, detail, folder=None):
 def files(parent, mode):
     from PySide6.QtWidgets import QFileDialog
 
-    title = {
-        "open": "PDFs auswählen",
-        "folder": "Hauptordner auswählen",
-        "save": "Bibliothek exportieren",
-    }[mode]
+    # Let Qt use the system open panel (NSOpenPanel on macOS).
+    if mode == "folder":
+        folder = QFileDialog.getExistingDirectory(
+            parent, "Hauptordner auswählen", "", QFileDialog.ShowDirsOnly
+        )
+        return [folder] if folder else []
+    if mode == "open":
+        paths, _ = QFileDialog.getOpenFileNames(
+            parent, "PDFs auswählen", "", "PDF (*.pdf *.PDF)"
+        )
+        return paths
+    if mode != "save":
+        raise ValueError("Unbekannter Dateidialog")
+
+    # Only the export dialog uses Kambium's custom layout.
+    title = "Bibliothek exportieren"
     dlg = QFileDialog(parent, title)
     dlg.setOption(QFileDialog.DontUseNativeDialog)
-    dlg.setFileMode(
-        {
-            "open": QFileDialog.ExistingFiles,
-            "folder": QFileDialog.Directory,
-            "save": QFileDialog.AnyFile,
-        }[mode]
-    )
-    if mode == "save":
-        dlg.setAcceptMode(QFileDialog.AcceptSave)
-        dlg.setNameFilter("Kambium (*.kambium)")
-        dlg.setDefaultSuffix("kambium")
-        dlg.selectFile("Bibliothek.kambium")
-    elif mode == "folder":
-        dlg.setOption(QFileDialog.ShowDirsOnly)
-    else:
-        dlg.setNameFilter("PDF (*.pdf *.PDF)")
+    dlg.setFileMode(QFileDialog.AnyFile)
+    dlg.setAcceptMode(QFileDialog.AcceptSave)
+    dlg.setNameFilter("Kambium (*.kambium)")
+    dlg.setDefaultSuffix("kambium")
+    dlg.selectFile("Bibliothek.kambium")
     for role, name in [
         (QFileDialog.LookIn, "Ort"),
         (QFileDialog.FileName, "Name"),
         (QFileDialog.FileType, "Format"),
         (QFileDialog.Reject, "Abbrechen"),
-        (QFileDialog.Accept, "Speichern" if mode == "save" else "Auswählen"),
+        (QFileDialog.Accept, "Speichern"),
     ]:
         dlg.setLabelText(role, name)
     dlg.resize(810, 535)

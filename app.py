@@ -1048,7 +1048,6 @@ class Window(Organizer, QMainWindow):
 
 
 if __name__ == "__main__":
-    QApplication.setAttribute(Qt.AA_DontUseNativeDialogs)
     app = QApplication(sys.argv)
     from PySide6.QtCore import QLibraryInfo, QTranslator
 
