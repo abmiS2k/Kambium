@@ -24,7 +24,11 @@ Für eine lokale App mit Installationsabbild im Projektordner `./Build.command` 
 
 ## Bibliothek verwalten
 
-Unter **Verwalten → PDFs entfernen** Dateien über die Kontrollkästchen auswählen. Der Filter sucht im Dateinamen und virtuellen Ordner. **Ordner entfernen** bezieht sich auf den aktuell gewählten Bibliotheksordner mit allen Unterordnern, unabhängig vom Suchbegriff. Direkt zugeordnete Importquellen werden pausiert.
+Unter **Bibliothek → Verwalten** zeigt der Ordnerbaum die Anzahl PDFs inklusive Unterordnern. Quelle, Typ und Suchbegriffe lassen sich kombinieren. Die Suche berücksichtigt Dateinamen, Ordner und Originalpfade. Einzelimporte werden nach Herkunftsordner gruppiert. Identische PDFs zählen einmal und erscheinen unter jeder verknüpften Quelle.
+
+Ein Klick markiert ein PDF, ⇧ + Klick einen Bereich. **Alle Treffer auswählen** oder ⌘A in der Tabelle fügt alle gefilterten PDFs hinzu, auch ausserhalb des sichtbaren Ausschnitts. Beim Filterwechsel bleiben Markierungen erhalten. Mit **Nur Auswahl** vor dem Entfernen oder Verschieben alle markierten PDFs prüfen. **Auswahl aufheben** leert die gesamte Auswahl. Verschieben ändert nur den Bibliotheksordner. Entfernen betrifft alle Verknüpfungen des gewählten PDFs.
+
+**Verwalten → Ordner entfernen** bezieht sich auf den aktuell gewählten Bibliotheksordner mit allen Unterordnern, unabhängig vom Suchbegriff. Direkt zugeordnete Importquellen werden pausiert.
 
 Das Entfernen löscht die Indexeinträge, Prüfungen, manuellen Ergänzungen und KI-Entwürfe. Es gibt keine Rückgängig-Funktion. Bei Bedarf vorher die Bibliothek exportieren. Originale, frühere Exporte und interne PDF-Kopien bleiben bestehen. Die automatische Quellenprüfung ignoriert entfernte Dateipfade, auch wenn sich der Inhalt ändert. Ein expliziter Neuimport der Datei oder eines übergeordneten Ordners hebt die Ausnahme für erfolgreich importierte Pfade auf. Ein neuer Dateipfad gilt als neue Quelle.
 

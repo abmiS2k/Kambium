@@ -1,4 +1,5 @@
 import os
+from contextlib import closing
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QThread, QTimer
@@ -13,9 +14,11 @@ from PySide6.QtWidgets import (
     QSpinBox,
 )
 
-from dialogs import Notice, actions, edit_value, panel, removal
+from dialogs import Notice, actions, confirm_removal, edit_value, panel
 from imports import synchronize
 from interface import Picker
+from library import connect
+from manager import Manager, fmt
 from parallel import worker_count
 from structure import assign, change_folder, folders, remove_entries, under
 
@@ -176,12 +179,46 @@ class Organizer:
                 self, "Ordner entfernen", "Wähle zuerst einen Bibliotheksordner aus."
             )
             return
-        keys = removal(self, folder)
-        if keys is None:
-            return
-        count = remove_entries(self.db, keys, folder)
-        self.reload()
-        self.statusBar().showMessage(f"Aus der Bibliothek entfernt · {count} PDFs")
+        target = None
+        if whole:
+            rows = [
+                (key, total)
+                for key, total, path in self.db.execute(
+                    "select id,total,folder from documents join placement on doc=id"
+                )
+                if under(path, folder)
+            ]
+            keys = {r[0] for r in rows}
+            if not confirm_removal(
+                self,
+                f"{fmt(len(keys))} PDFs · {fmt(sum(r[1] for r in rows))} Seiten",
+                folder,
+            ):
+                return
+        else:
+            choice = Manager(self).run()
+            if not choice:
+                return
+            keys, target = choice
+
+        root = self.root
+
+        def apply_changes(notify):
+            notify("Bibliothek wird aktualisiert …")
+            with closing(connect(root)) as db:
+                if target is not None:
+                    with db:
+                        db.executemany(
+                            "insert or replace into placement values(?,?,1)",
+                            ((key, target) for key in keys),
+                        )
+                    return f"Verschoben · {fmt(len(keys))} PDFs"
+                count = remove_entries(db, keys, folder)
+                return f"Aus der Bibliothek entfernt · {fmt(count)} PDFs"
+
+        self.bar.setRange(0, 0)
+        self.bar.show()
+        self.start(apply_changes)
 
     def edit_folder(self, rename):
         old = self.directory.currentData() or ""

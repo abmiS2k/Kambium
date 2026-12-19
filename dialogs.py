@@ -10,8 +10,6 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
-    QListWidget,
-    QListWidgetItem,
     QVBoxLayout,
     QWidget,
 )
@@ -174,9 +172,7 @@ def cloud_options(parent, r):
         dialog.deleteLater()
 
 
-def removal(parent, folder=None):
-    from structure import under
-
+def confirm_removal(parent, detail, folder=None):
     dlg, layout = panel(parent, "Ordner entfernen" if folder else "PDFs entfernen", 570)
     if folder:
         layout.addWidget(
@@ -184,69 +180,21 @@ def removal(parent, folder=None):
                 f"Ordner «{folder}» einschliesslich Unterordnern. Direkt zugeordnete Quellen werden pausiert."
             )
         )
-    else:
-        layout.addWidget(
-            label("PDFs für die Entfernung aus der gesamten Bibliothek auswählen.")
-        )
-        search = QLineEdit()
-        search.setPlaceholderText("Nach Datei oder Ordner filtern …")
-        layout.addWidget(search)
-    items = QListWidget()
-    items.setMinimumHeight(205)
-    layout.addWidget(items)
-    selected = parent.row["doc"] if parent.row else None
-    for key, name, target in parent.db.execute(
-        "select id,name,folder from documents join placement on doc=id order by folder,name"
-    ):
-        if folder and not under(target, folder):
-            continue
-        entry = QListWidgetItem(" / ".join(filter(None, [target, Path(name).name])))
-        entry.setData(Qt.UserRole, key)
-        entry.setToolTip(name)
-        items.addItem(entry)
-        if not folder:
-            entry.setCheckState(Qt.Unchecked)
-            if selected == key:
-                items.setCurrentItem(entry)
-                items.scrollToItem(entry)
+    layout.addWidget(label(detail))
     layout.addWidget(
         label(
-            "Suchindex, Prüfungen und KI-Entwürfe dieser PDFs werden entfernt. Originale und interne PDF-Kopien bleiben auf der Festplatte. Die automatische Prüfung überspringt die bisherigen Dateipfade bis zum manuellen Import."
+            "Aus der gesamten Bibliothek entfernen? Das löscht Suchindex, Prüfungen, manuelle Ergänzungen und KI-Entwürfe unwiderruflich. Bei identischen PDFs betrifft das alle verknüpften Quellen."
         )
     )
-    ok = actions(dlg, layout, "Entfernen", True)
-
-    def keys():
-        return [
-            items.item(i).data(Qt.UserRole)
-            for i in range(items.count())
-            if folder or items.item(i).checkState() == Qt.Checked
-        ]
-
-    def refresh():
-        count = len(keys())
-        ok.setEnabled(bool(count or folder))
-        ok.setText(
-            f"Ordner mit {count} PDFs entfernen"
-            if folder
-            else f"{count} PDFs entfernen"
+    layout.addWidget(
+        label(
+            "Originale und interne PDF-Kopien bleiben auf der Festplatte. Die automatische Prüfung überspringt die bisherigen Dateipfade bis zum manuellen Import."
         )
-
-    if not folder:
-
-        def filter_rows(value):
-            for i in range(items.count()):
-                item = items.item(i)
-                item.setHidden(
-                    item.checkState() != Qt.Checked
-                    and value.casefold() not in item.text().casefold()
-                )
-
-        search.textChanged.connect(filter_rows)
-        items.itemChanged.connect(refresh)
-    refresh()
-    if dlg.exec():
-        return keys()
+    )
+    actions(dlg, layout, "Entfernen", True)
+    result = dlg.exec()
+    dlg.deleteLater()
+    return result
 
 
 def files(parent, mode):
