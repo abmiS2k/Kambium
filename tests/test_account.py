@@ -90,3 +90,38 @@ class AccountTests(unittest.TestCase):
             else:
                 self.assertEqual(self.client.generate("x", "test", None), "Holz")
                 self.assertTrue(self.client.call.call_args_list[0].args[1]["ephemeral"])
+
+
+class Discovery(unittest.TestCase):
+    def test_cli_locations(self):
+        from tempfile import TemporaryDirectory
+        from pathlib import Path
+        from account import find_cli
+
+        with TemporaryDirectory() as tmp:
+            home = Path(tmp)
+
+            def auto():
+                return find_cli(
+                    home=home, applications=home / "System", search=str(home / "empty")
+                )
+
+            app = home / "Applications" / "Codex.app"
+            exe = app / "Contents" / "Resources" / "codex"
+            exe.parent.mkdir(parents=True)
+            exe.touch()
+            self.assertIsNone(auto())
+            exe.chmod(0o755)
+            self.assertEqual(auto(), exe)
+            self.assertEqual(find_cli(str(app)), exe)
+            self.assertEqual(find_cli(str(exe)), exe)
+            self.assertIsNone(find_cli(str(home / "missing")))
+            moved = app.rename(home / "OpenAI.app")
+            self.assertIsNone(auto())
+            self.assertEqual(
+                find_cli(str(moved)), moved / "Contents" / "Resources" / "codex"
+            )
+            gui = moved / "Contents" / "MacOS" / "Codex"
+            gui.parent.mkdir()
+            gui.touch(mode=0o755)
+            self.assertIsNone(find_cli(str(gui)))

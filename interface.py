@@ -133,6 +133,7 @@ def masthead(w, layout, button):
                 ("Stapelverarbeitung …", w.bulk),
                 None,
                 ("Lokale Modelle …", w.choose_models),
+                ("Codex einrichten …", w.setup_codex),
                 ("Cloud-Analyse …", w.cloud),
                 ("Bibliothek exportieren …", w.save),
                 ("Updates …", w.check_updates),

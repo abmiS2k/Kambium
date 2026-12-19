@@ -77,6 +77,8 @@ Unter **Werkzeuge → Stapelverarbeitung** gilt jeder Auftrag für die gesamte B
 
 ## Cloud-Analyse
 
+Unter **Werkzeuge → Codex einrichten** den gefundenen Pfad prüfen. Bei abweichendem Installationsort über **Im Finder auswählen** die originale Codex.app oder das ausführbare Programm codex wählen. Mit **Automatisch suchen** und **Übernehmen** zur automatischen Erkennung zurückkehren. Falls die App keine CLI enthält und Homebrew installiert ist, im Terminal `brew install --cask codex` ausführen.
+
 Für diese Entwicklungsfassung die aktuelle [Codex CLI](https://developers.openai.com/codex/cli/) oder die Codex-App mit CLI unter Programme installieren. Ein ChatGPT-Konto mit Codex-Zugriff ist erforderlich. Unter **Werkzeuge → Cloud-Analyse** die Anmeldung im Browser bestätigen und ein Modell aus der Liste wählen. Die Auswahl stammt vom Codex-Client. Zugriff und Nutzungslimits hängen vom Konto ab. Der frühere Schlüsselzugang für OpenAI und Gemini entfällt. Über **Konto trennen** meldest du die separate Codex-Sitzung wieder ab. Codex verwaltet die Anmeldung unter `~/Library/Application Support/Kambium/ChatGPT` ausserhalb der Bibliothek. Zugangsdaten gehören nicht in einen Export.
 
 Eine Seite oder eine ganze PDF auswählen. Für alle PDFs **Werkzeuge → Stapelverarbeitung** verwenden. Erst nach Zustimmung erhält OpenAI pro Seite den erfassten Text einschliesslich bestätigter Ergänzungen. Optional werden bei bildfähigen Modellen Seitenbilder samt sichtbaren Notizen übertragen. Ohne Bilder werden textlose Seiten übersprungen. Übermittle nur freigegebene Inhalte. Es gelten die Datenverarbeitungsbedingungen deines Kontos. Jede Seite nutzt eine eigene temporäre Sitzung. Grosse Aufträge können das Codex-Kontingent ausschöpfen. Bei einem Modellfehler stoppt der Lauf.
