@@ -137,7 +137,6 @@ def import_batch(
         for idx, (path, label, source, target) in enumerate(paths, 1):
             if metrics:
                 metrics.start_file(weights[idx - 1])
-            batch = next(prepared) if prepared else None
 
             def report(message):
                 progress(
@@ -147,6 +146,7 @@ def import_batch(
             report(label)
             committed = False
             try:
+                batch = next(prepared) if prepared else None
                 if ingest(
                     root,
                     path,

@@ -119,7 +119,7 @@ def ingest(
             return False
         plan = None
         if prepared:
-            plan, pool, limit = prepared
+            plan, scheduler = prepared
             if isinstance(plan, Exception):
                 raise plan
             if plan.path != path or plan.signature != before:
@@ -159,9 +159,9 @@ def ingest(
                     )
                     for i in range(1, len(doc) + 1):
                         notify(f"{path.name} · Seite {i} / {len(doc)}")
-                        if plan and plan.jobs:
-                            method, body, boxes, elapsed, pid = plan.next_page(
-                                pool, limit
+                        if plan and plan.total:
+                            method, body, boxes, elapsed, pid = scheduler.next_page(
+                                plan
                             )
                         else:
                             started = monotonic()
