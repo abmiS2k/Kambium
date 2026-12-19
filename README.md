@@ -10,6 +10,10 @@ Kambium ist eine lokale PDF-Bibliothek für Unterrichtsunterlagen, Normen und ha
 2. Über **Importieren** einen Hauptordner oder einzelne PDFs auswählen. Kopien und Verknüpfungen sind möglich.
 3. Mit **⌘F** suchen. Die Reiter trennen Unterlagen und Normen. Über **Seitenprüfung & KI** lassen sich Hinweise bearbeiten und Analysen starten.
 
+## Neu in 0.11.0
+
+Stapelverarbeitung für alle PDFs und optionale ChatGPT-Anmeldung über Codex mit Modellauswahl. [Release-Hinweise](RELEASE.md)
+
 ## Neu in 0.10.0
 
 Updates lassen sich unter **Werkzeuge → Updates** ohne GitHub-Konto herunterladen. Kambium prüft die SHA-256-Prüfsumme vor dem Öffnen. Die Installation erfolgt im Finder. PDFium und Tesseract übernehmen die lokale PDF-Verarbeitung und Texterkennung. Erforderlich sind Apple Silicon und macOS 15 oder neuer.

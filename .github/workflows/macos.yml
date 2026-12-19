@@ -47,4 +47,4 @@ jobs:
           test "$(gh repo view --json visibility --jq .visibility)" = PRIVATE
           version=$(python3 -c 'from updates import VERSION; print(VERSION)')
           sha256sum package/Kambium.dmg
-          gh release create "v$version" package/Kambium.dmg --target "$GITHUB_SHA" --title "Kambium $version für Apple Silicon" --notes "Beim Import öffnet sich die native macOS-Dateiauswahl mit Finder-Seitenleiste für Hauptordner und einzelne oder mehrere PDFs. Die Importoptionen bleiben erhalten. Kein Neuimport erforderlich. Für lokale Builds siehe docs/Lokal.md. Laufende Importe abschliessen, die bisherige App beenden und Kambium.app nach Programme ziehen. Die Bibliothek bleibt erhalten. Entwicklerversion ohne Apple-Notarisierung."
+          gh release create "v$version" package/Kambium.dmg --target "$GITHUB_SHA" --title "Kambium $version für Apple Silicon" --notes-file RELEASE.md
