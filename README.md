@@ -38,9 +38,9 @@ ZIP mit manifest.json (Version, Dokumente, Prüfsumme des Index), library.sqlite
 
 `QT_QPA_PLATFORM=offscreen python -m unittest discover -s tests -v` verwendet synthetische PDFs. OCR-Sprachdaten vorab mit prepare.py laden. Abhängigkeiten vor Weitergabe lizenzrechtlich prüfen, insbesondere PyMuPDF (AGPL oder kommerzielle Lizenz), Qt/PySide6 und Tesseract-Sprachdaten aus tessdata_fast (Apache 2.0). Keine Nutzerdaten einchecken.
 
-## Ordnerimport ab 0.2.0
+## Ordnerimport ab 0.3.0
 
-**Ordner importieren** liest alle PDFs aus dem ausgewählten Hauptordner und seinen Unterordnern ein. Versteckte Dateien und Ordner, symbolische Links und die eigene Bibliothek werden ausgelassen. Der sichtbare Dokumentname enthält den Pfad ab dem Hauptordner. Identische PDFs behalten den zuerst importierten Namen. Eine geänderte Datei wird als neues Dokument hinzugefügt. Erneutes Einlesen löscht keine früheren Fassungen. **Import abbrechen** beendet den Vorgang zwischen Seiten oder Dateien. Bereits abgeschlossene Dokumente bleiben erhalten. Einzelne Lesefehler stoppen den Stapel nicht.
+**Ordner importieren** liest alle PDFs aus dem ausgewählten Hauptordner und seinen Unterordnern ein. Versteckte Dateien und Ordner, symbolische Links und die eigene Bibliothek werden ausgelassen. Der sichtbare Dokumentname enthält den Pfad ab dem Hauptordner. Identische PDFs behalten den zuerst importierten Namen. Eine geänderte Datei ersetzt nach erfolgreicher Verarbeitung die bisherige Fassung im aktiven Index. Alte lokale PDF-Kopien bleiben im Datenspeicher. KI-Entwürfe der alten Fassung werden nicht auf den neuen Inhalt übertragen. **Import abbrechen** beendet den Vorgang zwischen Seiten oder Dateien. Bereits abgeschlossene Dokumente bleiben erhalten. Einzelne Lesefehler stoppen den Stapel nicht.
 
 ## Updates
 
@@ -49,3 +49,15 @@ ZIP mit manifest.json (Version, Dokumente, Prüfsumme des Index), library.sqlite
 Optional mit der GitHub-CLI aus Homebrew und Anmeldung über `gh auth login` kann die App die Version selbst vergleichen, das DMG nach Bestätigung in Downloads speichern und die von GitHub gelieferte SHA-256-Prüfsumme prüfen. Werkblatt erhält keine eingebauten Zugangsdaten. Die Prüfung überträgt keine Bibliotheksinhalte. Die Prüfsumme ersetzt keine Apple-Notarisierung.
 
 Vor dem Ersetzen der App Werkblatt beenden, dann die neue App im Finder nach Programme ziehen und die alte Version ersetzen. Die Bibliothek liegt separat. Beim nächsten Start kann macOS erneut die Freigabe verlangen.
+
+### Bestehende Bibliothek übernehmen
+
+Laufende Importe zuerst abschliessen und die alte App beenden. Beim ersten Öffnen sichert Werkblatt den bisherigen Index als `vor-0.3.sqlite` im Bibliotheksverzeichnis, übernimmt die vorhandenen Dokumente und legt aus den bisherigen relativen Namen Ordner an. Für das Backup wird vorübergehend zusätzlicher Speicher benötigt. Version 0.2.0 speicherte keine vollständigen Quellpfade. Deshalb jeden bisherigen Hauptordner einmal erneut auswählen, das passende Ziel festlegen und die regelmässige Prüfung aktivieren. Identische Inhalte werden ohne neue OCR verknüpft. Die alte Version sollte danach nicht parallel verwendet werden.
+
+### Eigene Struktur und Quellen
+
+- **+ Ordner** legt unter der aktuellen Auswahl einen Ordner an. Mehrere Ebenen sind mit `Holz/Konstruktion` möglich. **Umbenennen** ändert den gesamten virtuellen Pfad, auch für zukünftige Zuordnungen. **PDF verschieben** ordnet die ausgewählte PDF einem Ordner zu. Die Suche im Ordner umfasst seine Unterordner. Der Finder bleibt unverändert.
+- Beim Import das Ziel auswählen. Der vorgeschlagene Hauptordner kann durch einen bestehenden Ordner ersetzt werden. Unterordner entstehen mit der ersten PDF. Ein Dokument mit identischem Inhalt hat nur einen Indexeintrag und eine virtuelle Ablage. Manuelle Zuordnungen behalten Vorrang.
+- **Lokale Kopie** bleibt ohne Quelllaufwerk nutzbar. **Am Originalort belassen** speichert nur Index, KI-Ergebnisse und Verweise. Bereits bestehende lokale Kopien bleiben bestehen. Bei fehlenden oder geänderten Originalen kann die Vorschau bis zur nächsten erfolgreichen Prüfung fehlen. Verknüpfte Dateien müssen auch für KI und Export erreichbar sein. Der Export enthält sämtliche PDFs, entfernt absolute Quellpfade und übernimmt die virtuelle Struktur.
+- **Quellen …** verwaltet die Prüfung bei geöffneter App. Standard sind 30 Minuten, 0 bedeutet nur manuell. **Jetzt prüfen** prüft die aktivierten Quellen sofort. Während anderer Vorgänge wird der automatische Prüftermin übersprungen. Der Abgleich prüft Dateigrösse, Änderungszeiten und Dateikennung, bevor er betroffene Inhalte erneut liest. Die Anwendung ist während der Prüfung und Indexierung vorübergehend gesperrt. Ein abgebrochener Erstimport pausiert seine Quellen.
+- Eine fehlende Quelle oder im Finder entfernte Datei löst keine automatische Löschung aus. Umbenennungen im Finder können als zusätzliche Verknüpfung erkannt werden. Das Entfernen einer Quelle stoppt ihre Überwachung. Gespeicherte Dokumente und für Verknüpfungen benötigte Pfade bleiben erhalten. Bei neuem Inhalt am gleichen Pfad wird der vorherige Indexeintrag nur dann ersetzt, wenn keine weitere Datei darauf verweist.

@@ -10,6 +10,8 @@ from pathlib import Path
 
 import pymupdf as pdf
 
+from structure import destination, migrate, resolve_pdf, stamp
+
 DATA = Path(getattr(sys, "_MEIPASS", Path(__file__).parent)) / "tessdata"
 HOME = Path.home() / "Library" / "Application Support" / "Werkblatt"
 
@@ -23,7 +25,20 @@ def connect(root):
     (root / "pdf").mkdir(parents=True, exist_ok=True)
     db = sqlite3.connect(root / "library.sqlite", timeout=15)
     db.row_factory = sqlite3.Row
-    if db.execute("pragma user_version").fetchone()[0] == 1:
+    version = db.execute("pragma user_version").fetchone()[0]
+    if version > 2:
+        raise ValueError("Neuere Bibliotheksversion")
+    if version == 2:
+        return db
+    if version == 1:
+        # Preserve the complete legacy index before adding virtual folders.
+        backup = root / "vor-0.3.sqlite"
+        if not backup.exists():
+            with tempfile.TemporaryDirectory(dir=root) as temp:
+                snapshot = Path(temp) / "legacy.sqlite"
+                db.execute("vacuum into ?", (str(snapshot),))
+                snapshot.replace(backup)
+        migrate(db)
         return db
     db.execute("pragma journal_mode=WAL")
     db.executescript("""
@@ -31,6 +46,7 @@ def connect(root):
  CREATE VIRTUAL TABLE IF NOT EXISTS pages USING fts5(doc UNINDEXED,number UNINDEXED,method UNINDEXED,body,notes,model UNINDEXED,boxes UNINDEXED, tokenize='unicode61 remove_diacritics 2');
  PRAGMA user_version=1;
  """)
+    migrate(db)
     return db
 
 
@@ -71,31 +87,98 @@ def extract(page, force=False):
     return "OCR" if use else "PDF", text, json.dumps(boxes, ensure_ascii=False)
 
 
-def ingest(root, path, standard=False, force=False, notify=lambda s: None, label=None):
+def ingest(
+    root,
+    path,
+    standard=False,
+    force=False,
+    notify=lambda s: None,
+    label=None,
+    *,
+    keep=True,
+    source=None,
+    folder="",
+    automatic=False,
+):
+    path = Path(path).absolute()
     db = connect(root)
     try:
-        with tempfile.TemporaryDirectory(dir=root) as temp:
-            tmp = Path(temp) / "source.pdf"
-            shutil.copyfile(path, tmp)
-            key = digest(tmp)
-            if db.execute("select 1 from documents where id=?", (key,)).fetchone():
-                return False
-            with pdf.open(tmp) as doc, db:
-                if doc.needs_pass or not doc.is_pdf or not len(doc):
-                    raise ValueError("PDF leer, ungültig oder passwortgeschützt")
-                db.execute(
-                    "insert into documents values(?,?,?,?)",
-                    (key, label or path.name, int(standard), len(doc)),
-                )
-                for i, page in enumerate(doc, 1):
-                    notify(f"{path.name} · Seite {i} / {len(doc)}")
-                    method, body, boxes = extract(page, force)
+        old = db.execute(
+            "select * from originals where path=?", (str(path),)
+        ).fetchone()
+        before = stamp(path)
+        if (
+            automatic
+            and old
+            and old["stamp"] == before
+            and (not keep or (root / "pdf" / (old["doc"] + ".pdf")).is_file())
+        ):
+            return False
+        key = digest(path)
+        local = root / "pdf" / (key + ".pdf")
+        previous = old["doc"] if old else None
+        prior = db.execute(
+            "select standard,folder,manual from documents join placement on id=doc where id=?",
+            (previous,),
+        ).fetchone()
+        exists = db.execute("select 1 from documents where id=?", (key,)).fetchone()
+        with tempfile.TemporaryDirectory(dir=root) as temp, db:
+            target = destination(db, source, path, folder)
+            if prior and prior["manual"]:
+                target = prior["folder"]
+            if not exists:
+                with pdf.open(path) as doc:
+                    if doc.needs_pass or not doc.is_pdf or not len(doc):
+                        raise ValueError("PDF leer, ungültig oder passwortgeschützt")
                     db.execute(
-                        "insert into pages values(?,?,?,?,'','',?)",
-                        (key, i, method, body, boxes),
+                        "insert into documents values(?,?,?,?)",
+                        (
+                            key,
+                            label or path.name,
+                            prior["standard"] if prior else int(standard),
+                            len(doc),
+                        ),
                     )
-                tmp.replace(root / "pdf" / (key + ".pdf"))
-            return True
+                    db.execute(
+                        "insert into placement values(?,?,?)",
+                        (key, target, prior["manual"] if prior else 0),
+                    )
+                    for i, page in enumerate(doc, 1):
+                        notify(f"{path.name} · Seite {i} / {len(doc)}")
+                        method, body, boxes = extract(page, force)
+                        db.execute(
+                            "insert into pages values(?,?,?,?,'','',?)",
+                            (key, i, method, body, boxes),
+                        )
+            elif not automatic and source:
+                db.execute(
+                    "update placement set folder=? where doc=? and manual=0",
+                    (target, key),
+                )
+            if keep and not local.exists():
+                tmp = Path(temp) / "source.pdf"
+                shutil.copyfile(path, tmp)
+                if digest(tmp) != key:
+                    raise ValueError("Datei während des Imports geändert")
+                tmp.replace(local)
+            if stamp(path) != before:
+                raise ValueError("Datei während des Imports geändert")
+            db.execute(
+                "insert or replace into originals values(?,?,?)",
+                (str(path), key, before),
+            )
+            if (
+                previous
+                and previous != key
+                and not db.execute(
+                    "select 1 from originals where doc=?", (previous,)
+                ).fetchone()
+            ):
+                # Keep any prior managed PDF on disk. Never delete external files.
+                db.execute("delete from pages where doc=?", (previous,))
+                db.execute("delete from placement where doc=?", (previous,))
+                db.execute("delete from documents where id=?", (previous,))
+        return not bool(exists)
     finally:
         db.close()
 
@@ -158,16 +241,29 @@ def export(root, destination):
     try:
         with tempfile.TemporaryDirectory(dir=destination.parent) as temp:
             path = Path(temp) / "library.sqlite"
-            db.execute("vacuum into ?", (str(path),))
+            # Rebuild without machine-specific source paths, including deleted SQLite pages.
+            snapshot = sqlite3.connect(Path(temp) / "snapshot.sqlite")
+            try:
+                db.backup(snapshot)
+                for table in ["sources", "originals", "mapping", "settings"]:
+                    snapshot.execute("delete from " + table)
+                snapshot.execute("insert into settings values(30)")
+                snapshot.commit()
+                snapshot.execute("vacuum into ?", (str(path),))
+            finally:
+                snapshot.close()
             archive = Path(temp) / "data.zip"
             with zipfile.ZipFile(archive, "w", allowZip64=True) as z:
                 z.write(path, "library.sqlite", zipfile.ZIP_DEFLATED)
                 docs = [dict(r) for r in db.execute("select * from documents")]
                 for d in docs:
                     name = "pdf/" + d["id"] + ".pdf"
-                    if digest(root / name) != d["id"]:
+                    file = resolve_pdf(root, db, d["id"])
+                    if digest(file) != d["id"]:
                         raise ValueError("PDF beschädigt: " + d["name"])
-                    z.write(root / name, name)
+                    z.write(file, name)
+                    if digest(file) != d["id"]:
+                        raise ValueError("PDF während des Exports geändert")
                 z.writestr(
                     "manifest.json",
                     json.dumps(

@@ -45,7 +45,11 @@ class Job(QThread):
             self.result = ""
 
 
-class Window(QMainWindow):
+from organizer import Organizer, options
+from structure import resolve_pdf
+
+
+class Window(Organizer, QMainWindow):
     def __init__(self, root=HOME):
         super().__init__()
         self.root = root
@@ -91,6 +95,7 @@ class Window(QMainWindow):
         self.left = QWidget()
         split.addWidget(self.left)
         side = QVBoxLayout(self.left)
+        self.setup_structure(side, line, button)
         self.docs = QComboBox()
         self.docs.setMinimumWidth(325)
         self.docs.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
@@ -151,12 +156,19 @@ class Window(QMainWindow):
         self.reload()
 
     def reload(self):
+        self.fill_directories()
         old = self.docs.currentData()
         self.docs.blockSignals(True)
         self.docs.clear()
         self.docs.addItem("Alle Dokumente")
-        for d in self.db.execute("select * from documents order by name"):
-            self.docs.addItem(("Norm · " if d["standard"] else "") + d["name"], d["id"])
+        for d in self.db.execute(
+            "select documents.*,folder from documents join placement on doc=id order by folder,name"
+        ):
+            if d["id"] not in self.visible_docs:
+                continue
+            label = "/".join(filter(None, [d["folder"], Path(d["name"]).name]))
+            self.docs.addItem(("Norm · " if d["standard"] else "") + label, d["id"])
+            self.docs.setItemData(self.docs.count() - 1, d["name"], Qt.ToolTipRole)
         self.docs.setCurrentIndex(max(0, self.docs.findData(old)))
         self.docs.blockSignals(False)
         self.refresh()
@@ -165,6 +177,7 @@ class Window(QMainWindow):
         pref, self.words, rows = search(
             self.db, self.query.text(), self.docs.currentData()
         )
+        rows = [r for r in rows if r["doc"] in self.visible_docs]
         self.buckets = [[r for r in rows if r["standard"] == n] for n in range(2)]
         self.kind.setEnabled(bool(self.docs.currentData()))
         self.select(int(pref if self.buckets[pref] else not pref))
@@ -213,7 +226,16 @@ class Window(QMainWindow):
         if not self.row or (self.job and self.job.isRunning()):
             return
         r = self.row
-        with pdf.open(self.root / "pdf" / (r["doc"] + ".pdf")) as d:
+        try:
+            path = resolve_pdf(self.root, self.db, r["doc"])
+            opened = pdf.open(path)
+        except (OSError, RuntimeError, ValueError) as exc:
+            self.image.clear()
+            self.image.setTextFormat(Qt.PlainText)
+            self.image.setText(str(exc))
+            self.image.adjustSize()
+            return
+        with opened as d:
             p = d[r["number"] - 1]
             z = min(
                 5500 / max(p.rect.width, p.rect.height),
@@ -277,9 +299,24 @@ class Window(QMainWindow):
             self.statusBar().showMessage(self.job.error.splitlines()[0])
         else:
             self.statusBar().showMessage(self.job.result or "Bereit")
-        if self.job.error:
+        if self.job.error and not self.background:
             QMessageBox.warning(self, "Werkblatt", self.job.error)
+        previous = self.row if self.background else None
+        unchanged = (
+            self.background
+            and self.db.execute("pragma data_version").fetchone()[0] == self.before_sync
+        )
+        self.background = False
+        if unchanged:
+            return
         self.reload()
+        if previous:
+            bucket = previous["standard"]
+            for i, r in enumerate(self.buckets[bucket]):
+                if r["doc"] == previous["doc"] and r["number"] == previous["number"]:
+                    self.select(bucket)
+                    self.list.setCurrentRow(i)
+                    break
 
     def closeEvent(self, e):
         if self.job and self.job.isRunning():
@@ -296,16 +333,22 @@ class Window(QMainWindow):
         if not files:
             return
 
-        self.begin_import(files)
+        self.configure_import(files)
 
     def folder(self):
         directory = QFileDialog.getExistingDirectory(
             self, "Hauptordner mit allen Unterordnern auswählen"
         )
         if directory:
-            self.begin_import(Path(directory))
+            self.configure_import(Path(directory))
 
-    def begin_import(self, selection):
+    def configure_import(self, selection):
+        choice = options(self, selection)
+        if choice:
+            self.begin_import(selection, **choice)
+
+    def begin_import(self, selection, **choice):
+        self.directory.setCurrentIndex(0)
         self.docs.setCurrentIndex(0)
         self.query.clear()
         self.stop.setEnabled(True)
@@ -316,6 +359,7 @@ class Window(QMainWindow):
                 selection,
                 notify,
                 QThread.currentThread().isInterruptionRequested,
+                **choice,
             )
         )
 

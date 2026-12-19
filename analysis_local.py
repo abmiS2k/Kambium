@@ -3,6 +3,7 @@ import http.client
 import json
 
 from library import connect, pdf
+from structure import resolve_pdf
 
 
 def request(route, data):
@@ -36,7 +37,7 @@ def analyze(root, key, model, number=None, notify=lambda s: None):
     vision = "vision" in info.get("capabilities", [])
     db = connect(root)
     try:
-        with pdf.open(root / "pdf" / (key + ".pdf")) as doc:
+        with pdf.open(resolve_pdf(root, db, key)) as doc:
             for row in db.execute(
                 "select rowid,number,body,model from pages where doc=? order by number",
                 (key,),
