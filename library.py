@@ -12,6 +12,7 @@ from time import monotonic
 
 import pymupdf as pdf
 
+from quality import inspect_page, install, record
 from structure import destination, migrate, resolve_pdf, stamp
 
 DATA = Path(getattr(sys, "_MEIPASS", Path(__file__).parent)) / "tessdata"
@@ -31,6 +32,7 @@ def connect(root):
     if version > 2:
         raise ValueError("Neuere Bibliotheksversion")
     if version == 2:
+        install(db)
         return db
     if version == 1:
         # Preserve the complete legacy index before adding virtual folders.
@@ -41,6 +43,7 @@ def connect(root):
                 db.execute("vacuum into ?", (str(snapshot),))
                 snapshot.replace(backup)
         migrate(db)
+        install(db)
         return db
     db.execute("pragma journal_mode=WAL")
     db.executescript("""
@@ -49,6 +52,7 @@ def connect(root):
  PRAGMA user_version=1;
  """)
     migrate(db)
+    install(db)
     return db
 
 
@@ -85,7 +89,13 @@ def extract(page, force=False):
                 *[round(a / b, 6) for a, b in zip(r, dimensions)],
             ]
         )
-    return "OCR" if use else "PDF", text, json.dumps(boxes, ensure_ascii=False)
+    method = "OCR" if use else "PDF"
+    return (
+        method,
+        text,
+        json.dumps(boxes, ensure_ascii=False),
+        inspect_page(page, method, text),
+    )
 
 
 def ingest(
@@ -160,19 +170,20 @@ def ingest(
                     for i in range(1, len(doc) + 1):
                         notify(f"{path.name} · Seite {i} / {len(doc)}")
                         if plan and plan.total:
-                            method, body, boxes, elapsed, pid = scheduler.next_page(
-                                plan
+                            method, body, boxes, review, elapsed, pid = (
+                                scheduler.next_page(plan)
                             )
                         else:
                             started = monotonic()
-                            method, body, boxes = extract(doc[i - 1], force)
+                            method, body, boxes, review = extract(doc[i - 1], force)
                             elapsed, pid = monotonic() - started, os.getpid()
                         db.execute(
                             "insert into pages values(?,?,?,?,'','',?)",
                             (key, i, method, body, boxes),
                         )
+                        record(db, key, i, review)
                         if metrics:
-                            metrics.page(method, elapsed, pid)
+                            metrics.page(method, elapsed, pid, review)
             elif not automatic and source:
                 db.execute(
                     "update placement set folder=? where doc=? and manual=0",

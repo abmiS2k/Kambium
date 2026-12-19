@@ -37,6 +37,7 @@ from PySide6.QtWidgets import (
 )
 
 from analysis_local import analyze
+from quality import backfill, confirm, transcribe, vision
 from imports import import_batch
 from library import HOME, connect, export, ingest, pdf, search, tokens
 from performance import Metrics, duration
@@ -130,6 +131,19 @@ class Window(Organizer, QMainWindow):
         self.docs.view().setTextElideMode(Qt.ElideMiddle)
         self.docs.currentIndexChanged.connect(self.refresh)
         side.addWidget(self.docs)
+        self.restore_page = False
+        self.review_filter = QComboBox()
+        self.review_filter.addItems(
+            [
+                "Alle Seiten",
+                "Prüfen · offen",
+                "Handschrift · offen",
+                "Noch ungeprüft",
+                "Bestätigt",
+            ]
+        )
+        self.review_filter.currentIndexChanged.connect(self.refresh)
+        line(side, self.review_filter, button("Bestand prüfen", self.check_library))
         self.kind = button("Quellentyp ändern", self.toggle)
         side.addWidget(self.kind)
         self.groups = [
@@ -148,6 +162,11 @@ class Window(Organizer, QMainWindow):
             side,
             button("Seite analysieren", lambda: self.ai(True)),
             button("Dokument analysieren", lambda: self.ai(False)),
+        )
+        line(
+            side,
+            button("Handschrift lesen", self.read_ink),
+            button("Seite prüfen …", self.edit_review),
         )
         self.notes = QPlainTextEdit()
         self.notes.setReadOnly(True)
@@ -238,6 +257,24 @@ class Window(Organizer, QMainWindow):
             self.db, self.query.text(), self.docs.currentData()
         )
         rows = [r for r in rows if r["doc"] in self.visible_docs]
+        mode = self.review_filter.currentIndex()
+        if mode:
+            rule = [
+                "",
+                "checked=0 and (warning<>'' or kind<>'')",
+                "checked=0 and kind<>''",
+                "1",
+                "checked=1",
+            ][mode]
+            selected = set(
+                map(
+                    tuple,
+                    self.db.execute("select doc,number from review where " + rule),
+                )
+            )
+            rows = [
+                r for r in rows if ((r["doc"], r["number"]) in selected) != (mode == 3)
+            ]
         self.buckets = [[], []]
         self.matches = {}
         for r in rows:
@@ -261,7 +298,7 @@ class Window(Organizer, QMainWindow):
         for r in self.rows:
             count = len(self.matches[r["doc"]])
             desc = f"{r['total']} Seiten" if r["total"] != 1 else "1 Seite"
-            if self.words:
+            if self.words or self.review_filter.currentIndex():
                 desc += f"   ·   {count} Trefferseite" + ("n" if count != 1 else "")
             item = QListWidgetItem(f"{Path(r['name']).name}\n{desc}")
             item.setToolTip(r["name"])
@@ -299,10 +336,10 @@ class Window(Organizer, QMainWindow):
                 (key,),
             )
         }
-        if self.words:
+        if self.words or self.review_filter.currentIndex():
             for number in sorted(self.matches[key]):
                 self.hit_pages.addItem(f"Treffer · S. {number}", number)
-        self.hit_pages.setVisible(bool(self.words))
+        self.hit_pages.setVisible(bool(self.words or self.review_filter.currentIndex()))
         self.hit_pages.blockSignals(False)
         self.filename.setText(Path(self.row["name"]).name)
         self.filename.setToolTip(self.row["name"])
@@ -331,10 +368,98 @@ class Window(Organizer, QMainWindow):
             if page["notes"]
             else "Noch keine KI-Analyse. Die Originalseite bleibt massgebend."
         )
+        review = self.current_review()
+        details = self.review_text(review)
+        if details:
+            self.notes.setPlainText(details + "\n\n" + self.notes.toPlainText())
         self.source.setText(f"Seite {number} · {r['method']}")
         self.source.setToolTip(r["name"])
         self.boxes = json.loads(page["boxes"])
         self.render()
+
+    def current_review(self):
+        return self.db.execute(
+            "select * from review where doc=? and number=?",
+            (self.row["doc"], self.row["number"]),
+        ).fetchone()
+
+    def review_text(self, r):
+        if not r:
+            return "Noch ungeprüft · Bestand prüfen"
+        lines = []
+        if r["checked"]:
+            lines.append("Manuell geprüft")
+        else:
+            if r["warning"]:
+                lines.append("Prüfen · " + r["warning"])
+            if r["kind"]:
+                lines.append(r["kind"] + " · unbestätigt")
+            if r["draft"]:
+                lines.append(r["draft"])
+        if r["confirmed"]:
+            lines.append("Bestätigte Ergänzung\n" + r["confirmed"])
+        return "\n".join(lines)
+
+    def check_library(self):
+        self.stop.setText("Prüfung abbrechen")
+        self.stop.setEnabled(True)
+        self.stop.show()
+        self.restore_page = True
+        self.start(
+            lambda notify: backfill(
+                self.root, notify, QThread.currentThread().isInterruptionRequested
+            )
+        )
+
+    def read_ink(self):
+        if not self.row:
+            return
+        if not self.current_review():
+            self.statusBar().showMessage("Zuerst Bestand prüfen")
+            return
+        key, n, model = self.row["doc"], self.row["number"], self.model.text().strip()
+        self.restore_page = True
+        self.start(lambda notify: transcribe(self.root, key, n, model, notify))
+
+    def edit_review(self):
+        if not self.row:
+            return
+        r = self.current_review()
+        if not r:
+            self.statusBar().showMessage("Zuerst Bestand prüfen")
+            return
+        dlg = QDialog(self)
+        dlg.setWindowTitle(f"Seite {r['number']} prüfen")
+        dlg.resize(530, 520)
+        layout = QVBoxLayout(dlg)
+        layout.addWidget(QLabel("Erfasster Text und bisherige Ergänzungen"))
+        body = QPlainTextEdit()
+        body.setReadOnly(True)
+        body.setPlainText(
+            self.db.execute(
+                "select body from pages where rowid=?", (self.row["pid"],)
+            ).fetchone()[0]
+        )
+        layout.addWidget(body)
+        label = QLabel(
+            "Ergänzung mit dem Original vergleichen und korrigieren. Nur bestätigter Text wird der Suche hinzugefügt. Leer bestätigen entfernt eine frühere Ergänzung."
+        )
+        label.setWordWrap(True)
+        layout.addWidget(label)
+        edit = QPlainTextEdit()
+        edit.setPlainText(r["draft"] or r["confirmed"])
+        layout.addWidget(edit)
+        save = QPushButton("Als geprüft bestätigen")
+        save.clicked.connect(dlg.accept)
+        layout.addWidget(save)
+        cancel = QPushButton("Abbrechen")
+        cancel.clicked.connect(dlg.reject)
+        layout.addWidget(cancel)
+        if dlg.exec():
+            r_prev = self.row
+            confirm(self.db, r["doc"], r["number"], edit.toPlainText())
+            self.refresh()
+            self.restore_selection(r_prev)
 
     def open_pdf(self):
         if not self.row:
@@ -434,7 +559,9 @@ class Window(Organizer, QMainWindow):
             self.statusBar().showMessage(self.job.result or "Bereit")
         if self.job.error and not self.background:
             QMessageBox.warning(self, "Werkblatt", self.job.error)
-        previous = self.row if self.background else None
+        previous = self.row if self.background or self.restore_page else None
+        self.restore_page = False
+        self.stop.setText("Import abbrechen")
         unchanged = (
             self.background
             and self.db.execute("pragma data_version").fetchone()[0] == self.before_sync
@@ -443,6 +570,9 @@ class Window(Organizer, QMainWindow):
         if unchanged:
             return
         self.reload()
+        self.restore_selection(previous)
+
+    def restore_selection(self, previous):
         if previous:
             bucket = previous["standard"]
             for i, r in enumerate(self.buckets[bucket]):
@@ -647,6 +777,17 @@ if __name__ == "__main__":
             with pdf.open() as d:
                 d.new_page().insert_text((55, 95), "Werkvertrag", fontsize=36)
                 d.save(example)
+            if sys.platform == "darwin":
+                with pdf.open(example) as test_doc:
+                    if (
+                        "werkvertrag"
+                        not in vision(
+                            test_doc[0]
+                            .get_pixmap(matrix=pdf.Matrix(2, 2))
+                            .tobytes("png")
+                        ).lower()
+                    ):
+                        raise RuntimeError("Vision-Selbsttest fehlgeschlagen")
             ingest(root, example, force=True)
             # The frozen app must spawn real OCR workers, not extra GUI instances.
             with tempfile.TemporaryDirectory() as sample:

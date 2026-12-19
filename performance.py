@@ -28,6 +28,8 @@ class Metrics:
         self.ready = None
         self.report = ""
         self.samples = []
+        self.reviews = []
+        self.pending_reviews = []
         self.current = []
         self.completed = 0
         self.last = None
@@ -50,7 +52,8 @@ class Metrics:
         self.file_weight = weight
         self.file_start = self.clock()
 
-    def page(self, method, elapsed, pid):
+    def page(self, method, elapsed, pid, review=("", "", "")):
+        self.pending_reviews.append(tuple(bool(x) for x in review))
         self.current.append((method, elapsed))
         self.processes.add(pid)
         self.update(self.completed + len(self.current))
@@ -80,6 +83,8 @@ class Metrics:
     def finish_file(self, weight, added):
         if added:
             self.samples.extend(self.current)
+            self.reviews.extend(self.pending_reviews)
+        self.pending_reviews.clear()
         self.current.clear()
         self.completed += weight
         self.update(self.completed)
@@ -113,7 +118,14 @@ class Metrics:
             lines.append(
                 f"Durchsatz   {n * 60 / elapsed:.1f} Seiten/min · {elapsed / n:.3f} s/Seite"
             )
-        lines += ["", "Extraktionszeiten pro Seite"]
+        lines += [
+            "",
+            "Qualitätsprüfung",
+            f"Seiten mit Warnung   {sum(x[0] for x in self.reviews)}",
+            f"Stift oder Stempel   {sum(x[1] for x in self.reviews)} Seiten · {sum(x[2] for x in self.reviews)} Vorschläge",
+            "",
+            "Extraktionszeiten pro Seite",
+        ]
         for code, name in [("PDF", "Digital"), ("OCR", "OCR")]:
             times = sorted(t for m, t in self.samples if m == code)
             line = f"{name}   {len(times)} Seiten"

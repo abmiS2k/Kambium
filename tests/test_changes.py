@@ -102,7 +102,7 @@ class Updates(unittest.TestCase):
                 (Path(kwargs["cwd"]) / "Werkblatt.dmg").write_bytes(b"dmg")
 
             with patch("updates.subprocess.run", side_effect=fake):
-                self.assertEqual(download("v0.4.0").read_bytes(), b"dmg")
+                self.assertEqual(download("v0.10.0").read_bytes(), b"dmg")
                 sample.write_bytes(b"other")
                 with self.assertRaisesRegex(ValueError, "Prüfsumme"):
-                    download("v0.4.0")
+                    download("v0.10.0")
