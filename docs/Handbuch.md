@@ -6,7 +6,7 @@ Ab Version 0.7.0 gibt es [lokale Builds und eine Auswahl lokaler Modelle](Lokal.
 
 Laufende Importe abschliessen und Werkblatt beenden. Kambium.app aus Kambium.dmg in Programme ziehen. Die alte App wird wegen des neuen Namens nicht automatisch ersetzt. Beide Apps greifen auf dieselbe Bibliothek zu und sollten nie gleichzeitig laufen. Nach dem Prüfen der Bibliothek kann Werkblatt.app aus Programme entfernt werden. Den Datenordner in Application Support beibehalten.
 
-Für bereits installierte Versionen bleiben die macOS-Bundle-ID und der Bibliothekspfad erhalten. Das zweite Download-Archiv Werkblatt.dmg ist bytegleich und für die bisherige Updatefunktion vorgesehen. Neue Exporte tragen die Endung `.kambium`. Das Archivformat von `.werkblatt` bleibt erhalten.
+Für bereits installierte Versionen bleiben die macOS-Bundle-ID und der Bibliothekspfad erhalten. Ab dem nächsten Release nach 0.9.1 wird nur noch `Kambium.dmg` angeboten. Wer noch Werkblatt nutzt, lädt Kambium einmal manuell herunter. Neue Exporte tragen die Endung `.kambium`. Das Archivformat von `.werkblatt` bleibt erhalten.
 
 ## Auf dem Mac starten
 
@@ -104,9 +104,11 @@ ZIP mit manifest.json (Version, Dokumente, Prüfsumme des Index), library.sqlite
 
 ## Updates
 
-**Updates …** prüft auf ausdrücklichen Wunsch das neueste stabile GitHub-Release. Ohne angemeldete GitHub-CLI öffnet die App nach Bestätigung die private Release-Seite im Browser. Dort Versionsnummer vergleichen und bei Bedarf Kambium.dmg herunterladen.
+**Updates …** prüft auf ausdrücklichen Wunsch das neueste stabile GitHub-Release. Bei fehlender GitHub-CLI, fehlenden Zugriffsrechten oder Verbindungsproblemen öffnet die App nach Bestätigung die private Release-Seite im Browser. Dort Versionsnummer vergleichen und bei Bedarf Kambium.dmg herunterladen.
 
 Optional mit der GitHub-CLI aus Homebrew und Anmeldung über `gh auth login` kann die App die Version selbst vergleichen, das DMG nach Bestätigung in Downloads speichern und die von GitHub gelieferte SHA-256-Prüfsumme prüfen. Kambium erhält keine eingebauten Zugangsdaten. Die Prüfung überträgt keine Bibliotheksinhalte. Die Prüfsumme ersetzt keine Apple-Notarisierung.
+
+Zur Diagnose im Terminal `gh auth status --hostname github.com` und `gh release view --repo abmiS2k/Kambium --json tagName` ausführen. Die Anmeldung im Browser gilt nicht automatisch für die GitHub-CLI. Die App sucht `gh` in `/opt/homebrew/bin`, `/usr/local/bin` und `/usr/bin`. Bei einer DMG-Installation erfolgt der Austausch der App im Finder. Für einen lokalen Build mit automatischem Austausch siehe [Kambium lokal aktualisieren](Lokal.md).
 
 Vor dem Ersetzen der App Kambium beenden, dann die neue App im Finder nach Programme ziehen und die alte Version ersetzen. Die Bibliothek liegt separat. Beim nächsten Start kann macOS erneut die Freigabe verlangen.
 
