@@ -7,6 +7,7 @@ from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
     QComboBox,
+    QHBoxLayout,
     QLabel,
     QListWidget,
     QListWidgetItem,
@@ -83,7 +84,10 @@ class Organizer:
             QComboBox.AdjustToMinimumContentsLengthWithIcon
         )
         self.directory.currentIndexChanged.connect(self.reload)
-        side.addWidget(self.directory)
+        line = QHBoxLayout()
+        line.addWidget(self.directory, 1)
+        line.addWidget(self.scope)
+        side.addLayout(line)
         self.timer = QTimer(self)
         self.timer.timeout.connect(lambda: self.sync(True))
         self.background = False

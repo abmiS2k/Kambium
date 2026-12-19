@@ -42,6 +42,7 @@ from imports import import_batch
 from interface import STYLE, DocumentRow, Picker, masthead, named
 from library import HOME, connect, export, ingest, page_index, pdf, search, tokens
 from models import APPLE, LLAMA, LM, OLLAMA, discover
+from retrieval import needs_analysis, saved_page
 from performance import Metrics, duration
 from quality import backfill, confirm, transcribe, vision
 from updates import RELEASES, VERSION, download, latest
@@ -137,6 +138,15 @@ class Window(Organizer, QMainWindow):
         heading.addWidget(self.count)
         heading.addWidget(button("Organisieren", self.discard))
         side.addLayout(heading)
+        self.scope = Picker()
+        self.scope.addItem("PDFs + Analysen", "all")
+        self.scope.addItem("Nur PDF-Text", "body")
+        self.scope.addItem("Nur Analysen", "notes")
+        self.scope.setAccessibleName("Offline-Suchbereich")
+        self.scope.setToolTip(
+            "Suche im lokalen Index. Nur Analysen zeigt ohne Suchwort alle bereits analysierten Seiten. Es wird kein Modell gestartet."
+        )
+        self.scope.currentIndexChanged.connect(self.refresh)
         self.setup_structure(side)
         self.directory.setMinimumContentsLength(10)
         self.docs = Picker()
@@ -244,6 +254,17 @@ class Window(Organizer, QMainWindow):
         self.external = named(button("PDF öffnen", self.open_pdf), "flat")
         self.external.setIcon(icon("open"))
         title.addWidget(self.external)
+        self.read_analysis = button("Analyse lesen", self.toggle_analysis)
+        self.read_analysis.setCheckable(True)
+        self.read_analysis.setToolTip(
+            "Gespeicherte Analyse anzeigen · offline, ohne Modellaufruf"
+        )
+        title.addWidget(self.read_analysis)
+        self.analysis_text = QPlainTextEdit()
+        self.analysis_text.setReadOnly(True)
+        self.analysis_text.setAccessibleName("Gespeicherte Analyse")
+        self.analysis_text.setMaximumHeight(160)
+        main.addWidget(self.analysis_text)
         self.navigation = QWidget()
         main.addWidget(self.navigation)
         nav = QHBoxLayout(self.navigation)
@@ -346,7 +367,9 @@ class Window(Organizer, QMainWindow):
         key = self.docs.currentData()
         self.buckets = [[], []]
         self.matches = {}
-        if not mode and not self.query.text().strip():
+        self.analysis_only = self.scope.currentData() == "notes"
+        self.has_hits = bool(mode or self.analysis_only or self.query.text().strip())
+        if not self.has_hits:
             pref, self.words = False, []
             rows = self.db.execute(
                 "select id as doc,name,total,standard,1 as number from documents where ? is null or id=? order by name collate nocase",
@@ -364,6 +387,7 @@ class Window(Organizer, QMainWindow):
                 grouped=True,
                 folder=self.directory.currentData(),
                 mode=mode,
+                scope=self.scope.currentData(),
             )
             for row in rows:
                 pages = list(map(int, row["numbers"].split(",")))
@@ -383,8 +407,10 @@ class Window(Organizer, QMainWindow):
         for r in self.rows:
             count = len(self.matches[r["doc"]])
             desc = f"{r['total']} Seiten" if r["total"] != 1 else "1 Seite"
-            if self.words or self.review_filter.currentIndex():
+            if self.has_hits:
                 desc += f"   ·   {count} Trefferseite" + ("n" if count != 1 else "")
+            if self.analysis_only or (isinstance(r, dict) and r["indirect"]):
+                desc = f"Analyse · {count} Trefferseite" + ("n" if count != 1 else "")
             item = QListWidgetItem(f"{Path(r['name']).name}\n{desc}")
             item.setToolTip(r["name"])
             self.list.addItem(item)
@@ -403,6 +429,9 @@ class Window(Organizer, QMainWindow):
         if not self.row:
             self.image.clear()
             self.notes.clear()
+            self.read_analysis.hide()
+            self.analysis_text.clear()
+            self.analysis_text.hide()
             self.source.setText(
                 "Keine Treffer"
                 if self.docs.count() > 1
@@ -415,7 +444,11 @@ class Window(Organizer, QMainWindow):
             )
             self.hit_pages.hide()
             self.image.setText(
-                "Suche oder Filter anpassen"
+                (
+                    "Keine gespeicherten Analysen im Suchbereich"
+                    if self.analysis_only
+                    else "Suche oder Filter anpassen"
+                )
                 if self.docs.count() > 1
                 else "Über «Importieren» einen Ordner oder PDFs auswählen"
             )
@@ -436,10 +469,10 @@ class Window(Organizer, QMainWindow):
                 (key,),
             )
         }
-        if self.words or self.review_filter.currentIndex():
+        if self.has_hits:
             for number in sorted(self.matches[key]):
                 self.hit_pages.addItem(f"Treffer · S. {number}", number)
-        self.hit_pages.setVisible(bool(self.words or self.review_filter.currentIndex()))
+        self.hit_pages.setVisible(bool(self.has_hits))
         self.hit_pages.blockSignals(False)
         self.filename.setText(Path(self.row["name"]).name)
         self.filename.setToolTip(self.row["name"])
@@ -448,6 +481,9 @@ class Window(Organizer, QMainWindow):
         self.page_number.setRange(1, self.row["total"])
         self.page_number.blockSignals(False)
         self.goto_page(self.row["number"])
+
+    def toggle_analysis(self):
+        self.analysis_text.setVisible(self.read_analysis.isChecked())
 
     def goto_page(self, number):
         if number not in self.page_rows:
@@ -460,9 +496,24 @@ class Window(Organizer, QMainWindow):
         self.next.setEnabled(number < self.row["total"])
         self.hit_pages.setCurrentIndex(self.hit_pages.findData(number))
         r = self.row
-        page = self.db.execute(
-            "select notes,boxes from pages where rowid=?", (r["pid"],)
-        ).fetchone()
+        page = saved_page(self.db, r["pid"])
+        available = bool(page["notes"])
+        indirect = (
+            available
+            and self.scope.currentData() == "all"
+            and number in self.matches[r["doc"]]
+            and needs_analysis(self.db, r["pid"], self.words)
+        )
+        self.read_analysis.setVisible(available)
+        self.read_analysis.setChecked(
+            bool(available and (self.analysis_only or indirect))
+        )
+        self.analysis_text.setPlainText(
+            f"Gespeicherter KI-Entwurf · {page['model']} · Seite {number} · PDF hat Vorrang\n{page['notes']}"
+            if available
+            else ""
+        )
+        self.toggle_analysis()
         self.notes.setPlainText(
             ("KI-Entwurf · " + r["model"] + "\n" + page["notes"])
             if page["notes"]
@@ -508,6 +559,7 @@ class Window(Organizer, QMainWindow):
         return "\n".join(lines)
 
     def check_library(self):
+        self.scope.setCurrentIndex(0)
         self.query.clear()
         self.docs.setCurrentIndex(0)
         self.directory.setCurrentIndex(0)
@@ -770,6 +822,7 @@ class Window(Organizer, QMainWindow):
         self.time_left.setText("0 % · Seiten zählen …")
         self.bar.show()
         self.time_left.show()
+        self.scope.setCurrentIndex(0)
         self.review_filter.setCurrentIndex(0)
         self.directory.setCurrentIndex(0)
         self.docs.setCurrentIndex(0)

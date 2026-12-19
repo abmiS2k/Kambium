@@ -1,7 +1,6 @@
 import hashlib
 import json
 import os
-import re
 import shutil
 import sqlite3
 import sys
@@ -12,6 +11,7 @@ from time import monotonic
 
 import pymupdf as pdf
 
+from retrieval import page_index as page_index, search as search, tokens as tokens
 from quality import inspect_page, install, record
 from structure import destination, migrate, resolve_pdf, stamp
 
@@ -217,101 +217,6 @@ def ingest(
         return not bool(exists)
     finally:
         db.close()
-
-
-def tokens(s):
-    return re.findall(r"[^\W_]+", s.casefold())
-
-
-def page_index(db):
-    """Connection-local lookup. FTS5 cannot index its doc metadata column."""
-    db.execute("drop table if exists temp.page_lookup")
-    db.execute("create temp table page_lookup as select rowid pid,doc from pages")
-    db.execute("create index temp.by_document on page_lookup(doc,pid)")
-
-
-def search(db, query="", doc=None, *, grouped=False, folder="", mode=0):
-    preferred = bool(
-        re.search(
-            r"\b(?:norm(?:en)?|sia|din|iso)\b|\b\d+\.\d+\.\d+\b", query, re.IGNORECASE
-        )
-    )
-    ref = re.search(
-        r"\b(sia|din|iso)[ -]*(?:norm[ -]*)?(\d{2,6})(?::(\d{4}))?\b", query, re.I
-    )
-    if ref:
-        query = query[: ref.start()] + " " + query[ref.end() :]
-    query = re.sub(r"\b(?:norm(?:en)?|sia|din|iso)\b", " ", query, flags=re.IGNORECASE)
-    if preferred:
-        query = re.sub(
-            r"\b(?:was|sagt|die|der|den|zu|laut|nach|gemäss|in|steht|zum)\b",
-            " ",
-            query,
-            flags=re.IGNORECASE,
-        )
-    words = tokens(query)
-    where = []
-    args = []
-    if doc:
-        where.append("doc=?")
-        args.append(doc)
-    if grouped and (doc or folder):
-        # Unary + keeps SQLite from restarting the FTS scan once per candidate rowid.
-        if doc:
-            where.append("+pages.rowid in (select pid from page_lookup where doc=?)")
-            args.append(doc)
-        else:
-            where.append("""+pages.rowid in (select pid from page_lookup where doc in
-                (select doc from placement where folder=? or instr(folder,? || '/')=1))""")
-            args.extend((folder, folder))
-    if mode:
-        condition = [
-            "",
-            "checked=0 and (warning<>'' or kind<>'')",
-            "checked=0 and kind<>''",
-            "1",
-            "checked=1",
-        ][mode]
-        test = "not exists" if mode == 3 else "exists"
-        where.append(
-            f"{test} (select 1 from review r where r.doc=pages.doc and r.number=pages.number and {condition})"
-        )
-    if ref:
-        # The identifier selects standards by filename. Keep course material for comparison.
-        clause = "lower(name) like ?"
-        args.append("%" + ref[1].lower() + "%" + ref[2] + "%" + (ref[3] or "") + "%")
-        if words:
-            where.append("(standard=0 or (" + clause + "))")
-        else:
-            where.append(
-                "((standard=1 and "
-                + clause
-                + ") or (standard=0 and pages.rowid in (select rowid from pages where pages match ?)))"
-            )
-            args.append(ref[1] + " AND " + ref[2])
-    if words:
-        where.append("pages match ?")
-        args.append(" AND ".join('"' + w + '"*' for w in words))
-    if grouped:
-        # Order within each PDF by relevance and page number. Return one row per PDF.
-        score = "bm25(pages)" if words else "0"
-        join = " join documents on doc=id" if ref else ""
-        filters = " where " + " and ".join(where) if where else ""
-        sql = f"""with hits as (
-                select doc,number,{score} as score from pages{join}{filters}
-                order by score,number
-            ), grouped as (
-                select doc,min(score) best,group_concat(number) numbers from hits group by doc
-            )
-            select doc,name,standard,total,numbers from grouped join documents on id=doc
-            order by best,name,doc"""
-        return preferred, words, db.execute(sql, args)
-    order = "rank," if words else ""
-    sql = "select pages.rowid as pid,doc,number,method,name,standard,model,total from pages join documents on doc=id"
-    if where:
-        sql += " where " + " AND ".join(where)
-    rows = db.execute(sql + " order by " + order + "name,number", args).fetchall()
-    return preferred, words, rows
 
 
 def export(root, destination):

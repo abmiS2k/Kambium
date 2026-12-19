@@ -34,6 +34,28 @@ Das Entfernen löscht die Indexeinträge, Prüfungen, manuellen Ergänzungen und
 
 **Bestand prüfen** arbeitet ausschliesslich an bisher ungeprüften Seiten. Die App erfasst den Index einmal und verteilt die Arbeit auf bis zu acht Prozesse. Abgeschlossene Blöcke bleiben bei einem Abbruch gespeichert. Die Restzeit ist eine Schätzung. Sind alle Seiten geprüft, werden nur noch die offenen Hinweise angezeigt.
 
+## Gespeicherte Analysen offline nachschlagen
+
+Nach einer erfolgreichen Analyse speichert Kambium den Entwurf und die Modellbezeichnung zur jeweiligen Seite. Der lokale Volltextindex wird beim Speichern aktualisiert. Vorhandene Entwürfe sind sofort nutzbar. Pro Seite bleibt der letzte gespeicherte Entwurf erhalten.
+
+Im Auswahlfeld neben dem Ordner stehen drei Suchbereiche zur Verfügung.
+
+- **PDFs + Analysen** priorisiert innerhalb jeder Dokumentart Seiten, auf denen der erfasste PDF-Text alle Suchbegriffe enthält. Hängt ein Treffer vom Entwurf ab, öffnet sich dieser über der Originalseite.
+- **Nur PDF-Text** berücksichtigt den digitalen Text, OCR und bestätigte Ergänzungen. Ungeprüfte Modellausgaben bleiben aus der Suche ausgeschlossen.
+- **Nur Analysen** zeigt ohne Suchbegriff alle bereits analysierten Seiten im gewählten Bereich. Mit einem Suchwort wie «Faserrichtung» werden die gespeicherten Entwürfe nach Wortanfängen durchsucht. Mit **Analyse lesen** lässt sich der Entwurf auf- und zuklappen.
+
+Die Suche startet kein Sprachmodell und stellt keine Netzwerkanfrage. Sie erzeugt keine neuen Antworten. Modelltexte können Fehler enthalten. Im Zweifel gilt die PDF-Seite. Fehlt bei einer Verknüpfung das Quelllaufwerk, bleibt der gespeicherte Text abrufbar. Die Originalansicht benötigt die Datei oder eine lokale Kopie.
+
+### Abruf aus einer exportierten Bibliothek
+
+Für die spätere Windows-Anwendung ist der Abruf in `retrieval.py` von Qt und den Modellanbietern getrennt. Der Export enthält die Analyse zusammen mit der Quelle in `library.sqlite`. Das folgende Beispiel liest aus einer lokal entpackten Datenbank bis zu zehn gespeicherte Entwürfe als JSON. Es benötigt nur Python 3.12 mit SQLite FTS5.
+
+```sh
+python3 retrieval.py library.sqlite "Faserrichtung" --limit 10
+```
+
+`body` enthält den erfassten Text einschliesslich bestätigter Ergänzungen. `notes` enthält den KI-Entwurf. `name`, `doc`, `number` und `model` liefern Dateinamen, Dokumentkennung, PDF-Seite und Modell. Die Datenbank wird schreibgeschützt geöffnet.
+
 ## Cloud-Analyse
 
 **Werkzeuge → Cloud-Analyse** oder **Seitenprüfung & KI → Cloud-Analyse** öffnen. Anbieter, Modell-ID und persönlichen API-Schlüssel angeben. Verfügbarkeit und Kosten hängen vom jeweiligen API-Konto ab. Den Schlüssel pro Auftrag eingeben. Er wird weder im Index noch im Export gespeichert.
