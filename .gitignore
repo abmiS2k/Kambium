@@ -1,0 +1,15 @@
+.venv/
+build/
+dist/
+__pycache__/
+.DS_Store
+*.spec
+*.pdf
+*.PDF
+*.sqlite*
+*.db
+*.zip
+*.werkblatt
+*.traineddata
+.env*
+.ruff_cache/
