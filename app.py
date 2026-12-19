@@ -132,6 +132,7 @@ class Window(Organizer, QMainWindow):
         heading.addStretch()
         self.count = named(QLabel(), "meta")
         heading.addWidget(self.count)
+        heading.addWidget(button("Verwalten", self.discard))
         side.addLayout(heading)
         self.setup_structure(side)
         self.directory.setMinimumContentsLength(10)
@@ -171,6 +172,7 @@ class Window(Organizer, QMainWindow):
             group.setCheckable(True)
         line(side, *self.groups)
         self.list = named(QListWidget(), "files")
+        self.list.setUniformItemSizes(True)
         self.list.setItemDelegate(DocumentRow(self.list))
         self.list.setMinimumHeight(75)
         self.list.setMouseTracking(True)
@@ -332,11 +334,17 @@ class Window(Organizer, QMainWindow):
         self.refresh()
 
     def refresh(self):
-        pref, self.words, rows = search(
-            self.db, self.query.text(), self.docs.currentData()
-        )
-        rows = [r for r in rows if r["doc"] in self.visible_docs]
         mode = self.review_filter.currentIndex()
+        key = self.docs.currentData()
+        if not mode and not self.query.text().strip():
+            pref, self.words = False, []
+            rows = self.db.execute(
+                "select id as doc,name,total,standard,1 as number from documents where ? is null or id=? order by name collate nocase",
+                (key, key),
+            )
+        else:
+            pref, self.words, rows = search(self.db, self.query.text(), key)
+        rows = [r for r in rows if r["doc"] in self.visible_docs]
         if mode:
             rule = [
                 "",
