@@ -33,19 +33,17 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from analysis_cloud import analyze_cloud
-from analysis_local import analyze
 from atelier import STYLE as ATELIER
 from atelier import Workspace, btn, guide
-from brand import icon, symbol
-from dialogs import Notice, cloud_options, glossary, local_models, panel
+from brand import symbol
+from dialogs import Notice, local_models, panel
 from dialogs import files as choose_files
 from imports import import_batch
 from interface import STYLE, DocumentRow, Picker, named
 from library import HOME, connect, export, ingest, page_index, pdf, search, tokens
 from models import APPLE, LLAMA, LM, OLLAMA, discover
 from performance import Metrics, duration
-from quality import backfill, confirm, transcribe, vision
+from quality import confirm, vision
 from retrieval import matching_aliases, needs_analysis, saved_page
 from updates import VERSION, download, latest
 
@@ -206,41 +204,27 @@ class Window(Workspace, Organizer, QMainWindow):
         self.list.setTextElideMode(Qt.ElideMiddle)
         self.list.currentRowChanged.connect(self.show_page)
         side.addWidget(self.list, 2)
-        self.tools_toggle = QPushButton("Seitenprüfung && KI")
-        self.tools_toggle.setIcon(icon("up"))
+        self.tools_toggle = btn(
+            "Hinweise zur Seite", lambda: None, "notebook-pen", "plain"
+        )
         self.tools_toggle.setCheckable(True)
-        named(self.tools_toggle, "plain")
         side.addWidget(self.tools_toggle)
         self.tools = QWidget()
         detail = QVBoxLayout(self.tools)
         detail.setContentsMargins(0, 0, 0, 0)
-        self.notes = QPlainTextEdit()
+        self.notes = named(QPlainTextEdit(), "review")
         self.notes.setReadOnly(True)
-        self.notes.setMinimumHeight(65)
-        self.notes.setMaximumHeight(122)
+        self.notes.setMaximumHeight(94)
         detail.addWidget(self.notes)
-        line(
-            detail,
-            button("Seite prüfen …", self.edit_review),
-            button("Handschrift lesen", self.read_ink),
+        self.edit_button = btn(
+            "Mit Original vergleichen", self.edit_review, "file-search", "action"
         )
+        detail.addWidget(self.edit_button)
         self.settings = QSettings("Kambium", "Kambium")
         self.local_provider = self.settings.value("local/provider", OLLAMA)
         if self.local_provider not in (OLLAMA, APPLE, LM, LLAMA):
             self.local_provider = OLLAMA
         self.local_model = self.settings.value("local/model", "gemma3:4b")
-        self.model = QLabel()
-        self.model.setTextFormat(Qt.PlainText)
-        self.model.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
-        self.model.setMinimumWidth(115)
-        self.update_model_label()
-        detail.addWidget(self.model)
-        line(
-            detail,
-            button("Lokal · Seite", lambda: self.ai(True)),
-            button("Lokal · PDF", lambda: self.ai(False)),
-        )
-        detail.addWidget(button("Cloud-Analyse …", self.cloud))
         side.addWidget(self.tools)
         self.tools.hide()
         line(side, named(QLabel("●  Offline-Suche"), "meta"), self.count)
@@ -252,12 +236,6 @@ class Window(Workspace, Organizer, QMainWindow):
         self.filter_button.toggled.connect(
             lambda visible: visible and self.tools_toggle.setChecked(False)
         )
-        self.tools_toggle.toggled.connect(
-            lambda on: self.tools_toggle.setIcon(
-                icon("down", "#ffffff") if on else icon("up")
-            )
-        )
-
         right = QWidget()
         split.addWidget(right)
         main = QVBoxLayout(right)
@@ -402,7 +380,9 @@ class Window(Workspace, Organizer, QMainWindow):
         self.refresh()
 
     def open_glossary(self):
-        term = glossary(self)
+        self.navigate(4)
+
+    def search_term(self, term):
         if term:
             self.navigate(0)
             self.query.setText(term)
@@ -502,6 +482,9 @@ class Window(Workspace, Organizer, QMainWindow):
         self.row = self.rows[i] if i >= 0 else None
         self.navigation.setEnabled(self.row is not None)
         self.external.setEnabled(self.row is not None)
+        self.tools_toggle.setVisible(self.row is not None)
+        if not self.row:
+            self.tools_toggle.setChecked(False)
         self.tools.setEnabled(self.row is not None)
         self.page_rows = {}
         self.hit_pages.blockSignals(True)
@@ -531,7 +514,7 @@ class Window(Workspace, Organizer, QMainWindow):
                     else "Suche oder Filter anpassen"
                 )
                 if self.docs.count() > 1
-                else "Über «Importieren» einen Ordner oder PDFs auswählen"
+                else "Über «Bibliothek → Importieren» einen Ordner oder PDFs auswählen"
             )
             self.image.adjustSize()
             self.view.setAlignment(Qt.AlignCenter)
@@ -612,21 +595,15 @@ class Window(Workspace, Organizer, QMainWindow):
             else ""
         )
         self.toggle_analysis()
-        self.notes.setPlainText(
-            ("KI-Entwurf · " + r["model"] + "\n" + page["notes"])
-            if page["notes"]
-            else "Noch keine KI-Analyse. Die Originalseite bleibt massgebend."
-        )
         review = self.current_review()
-        details = self.review_text(review)
-        if details:
-            self.notes.setPlainText(details + "\n\n" + self.notes.toPlainText())
+        self.notes.setPlainText(self.review_text(review) or "Keine offenen Hinweise.")
+        self.edit_button.setVisible(bool(review))
         self.tools_toggle.setText(
-            "Seite prüfen · Hinweis"
+            "Offener Hinweis zur Seite"
             if review
             and not review["checked"]
             and (review["warning"] or review["kind"])
-            else "Seitenprüfung && KI"
+            else "Hinweise zur Seite"
         )
         self.source.setText(f"Seite {number} · {r['method']}")
         self.source.setToolTip(r["name"])
@@ -641,7 +618,7 @@ class Window(Workspace, Organizer, QMainWindow):
 
     def review_text(self, r):
         if not r:
-            return "Noch ungeprüft · Bestand prüfen"
+            return "Unter Analyse die Aufgabe «Seiten prüfen» wählen."
         lines = []
         if r["checked"]:
             lines.append("Manuell geprüft")
@@ -651,48 +628,10 @@ class Window(Workspace, Organizer, QMainWindow):
             if r["kind"]:
                 lines.append(r["kind"] + " · unbestätigt")
             if r["draft"]:
-                lines.append(r["draft"])
+                lines.append("Erkennungsvorschlag " + chr(10) + r["draft"])
         if r["confirmed"]:
             lines.append("Bestätigte Ergänzung\n" + r["confirmed"])
         return "\n".join(lines)
-
-    def check_library(self):
-        self.navigate(0)
-        self.scope.setCurrentIndex(0)
-        self.query.clear()
-        self.docs.setCurrentIndex(0)
-        self.directory.setCurrentIndex(0)
-        self.review_filter.setCurrentIndex(1)
-        self.bar.setRange(0, 0)
-        self.time_left.setText("Bestand erfassen …")
-        self.bar.show()
-        self.time_left.show()
-        self.stop.setText("Prüfung abbrechen")
-        self.stop.setEnabled(True)
-        self.stop.show()
-        self.restore_page = True
-        self.start(
-            lambda notify: backfill(
-                self.root,
-                notify,
-                QThread.currentThread().isInterruptionRequested,
-                self.measured.emit,
-            )
-        )
-
-    def read_ink(self):
-        if not self.row:
-            return
-        if not self.current_review():
-            self.statusBar().showMessage("Zuerst Bestand prüfen")
-            return
-        key, n, model = self.row["doc"], self.row["number"], self.local_model
-        self.restore_page = True
-        self.start(
-            lambda notify: transcribe(
-                self.root, key, n, model, notify, self.local_provider
-            )
-        )
 
     def edit_review(self):
         if not self.row:
@@ -834,7 +773,7 @@ class Window(Workspace, Organizer, QMainWindow):
             self.statusBar().showMessage(self.job.error.splitlines()[0])
         else:
             self.statusBar().showMessage(self.job.result or "Bereit")
-        if self.job.error and not self.background:
+        if self.job.error and not self.background and not self.flow.running:
             Notice.warning(self, "Kambium", self.job.error)
         previous = self.row if self.background or self.restore_page else None
         self.restore_page = False
@@ -848,6 +787,10 @@ class Window(Workspace, Organizer, QMainWindow):
             return
         self.reload()
         self.restore_selection(previous)
+        if self.flow.running:
+            self.flow.finish(
+                self.job.error or self.job.result or "Auftrag abgeschlossen"
+            )
 
     def restore_selection(self, previous):
         if previous:
@@ -1070,33 +1013,17 @@ class Window(Workspace, Organizer, QMainWindow):
         self.reload()
         self.statusBar().showMessage(f"{count} PDFs in Kursmodule eingeordnet")
 
-    def bulk(self):
-        from dialogs import bulk_options
-
-        choice = bulk_options(self)
-        if not choice:
-            return
-        task, missing = choice
-        if task == "cloud":
-            return self.cloud(True)
-        model, provider = self.local_model, self.local_provider
-        self.begin_batch(
-            lambda notify, stop, emit: analyze(
-                self.root, None, model, None, notify, provider, stop, emit, missing
-            )
-        )
-
     def setup_codex(self):
         from dialogs import codex_setup
 
         if codex_setup(self):
             self.statusBar().showMessage(
-                "Codex gespeichert · Anmeldung über Cloud-Analyse"
+                "Codex gespeichert"
             )
             return True
         return False
 
-    def cloud(self, bulk=False, action="read"):
+    def cloud(self, action="read"):
         from account import find_cli, link
 
         preferred = self.settings.value("cloud/codex", "")
@@ -1121,7 +1048,6 @@ class Window(Workspace, Organizer, QMainWindow):
             )
         )
         self.cloud_action = action
-        self.cloud_bulk = bulk
         self.job.finished.connect(self.cloud_ready)
         self.job.start()
 
@@ -1145,7 +1071,7 @@ class Window(Workspace, Organizer, QMainWindow):
                 )
                 == Notice.Yes
             ):
-                self.cloud(self.cloud_bulk, "login")
+                self.cloud("login")
             return
         if self.stack.currentIndex() == 3:
             name, _ = self.job.result
@@ -1157,29 +1083,8 @@ class Window(Workspace, Organizer, QMainWindow):
             if dlg.exec():
                 self.cloud(action="logout")
             return
-        if not self.cloud_bulk and self.row is None:
-            Notice.information(
-                self,
-                "Cloud-Analyse",
-                "Wähle eine PDF aus oder öffne Analyse → PDFs analysieren.",
-            )
-            return
-        row = None if self.cloud_bulk else self.row
-        config = cloud_options(self, row, self.job.result)
-        if config == "logout":
-            self.cloud(self.cloud_bulk, "logout")
-        elif config:
-            key = row["doc"] if row is not None else None
-            self.begin_batch(
-                lambda *args: analyze_cloud(
-                    self.root, key, *config, *args, preferred=self.cloud_path
-                )
-            )
-
-    def update_model_label(self):
-        title = f"{self.local_provider} · {self.local_model}"
-        self.model.setText(title)
-        self.model.setToolTip(title)
+        if self.stack.currentWidget() is self.flow and self.flow.step == 1:
+            self.flow.connected(self.job.result)
 
     def choose_models(self):
         self.centralWidget().setEnabled(False)
@@ -1200,32 +1105,9 @@ class Window(Workspace, Organizer, QMainWindow):
             self.local_provider, self.local_model = choice
             self.settings.setValue("local/provider", self.local_provider)
             self.settings.setValue("local/model", self.local_model)
-            self.update_model_label()
-            self.statusBar().showMessage(self.model.text())
-
-    def ai(self, single):
-        if not self.row:
-            return
-        r = self.row
-        model = self.local_model
-        self.stop.setText("Analyse stoppen")
-        self.stop.setEnabled(True)
-        self.stop.show()
-        self.restore_page = True
-        self.start(
-            lambda notify: (
-                analyze(
-                    self.root,
-                    r["doc"],
-                    model,
-                    r["number"] if single else None,
-                    notify,
-                    self.local_provider,
-                    QThread.currentThread().isInterruptionRequested,
-                )
-                or "Analyse abgeschlossen"
-            )
-        )
+            if self.stack.currentWidget() is self.flow:
+                self.flow.update_options()
+            self.statusBar().showMessage(f"{self.local_provider} · {self.local_model}")
 
     def save(self):
         chosen = choose_files(self, "save")

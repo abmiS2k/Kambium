@@ -1,0 +1,581 @@
+"""One guided analysis, with a fixed scope and a separate approval step."""
+
+from dataclasses import dataclass
+from pathlib import Path
+
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import (
+    QButtonGroup,
+    QCheckBox,
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QListWidget,
+    QScrollArea,
+    QVBoxLayout,
+    QWidget,
+)
+
+from analysis_cloud import analyze_cloud
+from analysis_local import analyze
+from atelier import btn, page
+from batch import rebuild
+from dialogs import label
+from interface import Picker, named
+from quality import backfill, transcribe
+
+
+@dataclass(frozen=True)
+class Plan:
+    key: str | None
+    number: int | None
+    jobs: tuple
+    provider: str
+    model: str
+    missing: bool
+    remote: tuple | None
+
+    def run(self, root, notify, cancelled, emit):
+        results = []
+        for i, task in enumerate(self.jobs):
+            if cancelled():
+                break
+            notify(task)
+            emit(100 * i // len(self.jobs), None)
+            if task == "Seiten prüfen":
+                result = backfill(
+                    root,
+                    notify,
+                    cancelled,
+                    emit,
+                    document=self.key,
+                    page_number=self.number,
+                )
+            elif task == "Handschrift lesen":
+                result = transcribe(
+                    root, self.key, self.number, self.model, notify, self.provider
+                )
+            elif task == "Inhalte erschliessen":
+                if self.remote:
+                    account, code, images, path = self.remote
+                    result = analyze_cloud(
+                        root,
+                        self.key,
+                        self.number,
+                        account,
+                        code,
+                        images,
+                        self.missing,
+                        notify,
+                        cancelled,
+                        emit,
+                        preferred=path,
+                    )
+                else:
+                    result = analyze(
+                        root,
+                        self.key,
+                        self.model,
+                        self.number,
+                        notify,
+                        self.provider,
+                        cancelled,
+                        emit,
+                        self.missing,
+                    )
+            elif task == "Suchindex erneuern":
+                result = rebuild(root, notify, cancelled, emit)
+            else:
+                raise ValueError(task)
+            results.append(result or task)
+        if cancelled():
+            results.append("Auftrag gestoppt")
+        return "\n".join(results)
+
+
+def fmt(n):
+    return f"{n:,}".replace(",", "’")
+
+
+class Analysis(QScrollArea):
+    def __init__(self, w):
+        super().__init__()
+        self.w = w
+        self.setObjectName("desk")
+        self.setWidgetResizable(True)
+        self.running = False
+        self.step = 0
+        self.scope = 0
+        self.revision = None
+        self.w.history = QListWidget()
+        self.w.history.setWordWrap(True)
+        self.w.history.setObjectName("records")
+        self.w.history.setParent(self)
+        self.w.history.hide()
+
+    def enter(self):
+        w = self.w
+        row = w.row
+        self.current = dict(row) if row else None
+        count, pages = w.db.execute(
+            "select count(*),coalesce(sum(total),0) from documents"
+        ).fetchone()
+        self.scope = 0 if row else 2
+        self.titles = ["Aktuelle Seite", "Ganzes PDF", "Gesamte Bibliothek"]
+        name = (
+            Path(row["name"]).name if row else "Zuerst ein Dokument in der Suche öffnen"
+        )
+        self.details = [
+            f"Seite {row['number']}   ·   {name}" if row else name,
+            f"{row['total']} Seiten   ·   {name}" if row else name,
+            f"{fmt(count)} PDFs   ·   {fmt(pages)} Seiten inklusive Normen",
+        ]
+        self.pages = pages
+        self.revision = self.version()
+        self.setup()
+        self.show_step(0)
+
+    def version(self):
+        db = self.w.db
+        return db.execute("pragma data_version").fetchone()[0], db.total_changes
+
+    def setup(self):
+        self.ai = True
+        self.check = self.ink = self.index = self.cloud = False
+        self.missing = True
+
+    def show_step(self, n):
+        self.step = n
+        if self.widget():
+            self.w.history.hide()
+            self.w.history.setParent(self)
+            old = self.takeWidget()
+            old.hide()
+            old.deleteLater()
+        view, box, head = page("Analyse" if n != 4 else "Verlauf")
+        self.box = box
+        if n == 4:
+            head.addWidget(
+                btn("Zurück", lambda: self.show_step(self.previous), "chevron-left")
+            )
+            box.addWidget(named(label("Aufträge seit dem letzten Start"), "muted"))
+            box.addWidget(self.w.history, 1)
+            self.w.history.show()
+        else:
+            if n != 5:
+                head.addWidget(btn(" Verlauf", self.history, "history"))
+            if n < 3:
+                steps = QHBoxLayout()
+                for i, name in enumerate(["Umfang", "Aufgaben", "Freigabe"]):
+                    steps.addWidget(
+                        named(
+                            QLabel(f"0{i + 1}    {name}"),
+                            "activeStep" if n == i else "flowStep",
+                        )
+                    )
+                box.addLayout(steps)
+            [self.extent, self.options, self.review, self.result, None, self.busy][n]()
+            box.addStretch()
+        self.setWidget(view)
+        self.verticalScrollBar().setValue(0)
+
+    def history(self):
+        self.previous = self.step
+        self.show_step(4)
+
+    def heading(self, title, detail):
+        self.box.addWidget(named(label(title), "subTitle"))
+        self.box.addWidget(named(label(detail), "muted"))
+
+    def footer(self, title, fn, back=None):
+        row = QHBoxLayout()
+        if back is not None:
+            row.addWidget(btn("Zurück", lambda: self.show_step(back), "chevron-left"))
+        row.addStretch()
+        self.next = btn(title, fn, style="primary")
+        self.next.setDefault(False)
+        row.addWidget(self.next)
+        self.box.addLayout(row)
+
+    def card(self):
+        frame = named(QFrame(), "card")
+        layout = QVBoxLayout(frame)
+        layout.setContentsMargins(22, 17, 22, 17)
+        layout.setSpacing(11)
+        self.box.addWidget(frame)
+        return layout
+
+    def extent(self):
+        if not self.pages:
+            self.heading(
+                "Noch keine Unterlagen",
+                "Importiere in der Bibliothek einen Ordner oder einzelne PDFs.",
+            )
+            self.footer("Zur Bibliothek", lambda: self.w.navigate(1))
+            return
+        self.heading(
+            "Was möchtest du bearbeiten?",
+            "Die Suche funktioniert bereits ohne Analyse. Hier kannst du Inhalte ergänzen oder prüfen.",
+        )
+        self.choices = QButtonGroup(self.widget_parent)
+        for i, ic in enumerate(["file-search", "file-text", "library-big"]):
+            frame = named(QFrame(), "option")
+            line = QHBoxLayout(frame)
+            line.setContentsMargins(8, 9, 18, 9)
+            b = btn(
+                "  " + self.titles[i], lambda i=i: self.choose(i), ic, "scopeChoice"
+            )
+            b.setCheckable(True)
+            b.setChecked(i == self.scope)
+            b.setEnabled(i == 2 or bool(self.current))
+            self.choices.addButton(b, i)
+            line.addWidget(b)
+            info = QVBoxLayout()
+            info.setSpacing(4)
+            info.addWidget(
+                named(
+                    label(
+                        [
+                            "Einen einzelnen Abschnitt genauer prüfen",
+                            "Ein Skript vollständig erschliessen",
+                            "Alle Unterlagen gemeinsam verarbeiten",
+                        ][i]
+                    ),
+                    "flowTitle",
+                )
+            )
+            text = named(label(self.details[i]), "muted")
+            text.setAttribute(Qt.WA_TransparentForMouseEvents)
+            info.addWidget(text)
+            line.addLayout(info, 1)
+            mark = QLabel()
+            line.addWidget(mark)
+            frame.setCursor(Qt.PointingHandCursor)
+            frame.mouseReleaseEvent = lambda e, b=b: (
+                b.click() if e.button() == Qt.LeftButton else None
+            )
+            self.box.addWidget(frame)
+        self.choose(self.scope)
+        self.footer("Aufgaben wählen   →", lambda: self.show_step(1))
+
+    @property
+    def widget_parent(self):
+        return self.box.parentWidget()
+
+    def choose(self, i):
+        if i != self.scope:
+            self.setup()
+        self.scope = i
+        for b in self.choices.buttons():
+            f = b.parentWidget()
+            selected = b.isChecked()
+            f.setObjectName("chosen" if selected else "option")
+            f.style().unpolish(f)
+            f.style().polish(f)
+            f.layout().itemAt(2).widget().setText("✓" if selected else "")
+
+    def option(self, box, key, text, tip):
+        item = QCheckBox(text)
+        item.setChecked(getattr(self, key))
+        item.setObjectName("job")
+        box.addWidget(item)
+        if tip:
+            hint = named(label(tip), "muted")
+            hint.setContentsMargins(24, 0, 0, 3)
+            box.addWidget(hint)
+
+        def changed(on):
+            setattr(self, key, on)
+            self.update_options()
+
+        item.toggled.connect(changed)
+        self.controls[key] = item
+
+    def options(self):
+        self.heading(self.titles[self.scope], self.details[self.scope])
+        self.controls = {}
+        box = self.card()
+        self.option(
+            box,
+            "ai",
+            "Inhalte erschliessen",
+            "Die KI erstellt durchsuchbare Entwürfe mit Fachbegriffen und Zusammenfassungen.",
+        )
+        self.ai_box = QWidget()
+        ai = QVBoxLayout(self.ai_box)
+        ai.setContentsMargins(24, 0, 0, 0)
+        line = QHBoxLayout()
+        self.methods = QButtonGroup(self.ai_box)
+        for i, (text, ic) in enumerate(
+            [("Auf diesem Mac", "server"), ("ChatGPT", "cloud")]
+        ):
+            b = btn("  " + text, lambda i=i: self.method(i), ic, "method")
+            b.setCheckable(True)
+            b.setChecked(i == int(self.cloud))
+            self.methods.addButton(b, i)
+            line.addWidget(b)
+        ai.addLayout(line)
+        self.option(ai, "missing", "Vorhandene KI-Entwürfe behalten", "")
+        self.method_hint = named(label(""), "muted")
+        ai.addWidget(self.method_hint)
+        box.addWidget(self.ai_box)
+        extra = self.card()
+        self.option(
+            extra,
+            "check",
+            "Seiten prüfen",
+            "Fehlende Prüfungen ergänzen und mögliche Handschrift markieren. Ohne KI.",
+        )
+        if self.scope == 0:
+            self.option(
+                extra,
+                "ink",
+                "Handschrift lesen",
+                "Erstellt einen Vorschlag mit einem lokalen Bildmodell. Schliesst die Seitenprüfung ein.",
+            )
+        if self.scope == 2:
+            self.option(
+                extra,
+                "index",
+                "Suchindex erneuern",
+                "Nur bei Suchproblemen nötig. Neue Analysen sind automatisch durchsuchbar.",
+            )
+        self.model_line = QHBoxLayout()
+        self.local_name = label("")
+        self.model_line.addWidget(self.local_name, 1)
+        self.change = btn("Modell ändern", self.w.choose_models, style="action")
+        self.model_line.addWidget(self.change)
+        self.box.addLayout(self.model_line)
+        self.footer("Zur Freigabe   →", self.prepare, 0)
+        self.update_options()
+
+    def method(self, i):
+        self.cloud = bool(i)
+        self.update_options()
+
+    def update_options(self):
+        if self.step != 1:
+            return
+        if self.ink:
+            self.controls["check"].setChecked(True)
+        self.controls["check"].setEnabled(not self.ink)
+        self.ai_box.setVisible(self.ai)
+        self.method_hint.setText(
+            "Konto im nächsten Schritt prüfen. Es werden noch keine Seiten gesendet."
+            if self.cloud
+            else "Die Inhalte bleiben auf diesem Mac."
+        )
+        local = self.ink or (self.ai and not self.cloud)
+        self.local_name.setText(f"{self.w.local_provider}   ·   {self.w.local_model}")
+        for item in (self.local_name, self.change):
+            item.setVisible(local)
+        self.next.setEnabled(self.ai or self.check or self.index)
+
+    def prepare(self):
+        if self.version() != self.revision:
+            self.enter()
+            self.w.statusBar().showMessage(
+                "Bibliothek geändert. Bitte den Umfang erneut wählen."
+            )
+            return
+        self.account = None
+        if self.ai and self.cloud:
+            self.w.cloud()
+        else:
+            self.show_step(2)
+
+    def connected(self, account):
+        self.account = account
+        self.show_step(2)
+
+    def review(self):
+        self.heading(self.titles[self.scope], self.details[self.scope])
+        self.key = self.current["doc"] if self.scope != 2 else None
+        self.number = self.current["number"] if self.scope == 0 else None
+        self.jobs = []
+        box = self.card()
+        if self.check:
+            self.jobs.append("Seiten prüfen")
+        if self.ink:
+            self.jobs.append("Handschrift lesen")
+        if self.ai:
+            where = ""
+            args = []
+            if self.key is not None:
+                where = " where rowid in (select pid from page_lookup where doc=?)"
+                args.append(self.key)
+            if self.number is not None:
+                where += " and number=?"
+                args.append(self.number)
+            total, pending = self.w.db.execute(
+                "select count(*), count(*) filter(where coalesce(notes,'')='') from pages"
+                + where,
+                args,
+            ).fetchone()
+            amount = pending if self.missing else total
+            if amount:
+                self.jobs.append("Inhalte erschliessen")
+        if self.index:
+            self.jobs.append("Suchindex erneuern")
+        box.addWidget(
+            named(
+                label("   →   ".join(self.jobs) or "Keine offenen Aufgaben"), "subtitle"
+            )
+        )
+        if self.ai:
+            box.addWidget(
+                label(
+                    (
+                        f"KI-Analyse für {fmt(amount)} von {fmt(total)} Seiten. "
+                        if amount
+                        else "Bereits vollständig analysiert. Für eine erneute Analyse gehe zurück und deaktiviere «Vorhandene KI-Entwürfe behalten». "
+                    )
+                    + (
+                        "Gespeicherte Entwürfe bleiben erhalten."
+                        if self.missing
+                        else "Neue Entwürfe ersetzen vorhandene Analysen."
+                    )
+                )
+            )
+        if self.ink or (self.ai and not self.cloud):
+            box.addWidget(
+                label(f"Lokal   ·   {self.w.local_provider}   ·   {self.w.local_model}")
+            )
+        self.remote = bool(self.account and "Inhalte erschliessen" in self.jobs)
+        if self.remote:
+            name, models = self.account
+            box.addWidget(named(label("OpenAI   ·   " + name), "subtitle"))
+            self.picker = Picker()
+            for code, (text, _) in models.items():
+                self.picker.addItem(text, code)
+            box.addWidget(self.picker)
+            self.images = QCheckBox(
+                "Seitenbilder inklusive sichtbarer Notizen mitsenden"
+            )
+            box.addWidget(self.images)
+            self.disclosure = label("")
+            box.addWidget(self.disclosure)
+            self.consent = QCheckBox(
+                "Ich darf diese Inhalte übermitteln und stimme zu."
+            )
+            box.addWidget(self.consent)
+            self.picker.currentIndexChanged.connect(self.reset_consent)
+            self.images.toggled.connect(self.reset_consent)
+            self.consent.toggled.connect(
+                lambda on: self.next.setEnabled(on and self.picker.currentIndex() >= 0)
+            )
+        else:
+            box.addWidget(
+                named(label("Keine Übertragung an einen Cloud-Dienst."), "muted")
+            )
+        self.footer(
+            "An OpenAI senden und starten" if self.remote else "Auftrag starten",
+            self.launch,
+            1,
+        )
+        self.next.setEnabled(bool(self.jobs))
+        if self.remote:
+            self.reset_consent()
+
+    def reset_consent(self):
+        self.consent.setChecked(False)
+        self.next.setEnabled(False)
+        vision = self.account[1].get(self.picker.currentData(), ("", False))[1]
+        self.images.setEnabled(vision)
+        if not vision:
+            self.images.setChecked(False)
+        self.disclosure.setText(
+            "OpenAI erhält den Text mit bestätigten Ergänzungen"
+            + (" und die Seitenbilder" if self.images.isChecked() else "")
+            + ". Es gelten die Datenschutzbedingungen und Limits deines Codex-Tarifs."
+        )
+
+    def launch(self):
+        if self.step != 2 or not self.next.isEnabled():
+            return
+        if self.version() != self.revision:
+            self.enter()
+            self.w.statusBar().showMessage(
+                "Bibliothek geändert. Bitte den Umfang erneut wählen."
+            )
+            return
+        remote = None
+        if self.remote:
+            if not self.consent.isChecked():
+                return
+            remote = (
+                self.account[0],
+                self.picker.currentData(),
+                self.images.isChecked(),
+                self.w.cloud_path,
+            )
+        plan = Plan(
+            self.key,
+            self.number,
+            tuple(self.jobs),
+            self.w.local_provider,
+            self.w.local_model,
+            self.missing,
+            remote,
+        )
+        self.running = True
+        self.show_step(5)
+        root = self.w.root
+        self.w.begin_batch(lambda *args: plan.run(root, *args))
+        self.w.job.progress.connect(self.progress.setText)
+
+    def busy(self):
+        self.heading("Auftrag läuft", self.details[self.scope])
+        self.progress = label("Vorbereitung …")
+        self.progress.setTextFormat(Qt.PlainText)
+        self.card().addWidget(self.progress)
+
+    def finish(self, message):
+        self.running = False
+        self.message = message
+        self.show_step(3)
+
+    def result(self):
+        self.heading("Ergebnis", self.details[self.scope])
+        box = self.card()
+        box.addWidget(label(self.message))
+        if self.scope == 2:
+            box.addWidget(
+                btn(
+                    "Kursordner vorschlagen und prüfen",
+                    self.w.course_folders,
+                    "folders",
+                    "action",
+                )
+            )
+        if self.scope != 2 and self.w.row and self.w.row["doc"] == self.key:
+            box.addWidget(
+                btn(
+                    "Zum Original und den Ergebnissen",
+                    self.read_result,
+                    "book-open",
+                    "action",
+                )
+            )
+        if self.check and self.scope == 2:
+            box.addWidget(
+                btn(
+                    "Offene Hinweise anzeigen",
+                    lambda: self.w.show_reviews(1),
+                    "list-checks",
+                    "action",
+                )
+            )
+        row = QHBoxLayout()
+        row.addWidget(btn("Neuer Auftrag", self.enter, "plus"))
+        row.addStretch()
+        row.addWidget(btn("Zur Suche", self.w.find_text, style="primary"))
+        self.box.addLayout(row)
+
+    def read_result(self):
+        self.w.navigate(0)
+        if self.ink or self.check:
+            self.w.tools_toggle.setChecked(True)
+        if self.ai and self.w.read_analysis.isVisible():
+            self.w.read_analysis.setChecked(True)
+            self.w.toggle_analysis()

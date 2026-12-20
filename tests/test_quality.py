@@ -100,3 +100,90 @@ class Quality(unittest.TestCase):
         w.reload()
         self.assertEqual(set(w.page_rows), {1, 2})
         app.processEvents()
+
+    def flow(self):
+        self.app = QApplication.instance() or QApplication([])
+        w = Window(self.root)
+        self.addCleanup(w.close)
+        w.show()
+        w.navigate(2)
+        return w.flow
+
+    def test_single_review(self):
+        with self.db:
+            self.db.execute("delete from review")
+        f = self.flow()
+        f.next.click()
+        f.controls["ai"].click()
+        self.assertFalse(f.next.isEnabled())
+        f.controls["check"].click()
+        f.next.click()
+        self.assertEqual(f.jobs, ["Seiten prüfen"])
+        f.next.click()
+        self.assertTrue(f.w.job.wait(10000))
+        self.app.processEvents()
+        self.assertEqual(f.step, 3)
+        self.assertEqual(
+            [r[0] for r in self.db.execute("select number from review")], [1]
+        )
+        f.history()
+        self.assertTrue(f.w.history.count())
+
+    def test_scope_and_consent(self):
+        f = self.flow()
+        f.choices.button(1).click()
+        f.next.click()
+        self.assertNotIn("ink", f.controls)
+        f.methods.button(1).click()
+        with patch.object(f.w, "cloud") as connect_account:
+            f.next.click()
+            connect_account.assert_called_once()
+        f.w.cloud_path = ""
+        f.connected(("Test", {"a": ("A", True), "b": ("B", False)}))
+        self.assertFalse(f.next.isEnabled())
+        f.consent.click()
+        self.assertTrue(f.next.isEnabled())
+        f.images.click()
+        self.assertFalse(f.next.isEnabled())
+        f.consent.click()
+        f.picker.setCurrentIndex(1)
+        self.assertFalse(
+            f.images.isEnabled() or f.images.isChecked() or f.next.isEnabled()
+        )
+        with patch("analysis_flow.analyze_cloud", return_value="OK") as run:
+            f.consent.click()
+            f.next.click()
+            self.assertTrue(f.w.job.wait(5000))
+            self.app.processEvents()
+            self.assertEqual(
+                run.call_args.args[1:7], (self.key, None, "Test", "b", False, True)
+            )
+
+    def test_library_options(self):
+        f = self.flow()
+        f.choices.button(2).click()
+        f.next.click()
+        f.controls["index"].click()
+        f.next.click()
+        self.assertIsNone(f.key)
+        self.assertIsNone(f.number)
+        self.assertEqual(f.jobs, ["Inhalte erschliessen", "Suchindex erneuern"])
+        with patch.object(f.w, "begin_batch") as begin:
+            with self.db:
+                self.db.execute("update pages set notes='Entwurf'")
+            f.next.click()
+            begin.assert_not_called()
+            self.assertEqual(f.step, 0)
+
+    def test_skip_saved(self):
+        with self.db:
+            self.db.execute("update pages set notes='Entwurf'")
+        f = self.flow()
+        f.next.click()
+        f.next.click()
+        self.assertFalse(f.next.isEnabled())
+        f.show_step(1)
+        f.controls["missing"].click()
+        f.next.click()
+        self.assertTrue(f.next.isEnabled())
+        self.assertEqual((f.key, f.number), (self.key, 1))

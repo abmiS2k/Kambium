@@ -1,20 +1,14 @@
 """Shared Kambium dialogs. Keep paths and imported strings as plain text."""
 
-from pathlib import Path
-
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
-    QCheckBox,
     QDialog,
     QDialogButtonBox,
-    QHBoxLayout,
     QLabel,
     QLineEdit,
     QVBoxLayout,
-    QWidget,
 )
 
-from brand import draw
 from interface import Picker, named
 
 
@@ -33,16 +27,6 @@ def panel(parent, title, width=510):
     outer = QVBoxLayout(dialog)
     outer.setContentsMargins(0, 0, 0, 0)
     outer.setSpacing(0)
-    header = named(QWidget(), "top")
-    row = QHBoxLayout(header)
-    row.setContentsMargins(18, 14, 18, 14)
-    mark = QLabel()
-    tree = draw(size=96)
-    tree.setDevicePixelRatio(3)
-    mark.setPixmap(tree)
-    row.addWidget(mark)
-    row.addWidget(named(QLabel(title), "heading"), 1)
-    outer.addWidget(header)
     layout = QVBoxLayout()
     layout.setContentsMargins(22, 18, 22, 20)
     layout.setSpacing(11)
@@ -100,88 +84,6 @@ def edit_value(parent, title, hint, text="", choices=None):
     return (box.currentText() if choices else box.text()), accepted
 
 
-def cloud_options(parent, r, account):
-    from PySide6.QtWidgets import QPushButton
-
-    name, models = account
-    dlg, layout = panel(parent, "Cloud-Analyse", 545)
-    layout.addWidget(label(f"ChatGPT · {name}"))
-    logout = QPushButton("Konto trennen")
-    logout.clicked.connect(lambda: dlg.done(2))
-    layout.addWidget(logout)
-    model = Picker()
-    for code, (display, _) in models.items():
-        model.addItem(display, code)
-    layout.addWidget(label("Modell"))
-    layout.addWidget(model)
-    extent = Picker()
-    if r is not None:
-        extent.addItem(f"Aktuelle Seite · {r['number']}", r["number"])
-        extent.addItem(f"Gesamte PDF · {r['total']} Seiten", None)
-    else:
-        total, pending = parent.db.execute(
-            "select count(*),count(*) filter(where coalesce(notes,'')='') from pages"
-        ).fetchone()
-        extent.addItem(f"Gesamte Bibliothek · {total} Seiten inkl. Normen", None)
-    layout.addWidget(extent)
-    missing = QCheckBox("Nur Seiten ohne gespeicherte Analyse")
-    missing.setChecked(r is None)
-    layout.addWidget(missing)
-    images = QCheckBox("Seitenbilder mit sichtbaren Notizen mitsenden")
-    layout.addWidget(images)
-    hint = label("")
-    layout.addWidget(hint)
-    consent = QCheckBox("Ich darf diese Inhalte übertragen und stimme zu.")
-    layout.addWidget(consent)
-    ok = actions(dlg, layout, "Senden und analysieren")
-
-    def update():
-        ok.setEnabled(consent.isChecked())
-
-    def reset():
-        consent.setChecked(False)
-        update()
-        missing.setVisible(extent.currentData() is None)
-        vision = models[model.currentData()][1]
-        images.setEnabled(vision)
-        if not vision:
-            images.setChecked(False)
-        content = (
-            "Text mit Ergänzungen und Seitenbilder"
-            if images.isChecked()
-            else "Text einschliesslich bestätigter Ergänzungen"
-        )
-        n = (r["total"] if extent.currentIndex() else 1) if r is not None else total
-        if r is None and missing.isChecked():
-            n = pending
-        replace = (
-            "Bestehende Entwürfe bleiben erhalten."
-            if missing.isChecked() and extent.currentData() is None
-            else "Neue Ergebnisse ersetzen bisherige Entwürfe."
-        )
-        hint.setText(
-            f"OpenAI erhält {content}. Bis zu {n} Seiten. Es gelten die Datenschutzbedingungen und Nutzungslimits deines Codex-Tarifs. {replace}"
-        )
-
-    model.currentIndexChanged.connect(reset)
-    extent.currentIndexChanged.connect(reset)
-    images.toggled.connect(reset)
-    missing.toggled.connect(reset)
-    consent.toggled.connect(update)
-    reset()
-    choice = dlg.exec()
-    if choice == 2:
-        return "logout"
-    if choice == 1 and ok.isEnabled():
-        return (
-            extent.currentData(),
-            name,
-            model.currentData(),
-            images.isChecked(),
-            missing.isChecked() and extent.currentData() is None,
-        )
-
-
 def confirm_removal(parent, detail, folder=None):
     dlg, layout = panel(parent, "Ordner entfernen" if folder else "PDFs entfernen", 570)
     if folder:
@@ -224,35 +126,11 @@ def files(parent, mode):
     if mode != "save":
         raise ValueError("Unbekannter Dateidialog")
 
-    # Only the export dialog uses Kambium's custom layout.
-    title = "Bibliothek exportieren"
-    dlg = QFileDialog(parent, title)
-    dlg.setOption(QFileDialog.DontUseNativeDialog)
-    dlg.setFileMode(QFileDialog.AnyFile)
+    dlg = QFileDialog(parent, "Bibliothek exportieren")
     dlg.setAcceptMode(QFileDialog.AcceptSave)
     dlg.setNameFilter("Kambium (*.kambium)")
     dlg.setDefaultSuffix("kambium")
     dlg.selectFile("Bibliothek.kambium")
-    for role, name in [
-        (QFileDialog.LookIn, "Ort"),
-        (QFileDialog.FileName, "Name"),
-        (QFileDialog.FileType, "Format"),
-        (QFileDialog.Reject, "Abbrechen"),
-        (QFileDialog.Accept, "Speichern"),
-    ]:
-        dlg.setLabelText(role, name)
-    dlg.resize(810, 535)
-    # Preserve QFileDialog's grid and navigation, including the platform's volumes.
-    grid = dlg.layout()
-    top = named(QWidget(), "top")
-    row = QHBoxLayout(top)
-    mark = QLabel()
-    tree = draw(size=90)
-    tree.setDevicePixelRatio(3)
-    mark.setPixmap(tree)
-    row.addWidget(mark)
-    row.addWidget(named(QLabel(title), "heading"), 1)
-    grid.setMenuBar(top)
     result = dlg.selectedFiles() if dlg.exec() else []
     dlg.deleteLater()
     return result
@@ -334,127 +212,6 @@ def local_models(parent):
     change(initial)
     if dlg.exec() and select.isEnabled():
         return provider.currentText(), model.currentText().strip()
-
-
-def glossary(parent):
-    from PySide6.QtWidgets import QHeaderView, QTreeWidget, QTreeWidgetItem
-
-    from retrieval import directory
-
-    dlg, layout = panel(parent, "Fachbegriffe und Synonyme", 740)
-    dlg.resize(870, 600)
-    query = QLineEdit()
-    query.setPlaceholderText("Begriff oder Abkürzung filtern …")
-    query.setClearButtonEnabled(True)
-    layout.addWidget(query)
-    table = QTreeWidget()
-    table.setRootIsDecorated(False)
-    table.setHeaderLabels(
-        ["Fachbegriff", "Weitere Bezeichnungen", "Seiten", "Herkunft"]
-    )
-    table.setUniformRowHeights(True)
-    table.setColumnWidth(0, 210)
-    table.setColumnWidth(2, 75)
-    table.header().setStretchLastSection(False)
-    table.header().setSectionResizeMode(1, QHeaderView.Stretch)
-    table.header().setSectionResizeMode(3, QHeaderView.ResizeToContents)
-    layout.addWidget(table, 1)
-    layout.addWidget(
-        label(
-            "Seiten in der gesamten Bibliothek inklusive gespeicherter Analysen. Beim Suchen bleiben deine Filter aktiv. Automatisch erkannte PDF-Paare können ungenau sein."
-        )
-    )
-    button = actions(dlg, layout, "Begriff suchen")
-    rows = []
-    for group, n, source in sorted(
-        directory(parent.db), key=lambda r: (not r[1], r[0][0].casefold())
-    ):
-        other = " · ".join(group[1:])
-        item = QTreeWidgetItem(table, [group[0], other, str(n), source])
-        item.setToolTip(0, group[0])
-        item.setToolTip(1, other)
-        if source == "Aus PDF":
-            citations = parent.db.execute(
-                """select name,number from term_pairs join documents on id=doc
-                where term=? and alias=? order by name,number limit 5""",
-                group,
-            )
-            item.setToolTip(
-                3,
-                "\n".join(
-                    f"{Path(name).name} · S. {number}" for name, number in citations
-                ),
-            )
-        rows.append((item, " ".join(group).casefold()))
-
-    def filter_rows(text):
-        first = None
-        for item, terms in rows:
-            hide = text.casefold().strip() not in terms
-            item.setHidden(hide)
-            if not hide and first is None:
-                first = item
-        table.setCurrentItem(first)
-        button.setEnabled(first is not None)
-
-    query.textChanged.connect(filter_rows)
-    table.itemDoubleClicked.connect(lambda *_: dlg.accept())
-    filter_rows("")
-    try:
-        if dlg.exec() and table.currentItem():
-            return table.currentItem().text(0)
-    finally:
-        dlg.deleteLater()
-
-
-def bulk_options(parent):
-    count, pages = parent.db.execute(
-        "select count(*),coalesce(sum(total),0) from documents"
-    ).fetchone()
-    if not count:
-        Notice.information(parent, "PDFs analysieren", "Importiere zuerst PDFs.")
-        return
-    dlg, layout = panel(parent, "PDFs analysieren", 545)
-    layout.addWidget(
-        label(
-            f"Gesamte Bibliothek · {count} PDFs · {pages} Seiten\nAlle Ordner und Normen, unabhängig von Suchfiltern."
-        )
-    )
-    task = Picker()
-    for key, name in [
-        ("local", "Lokal analysieren"),
-        ("cloud", "In der Cloud analysieren …"),
-    ]:
-        task.addItem(name, key)
-    layout.addWidget(task)
-    missing = QCheckBox("Nur Seiten ohne gespeicherte Analyse")
-    missing.setChecked(True)
-    layout.addWidget(missing)
-    hint = label("")
-    layout.addWidget(hint)
-    ok = actions(dlg, layout, "Starten")
-
-    def change():
-        job = task.currentData()
-        missing.setVisible(job == "local")
-        ok.setText("Weiter" if job in ("cloud", "courses") else "Starten")
-        hint.setText(
-            {
-                "local": f"{parent.local_provider} · {parent.local_model}\nModellwechsel unter Einstellungen → Lokales Modell. "
-                + (
-                    "Vorhandene Entwürfe bleiben erhalten."
-                    if missing.isChecked()
-                    else "Neue Ergebnisse ersetzen vorhandene Entwürfe."
-                ),
-                "cloud": "Konto und Modell im nächsten Schritt wählen. Die Übertragung erfordert eine separate Zustimmung.",
-            }[job]
-        )
-
-    task.currentIndexChanged.connect(change)
-    missing.toggled.connect(change)
-    change()
-    if dlg.exec():
-        return task.currentData(), missing.isChecked()
 
 
 def codex_setup(parent):
