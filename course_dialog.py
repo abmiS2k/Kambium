@@ -13,7 +13,8 @@ from PySide6.QtWidgets import (
 )
 
 from course_plan import normalize
-from dialogs import Notice, actions, label, panel
+from dialogs import Notice
+from kambium_ui import actions, label, panel
 
 
 class Review(QAbstractTableModel):
@@ -107,9 +108,6 @@ def review(parent, plan):
     table.verticalHeader().hide()
     table.setShowGrid(False)
     table.setAlternatingRowColors(True)
-    table.setStyleSheet(
-        "QTableView {background:#fffefa;alternate-background-color:#f2f6ef;border:1px solid #d8ddd4} QHeaderView::section {background:#e4eee5;color:#104b32;padding:7px;border:0;font-weight:600}"
-    )
     table.horizontalHeader().setSectionResizeMode(0, QHeaderView.Stretch)
     for col, width in enumerate((220, 155, 205), 1):
         table.setColumnWidth(col, width)

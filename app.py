@@ -10,8 +10,8 @@ import json
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, QSettings, Qt, QThread, QTimer, QUrl, Signal
-from PySide6.QtGui import QColor, QDesktopServices, QImage, QPainter, QPixmap
+from PySide6.QtCore import QEvent, QSettings, Qt, QThread, QTimer, Signal
+from PySide6.QtGui import QColor, QImage, QPainter, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
@@ -33,19 +33,40 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from atelier import STYLE as ATELIER
-from atelier import Workspace, btn, guide
+from atelier import Workspace, guide
 from brand import symbol
-from dialogs import Notice, local_models, panel
-from dialogs import files as choose_files
+from dialogs import Notice, local_models
 from imports import import_batch
-from interface import STYLE, DocumentRow, Picker, named
+from interface import DocumentRow
+from kambium_ui import (
+    ImagePane,
+    Picker,
+    actions,
+    btn,
+    install,
+    named,
+    panel,
+    stylesheet,
+)
+from kambium_ui.files import files as choose_files
 from library import HOME, connect, export, ingest, page_index, pdf, search, tokens
 from models import APPLE, LLAMA, LM, OLLAMA, discover
 from performance import Metrics, duration
 from quality import confirm, vision
 from retrieval import matching_aliases, needs_analysis, saved_page
 from updates import VERSION, download, latest
+
+
+def page_pixmap(pix):
+    return QPixmap.fromImage(
+        QImage(
+            pix.tobytes(),
+            pix.width,
+            pix.height,
+            pix.width * 3,
+            QImage.Format_RGB888,
+        ).copy()
+    )
 
 
 class Job(QThread):
@@ -75,6 +96,7 @@ from structure import resolve_pdf
 
 class Window(Workspace, Organizer, QMainWindow):
     measured = Signal(int, object)
+    login_ready = Signal(str)
 
     def __init__(self, root=HOME):
         super().__init__()
@@ -86,6 +108,7 @@ class Window(Workspace, Organizer, QMainWindow):
         self.zoom = 1
         self.setWindowTitle(f"Kambium {VERSION}")
         self.resize(1450, 900)
+        self.setAcceptDrops(True)
         shell = QWidget()
         self.setCentralWidget(shell)
         layout = QVBoxLayout(shell)
@@ -120,6 +143,11 @@ class Window(Workspace, Organizer, QMainWindow):
         self.time_left = QLabel()
         self.report_button = button("Importbericht", self.show_summary)
         self.report_button.hide()
+        self.login_url = ""
+        self.login_button = button("Anmeldelink kopieren", self.copy_login)
+        self.statusBar().addPermanentWidget(self.login_button)
+        self.login_button.hide()
+        self.login_ready.connect(self.present_login)
         for widget in (self.bar, self.time_left, self.report_button):
             self.statusBar().addPermanentWidget(widget)
             widget.hide()
@@ -251,10 +279,6 @@ class Window(Workspace, Organizer, QMainWindow):
         title.addWidget(self.filename, 1)
         self.source = named(QLabel(), "source")
         title.addWidget(self.source)
-        self.external = btn("", self.open_pdf, "square-arrow-out-up-right")
-        self.external.setToolTip("Original-PDF öffnen")
-
-        title.addWidget(self.external)
         self.read_analysis = button("Analyse lesen", self.toggle_analysis)
         self.read_analysis.setCheckable(True)
         self.read_analysis.setToolTip(
@@ -329,7 +353,7 @@ class Window(Workspace, Organizer, QMainWindow):
         split.setSizes([385, 855])
         split.setStretchFactor(0, 0)
         split.setStretchFactor(1, 1)
-        self.setStyleSheet(STYLE + ATELIER)
+        install(self)
         self.fit_timer = QTimer(self)
         self.fit_timer.setSingleShot(True)
         self.fit_timer.timeout.connect(self.render)
@@ -481,7 +505,6 @@ class Window(Workspace, Organizer, QMainWindow):
     def show_page(self, i):
         self.row = self.rows[i] if i >= 0 else None
         self.navigation.setEnabled(self.row is not None)
-        self.external.setEnabled(self.row is not None)
         self.tools_toggle.setVisible(self.row is not None)
         if not self.row:
             self.tools_toggle.setChecked(False)
@@ -640,9 +663,24 @@ class Window(Workspace, Organizer, QMainWindow):
         if not r:
             self.statusBar().showMessage("Zuerst Bestand prüfen")
             return
-        dlg, layout = panel(self, f"Seite {r['number']} prüfen")
-        dlg.resize(560, 600)
-        layout.addWidget(QLabel("Erfasster Text und bisherige Ergänzungen"))
+        dlg, layout = panel(self, f"Seite {r['number']} prüfen", 980)
+        row = QHBoxLayout()
+        row.setSpacing(24)
+        layout.addLayout(row, 1)
+        try:
+            with pdf.open(resolve_pdf(self.root, self.db, r["doc"])) as source:
+                page = source[r["number"] - 1]
+                original = page_pixmap(page.render(2100 / max(page.height, page.width)))
+            row.addWidget(ImagePane(original), 5)
+        except (OSError, RuntimeError, ValueError, IndexError):
+            unavailable = QLabel(
+                "Original nicht verfügbar. Bitte die Importquelle prüfen."
+            )
+            unavailable.setWordWrap(True)
+            row.addWidget(unavailable, 5)
+        fields = QVBoxLayout()
+        row.addLayout(fields, 4)
+        fields.addWidget(named(QLabel("Erfasster Text"), "subtitle"))
         body = QPlainTextEdit()
         body.setReadOnly(True)
         body.setPlainText(
@@ -650,36 +688,29 @@ class Window(Workspace, Organizer, QMainWindow):
                 "select body from pages where rowid=?", (self.row["pid"],)
             ).fetchone()[0]
         )
-        layout.addWidget(body)
-        label = QLabel(
-            "Ergänzung mit dem Original vergleichen und korrigieren. Nur bestätigter Text wird der Suche hinzugefügt. Leer bestätigen entfernt eine frühere Ergänzung."
-        )
-        label.setWordWrap(True)
-        layout.addWidget(label)
+        body.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Ignored)
+        body.setMinimumHeight(78)
+        fields.addWidget(body, 1)
+        fields.addWidget(named(QLabel("Ergänzung"), "subtitle"))
         edit = QPlainTextEdit()
         edit.setPlainText(r["draft"] or r["confirmed"])
-        layout.addWidget(edit)
-        save = QPushButton("Als geprüft bestätigen")
-        save.clicked.connect(dlg.accept)
-        layout.addWidget(save)
-        cancel = QPushButton("Abbrechen")
-        cancel.clicked.connect(dlg.reject)
-        layout.addWidget(cancel)
+        edit.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Ignored)
+        edit.setMinimumHeight(78)
+        fields.addWidget(edit, 1)
+        hint = named(
+            QLabel(
+                "Nur bestätigte Ergänzungen werden durchsuchbar. Eine leere Bestätigung entfernt die bisherige Ergänzung."
+            ),
+            "muted",
+        )
+        hint.setWordWrap(True)
+        fields.addWidget(hint)
+        actions(dlg, layout, "Als geprüft bestätigen")
         if dlg.exec():
             r_prev = self.row
             confirm(self.db, r["doc"], r["number"], edit.toPlainText())
             self.refresh()
             self.restore_selection(r_prev)
-
-    def open_pdf(self):
-        if not self.row:
-            return
-        try:
-            path = resolve_pdf(self.root, self.db, self.row["doc"])
-            if not QDesktopServices.openUrl(QUrl.fromLocalFile(str(path.resolve()))):
-                raise OSError("Kein PDF-Programm verfügbar.")
-        except OSError as exc:
-            Notice.warning(self, "PDF öffnen", str(exc))
 
     def render(self):
         if not self.row or (self.job and self.job.isRunning()):
@@ -701,15 +732,7 @@ class Window(Workspace, Organizer, QMainWindow):
                 max(400, self.view.viewport().width() - 20) * self.zoom / p.width,
             )
             pix = p.render(z)
-            img = QPixmap.fromImage(
-                QImage(
-                    pix.tobytes(),
-                    pix.width,
-                    pix.height,
-                    pix.width * 3,
-                    QImage.Format_RGB888,
-                ).copy()
-            )
+            img = page_pixmap(pix)
         painter = QPainter(img)
         first = None
         if self.highlight.isChecked() and self.words:
@@ -768,7 +791,7 @@ class Window(Workspace, Organizer, QMainWindow):
             if report:
                 self.last_report = report
                 self.report_button.show()
-                self.show_summary()
+                QTimer.singleShot(0, self.show_summary)
         if self.job.error:
             self.statusBar().showMessage(self.job.error.splitlines()[0])
         else:
@@ -806,7 +829,41 @@ class Window(Workspace, Organizer, QMainWindow):
                         self.goto_page(previous["number"])
                     break
 
+    def dragEnterEvent(self, event):
+        from kambium_ui.files import dropped_paths
+
+        if (
+            self.centralWidget().isEnabled()
+            and not self.forms
+            and not self.choice
+            and dropped_paths(event.mimeData())
+        ):
+            event.setDropAction(Qt.CopyAction)
+            event.accept()
+
+    def dropEvent(self, event):
+        from kambium_ui.files import dropped_paths
+
+        selection = dropped_paths(event.mimeData())
+        if (
+            selection
+            and self.centralWidget().isEnabled()
+            and not self.forms
+            and not self.choice
+        ):
+            event.setDropAction(Qt.CopyAction)
+            event.accept()
+            QTimer.singleShot(0, lambda: self.configure_import(selection))
+
     def closeEvent(self, e):
+        if self.choice:
+            self.choice.dismiss()
+        if self.forms:
+            waiting = self.forms[-1].loop.isRunning()
+            self.forms[-1].reject()
+            if waiting:
+                e.ignore()
+                return
         if self.job and self.job.isRunning():
             e.ignore()
             self.statusBar().showMessage("Verarbeitung läuft. Bitte warten.")
@@ -845,12 +902,9 @@ class Window(Workspace, Organizer, QMainWindow):
         self.time_left.setText(f"{percent} %   ·   {remaining}")
 
     def show_summary(self):
-        if hasattr(self, "summary_dialog"):
-            self.summary_dialog.close()
-            self.summary_dialog.deleteLater()
-        dlg, layout = panel(self, "Importbericht")
-        self.summary_dialog = dlg
-        dlg.resize(660, 550)
+        if self.forms or self.job and self.job.isRunning():
+            return
+        dlg, layout = panel(self, "Importbericht", 850)
         text = QPlainTextEdit(self.last_report)
         text.setReadOnly(True)
         layout.addWidget(text)
@@ -860,9 +914,9 @@ class Window(Workspace, Organizer, QMainWindow):
         )
         layout.addWidget(copy)
         close = QPushButton("Schliessen")
-        close.clicked.connect(dlg.close)
+        close.clicked.connect(dlg.reject)
         layout.addWidget(close)
-        dlg.show()
+        dlg.push()
 
     def begin_import(self, selection, **choice):
         self.metrics = Metrics(self.measured.emit)
@@ -914,7 +968,7 @@ class Window(Workspace, Organizer, QMainWindow):
             Notice.question(
                 self,
                 "Update verfügbar",
-                f"Kambium {tag} ohne Anmeldung herunterladen und nach Prüfung öffnen? Die Installation erfolgt im Finder. Bei lokalen Builds kannst du stattdessen Update.command verwenden.",
+                f"Kambium {tag} ohne Anmeldung herunterladen und prüfen? Die Installation erfolgt im Finder. Bei lokalen Builds kannst du stattdessen Update.command verwenden.",
             )
             == Notice.Yes
         ):
@@ -936,8 +990,6 @@ class Window(Workspace, Organizer, QMainWindow):
             "Update bereit",
             f"Gespeichert in {path}. Beende Kambium vor dem Ersetzen im Ordner Programme. Die Bibliothek bleibt erhalten.",
         )
-        if not QDesktopServices.openUrl(QUrl.fromLocalFile(str(path))):
-            Notice.warning(self, "Bitte im Finder öffnen", str(path))
 
     def begin_batch(self, run):
         self.restore_page = True
@@ -1017,11 +1069,23 @@ class Window(Workspace, Organizer, QMainWindow):
         from dialogs import codex_setup
 
         if codex_setup(self):
-            self.statusBar().showMessage(
-                "Codex gespeichert"
-            )
+            self.statusBar().showMessage("Codex gespeichert")
             return True
         return False
+
+    def present_login(self, url):
+        self.login_url = url
+        self.login_button.show()
+        self.statusBar().showMessage(
+            "Link kopieren und auf diesem Mac im Browser einfügen."
+        )
+
+    def copy_login(self):
+        if self.login_url:
+            QApplication.clipboard().setText(self.login_url)
+            self.statusBar().showMessage(
+                "Link kopiert. Im Browser auf diesem Mac öffnen und Anmeldung bestätigen."
+            )
 
     def cloud(self, action="read"):
         from account import find_cli, link
@@ -1044,7 +1108,10 @@ class Window(Workspace, Organizer, QMainWindow):
         )
         self.job = Job(
             lambda notify: link(
-                action, QThread.currentThread().isInterruptionRequested, preferred
+                action,
+                QThread.currentThread().isInterruptionRequested,
+                preferred,
+                self.login_ready.emit,
             )
         )
         self.cloud_action = action
@@ -1052,6 +1119,10 @@ class Window(Workspace, Organizer, QMainWindow):
         self.job.start()
 
     def cloud_ready(self):
+        self.login_button.hide()
+        if self.login_url and QApplication.clipboard().text() == self.login_url:
+            QApplication.clipboard().clear()
+        self.login_url = ""
         self.centralWidget().setEnabled(True)
         self.stop.hide()
         self.stop.setText("Import abbrechen")
@@ -1067,7 +1138,7 @@ class Window(Workspace, Organizer, QMainWindow):
                 Notice.question(
                     self,
                     "ChatGPT verknüpfen",
-                    "Mit deinem ChatGPT-Konto über Codex im Browser anmelden? Kambium verwendet eine separate Anmeldung. Dabei werden noch keine Seiten übertragen.",
+                    "Anmeldelink für ChatGPT anfordern? Kopiere ihn unten im Fenster und öffne ihn auf diesem Mac in deinem Browser. Teile den Link mit niemandem. Es werden keine PDF-Seiten übertragen.",
                 )
                 == Notice.Yes
             ):
@@ -1075,7 +1146,6 @@ class Window(Workspace, Organizer, QMainWindow):
             return
         if self.stack.currentIndex() == 3:
             name, _ = self.job.result
-            from dialogs import actions
 
             dlg, box = panel(self, "ChatGPT")
             box.addWidget(QLabel("Verbunden · " + name))
@@ -1126,7 +1196,7 @@ if __name__ == "__main__":
     if translator.load("qtbase_de", QLibraryInfo.path(QLibraryInfo.TranslationsPath)):
         app.installTranslator(translator)
     app.setStyle("Fusion")
-    app.setStyleSheet(STYLE)
+    app.setStyleSheet(stylesheet())
     app.styleHints().setColorScheme(Qt.ColorScheme.Light)
     app.setApplicationName("Kambium")
     app.setApplicationDisplayName("Kambium")

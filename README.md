@@ -4,6 +4,10 @@ Kambium ist eine lokale PDF-Bibliothek für Unterrichtsunterlagen, Normen und ha
 
 [Mac-Version herunterladen](https://github.com/abmiS2k/Kambium-Downloads/releases/latest) · [Handbuch](docs/Handbuch.md) · [Versionen](https://github.com/abmiS2k/Kambium/releases)
 
+## Entwicklungsstand
+
+Kambium verwendet eine gemeinsame [Komponentenbibliothek](docs/Komponenten.md). Dateiauswahl, Modellverwaltung, Berichte und Bestätigungen bleiben im Hauptfenster. Ziehe einen Ordner oder mehrere PDFs direkt aus dem Finder in Kambium.
+
 ## Einstieg
 
 1. Laufende Importe und Prüfungen abschliessen. Die alte App beenden und Kambium.app nach Programme ziehen. Die Bibliothek bleibt erhalten. Die Entwicklerversion für Apple Silicon ist noch nicht von Apple notarisiert.

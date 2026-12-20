@@ -1,0 +1,116 @@
+from PySide6.QtCore import QSize, Qt
+from PySide6.QtWidgets import (
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QScrollArea,
+    QVBoxLayout,
+    QWidget,
+)
+
+from brand import symbol
+
+from .theme import DEFAULT
+
+
+def named(widget, name):
+    widget.setObjectName(name)
+    return widget
+
+
+def label(text):
+    box = QLabel()
+    box.setTextFormat(Qt.PlainText)
+    box.setText(text)
+    box.setWordWrap(True)
+    return box
+
+
+def btn(text, fn, ic=None, style="plain"):
+    b = named(QPushButton(text), style)
+    b.setAutoDefault(False)
+    if ic:
+        b.setIcon(
+            symbol(
+                ic,
+                DEFAULT.paper
+                if style == "primary"
+                else "#c7dccf"
+                if style == "railButton"
+                else DEFAULT.ink,
+            )
+        )
+        b.setIconSize(QSize(18, 18))
+    b.clicked.connect(lambda: fn())
+    return b
+
+
+def page(title):
+    widget = named(QWidget(), "desk")
+    layout = QVBoxLayout(widget)
+    layout.setContentsMargins(DEFAULT.gutter, 30, DEFAULT.gutter, 22)
+    layout.setSpacing(16)
+    head = QHBoxLayout()
+    head.addWidget(named(QLabel(title), "pageTitle"))
+    head.addStretch()
+    layout.addLayout(head)
+    return widget, layout, head
+
+
+def task(layout, ic, title, description, action, fn):
+    frame = named(QFrame(), "card")
+    line = QHBoxLayout(frame)
+    line.setContentsMargins(21, 16, 21, 16)
+    line.setSpacing(18)
+    tile = named(QLabel(), "tile")
+    tile.setFixedSize(48, 48)
+    tile.setAlignment(Qt.AlignCenter)
+    tile.setPixmap(symbol(ic, size=26).pixmap(26, 26))
+    line.addWidget(tile)
+    text = QVBoxLayout()
+    text.addWidget(named(QLabel(title), "subtitle"))
+    text.addWidget(named(label(description), "muted"))
+    line.addLayout(text, 1)
+    line.addWidget(btn(action, fn, style="action"))
+    layout.addWidget(frame)
+
+
+class ImagePane(QWidget):
+    """Scrollable, width-fitted image with independent zoom for side-by-side review."""
+
+    def __init__(self, image):
+        super().__init__()
+        self.image = image
+        self.factor = 1.0
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        toolbar = QHBoxLayout()
+        toolbar.addWidget(named(QLabel("Original"), "subtitle"))
+        toolbar.addStretch()
+        for name, icon, scale in [
+            ("Verkleinern", "minus", 0.8),
+            ("Breite einpassen", "fold-horizontal", 0),
+            ("Vergrössern", "plus", 1.25),
+        ]:
+            button = btn("", lambda n=scale: self.zoom(n), icon)
+            button.setToolTip(name)
+            button.setAccessibleName(name)
+            toolbar.addWidget(button)
+        layout.addLayout(toolbar)
+        self.viewport = named(QScrollArea(), "canvas")
+        self.viewport.setAlignment(Qt.AlignHCenter | Qt.AlignTop)
+        self.display = QLabel()
+        self.viewport.setWidget(self.display)
+        layout.addWidget(self.viewport, 1)
+
+    def zoom(self, n):
+        self.factor = min(5, max(0.5, self.factor * n)) if n else 1
+        width = min(4000, int(max(100, self.viewport.width() - 16) * self.factor))
+        scaled = self.image.scaledToWidth(width, Qt.SmoothTransformation)
+        self.display.setPixmap(scaled)
+        self.display.resize(scaled.size())
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.zoom(1)

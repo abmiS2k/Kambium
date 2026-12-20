@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 
 from PySide6.QtCore import QSettings, QTimer
-from PySide6.QtWidgets import QMenu, QPushButton
+from PySide6.QtWidgets import QPushButton
 
 from app import QApplication, Window
 from atelier import guide
@@ -20,7 +20,10 @@ class Interface(unittest.TestCase):
                 app.processEvents()
                 self.assertFalse(win.windowIcon().isNull())
                 labels = {
-                    a.text() for m in win.findChildren(QMenu) for a in m.actions()
+                    text
+                    for b in win.findChildren(QPushButton)
+                    if hasattr(b, "entries")
+                    for text in b.entries.stringList()
                 }
                 self.assertNotIn("Updates …", labels)
                 self.assertIn(
@@ -31,7 +34,7 @@ class Interface(unittest.TestCase):
                 )
 
                 def finish():
-                    go = app.activeModalWidget().findChild(QPushButton, "primary")
+                    go = win.forms[-1].findChild(QPushButton, "primary")
                     for _ in range(3):
                         go.click()
 

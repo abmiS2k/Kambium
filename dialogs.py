@@ -1,51 +1,12 @@
-"""Shared Kambium dialogs. Keep paths and imported strings as plain text."""
+"""In-window settings and confirmations. Keep paths and imported strings as plain text."""
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
-    QDialog,
-    QDialogButtonBox,
-    QLabel,
     QLineEdit,
-    QVBoxLayout,
 )
 
-from interface import Picker, named
-
-
-def label(text):
-    box = QLabel()
-    box.setTextFormat(Qt.PlainText)
-    box.setText(text)
-    box.setWordWrap(True)
-    return box
-
-
-def panel(parent, title, width=510):
-    dialog = QDialog(parent)
-    dialog.setWindowTitle(title)
-    dialog.setMinimumWidth(width)
-    outer = QVBoxLayout(dialog)
-    outer.setContentsMargins(0, 0, 0, 0)
-    outer.setSpacing(0)
-    layout = QVBoxLayout()
-    layout.setContentsMargins(22, 18, 22, 20)
-    layout.setSpacing(11)
-    outer.addLayout(layout, 1)
-    return dialog, layout
-
-
-def actions(dialog, layout, text, destructive=False, cancel=True):
-    buttons = QDialogButtonBox()
-    if cancel:
-        back = buttons.addButton("Abbrechen", QDialogButtonBox.RejectRole)
-        back.setDefault(True)
-    ok = buttons.addButton(text, QDialogButtonBox.AcceptRole)
-    named(ok, "danger" if destructive else "primary")
-    ok.setAutoDefault(False)
-    buttons.accepted.connect(dialog.accept)
-    buttons.rejected.connect(dialog.reject)
-    layout.addWidget(buttons)
-    return ok
+from kambium_ui import Picker, actions, label, named, panel, segments
+from kambium_ui.files import files
 
 
 class Notice:
@@ -109,40 +70,13 @@ def confirm_removal(parent, detail, folder=None):
     return result
 
 
-def files(parent, mode):
-    from PySide6.QtWidgets import QFileDialog
-
-    # Let Qt use the system open panel (NSOpenPanel on macOS).
-    if mode == "folder":
-        folder = QFileDialog.getExistingDirectory(
-            parent, "Hauptordner auswählen", "", QFileDialog.ShowDirsOnly
-        )
-        return [folder] if folder else []
-    if mode == "open":
-        paths, _ = QFileDialog.getOpenFileNames(
-            parent, "PDFs auswählen", "", "PDF (*.pdf *.PDF)"
-        )
-        return paths
-    if mode != "save":
-        raise ValueError("Unbekannter Dateidialog")
-
-    dlg = QFileDialog(parent, "Bibliothek exportieren")
-    dlg.setAcceptMode(QFileDialog.AcceptSave)
-    dlg.setNameFilter("Kambium (*.kambium)")
-    dlg.setDefaultSuffix("kambium")
-    dlg.selectFile("Bibliothek.kambium")
-    result = dlg.selectedFiles() if dlg.exec() else []
-    dlg.deleteLater()
-    return result
-
-
 def local_models(parent):
     from models import APPLE, LLAMA, LM, OLLAMA, local_name
 
     dlg, layout = panel(parent, "Lokale Modelle", 545)
     layout.addWidget(
         label(
-            "Die Suche prüft Apple Intelligence und lokale Server auf diesem Mac. Es werden keine Dokumente gesendet oder Modelle heruntergeladen."
+            "Wähle ein Modell auf diesem Mac. Die Erkennung lädt keine Modelle herunter und sendet keine Dokumente."
         )
     )
     provider = Picker()
@@ -152,8 +86,12 @@ def local_models(parent):
     model.setMinimumContentsLength(18)
     status = label("")
     details = label("")
-    for widget in (provider, model, status, details):
-        layout.addWidget(widget)
+    layout.addWidget(named(label("Anbieter"), "subtitle"))
+    layout.addWidget(segments(provider))
+    layout.addWidget(named(label("Modell"), "subtitle"))
+    layout.addWidget(model)
+    layout.addWidget(named(status, "subtitle"))
+    layout.addWidget(named(details, "muted"))
     layout.addWidget(
         label(
             "Verwende nur vertrauenswürdige lokale Server ohne externe Weiterleitung. Die Bildanalyse übergibt auch Seitenbilder an das gewählte Bildmodell."
@@ -215,20 +153,20 @@ def local_models(parent):
 
 
 def codex_setup(parent):
-    from PySide6.QtWidgets import QFileDialog, QPushButton
+    from PySide6.QtWidgets import QPushButton
 
     from account import find_cli
 
     dlg, layout = panel(parent, "Codex einrichten", 540)
     layout.addWidget(
         label(
-            "Wenn Codex in ChatGPT integriert ist, wähle im Finder ChatGPT.app. Kambium sucht darin nach der Codex CLI. Verwende nur eine vertrauenswürdige Originalinstallation."
+            "Wenn Codex in ChatGPT integriert ist, wähle ChatGPT.app unter Programme. Kambium sucht darin nach der Codex CLI. Verwende nur eine vertrauenswürdige Originalinstallation."
         )
     )
     location = label("")
     location.setTextInteractionFlags(Qt.TextSelectableByMouse)
     layout.addWidget(location)
-    choose = QPushButton("Im Finder auswählen …")
+    choose = QPushButton("Installation auswählen …")
     reset = QPushButton("Automatisch suchen")
     layout.addWidget(choose)
     layout.addWidget(reset)
@@ -259,11 +197,9 @@ def codex_setup(parent):
         )
 
     def pick():
-        path, _ = QFileDialog.getOpenFileName(
-            dlg, "ChatGPT.app, Codex.app oder codex auswählen", "/Applications"
-        )
-        if path:
-            show(path)
+        paths = files(dlg, "codex")
+        if paths:
+            show(paths[0])
 
     choose.clicked.connect(pick)
     reset.clicked.connect(lambda: show(""))

@@ -187,3 +187,44 @@ class Quality(unittest.TestCase):
         f.next.click()
         self.assertTrue(f.next.isEnabled())
         self.assertEqual((f.key, f.number), (self.key, 1))
+
+    def test_compare_in_reader(self):
+        from PySide6.QtCore import QTimer
+        from PySide6.QtWidgets import QPlainTextEdit
+
+        from kambium_ui import ImagePane
+
+        self.app = QApplication.instance() or QApplication([])
+        w = Window(self.root)
+        self.addCleanup(w.close)
+        w.resize(1050, 675)
+        w.show()
+        checks = []
+
+        def inspect():
+            form = w.forms[-1]
+            try:
+                pane = form.findChild(ImagePane)
+                width = pane.display.width()
+                pane.zoom(1.25)
+                checks.append(
+                    (
+                        form.window() == w,
+                        not pane.image.isNull(),
+                        pane.display.width() > width,
+                    )
+                )
+                edit = next(
+                    field
+                    for field in form.findChildren(QPlainTextEdit)
+                    if not field.isReadOnly()
+                )
+                edit.setPlainText("Fugenleim")
+            finally:
+                form.accept()
+
+        QTimer.singleShot(60, inspect)
+        w.edit_review()
+        self.assertEqual(checks, [(True, True, True)])
+        self.assertFalse(w.forms)
+        self.assertTrue(search(self.db, "Fugenleim")[2])

@@ -87,9 +87,9 @@ Die Suche funktioniert sofort nach dem Import. Die Analyse ist optional und ver�
 
 ## Cloud-Analyse
 
-Unter **Einstellungen → ChatGPT und Codex** den gefundenen Pfad prüfen. Bei abweichendem Installationsort über **Im Finder auswählen** die originale ChatGPT.app, Codex.app oder das ausführbare Programm codex wählen. Kambium erkennt auch die in ChatGPT integrierte Codex CLI. Mit **Automatisch suchen** und **Übernehmen** zur automatischen Erkennung zurückkehren. Falls die App keine CLI enthält und Homebrew installiert ist, im Terminal `brew install --cask codex` ausführen.
+Unter **Einstellungen → ChatGPT und Codex** den gefundenen Pfad prüfen. Bei abweichendem Installationsort über **Installation auswählen** die originale ChatGPT.app, Codex.app oder das ausführbare Programm codex wählen. Kambium erkennt auch die in ChatGPT integrierte Codex CLI. Mit **Automatisch suchen** und **Übernehmen** zur automatischen Erkennung zurückkehren. Falls die App keine CLI enthält und Homebrew installiert ist, im Terminal `brew install --cask codex` ausführen.
 
-Bei einer ChatGPT-App mit integrierter Codex CLI entfällt die separate Installation der [Codex CLI](https://developers.openai.com/codex/cli/). Ein ChatGPT-Konto mit Codex-Zugriff ist erforderlich. Unter **Einstellungen → ChatGPT und Codex** die Anmeldung im Browser bestätigen. Das Modell wählst du bei der Freigabe im Assistenten. Die Auswahl stammt vom Codex-Client. Zugriff und Nutzungslimits hängen vom Konto ab. Der frühere Schlüsselzugang für OpenAI und Gemini entfällt. Über **Konto trennen** meldest du die separate Codex-Sitzung wieder ab. Codex verwaltet die Anmeldung unter `~/Library/Application Support/Kambium/ChatGPT` ausserhalb der Bibliothek. Zugangsdaten gehören nicht in einen Export.
+Bei einer ChatGPT-App mit integrierter Codex CLI entfällt die separate Installation der [Codex CLI](https://developers.openai.com/codex/cli/). Ein ChatGPT-Konto mit Codex-Zugriff ist erforderlich. Unter **Einstellungen → ChatGPT und Codex** den Anmeldelink anfordern. Über **Anmeldelink kopieren** unten im Fenster den Link kopieren und in einem Browser auf demselben Mac öffnen. Den Link vertraulich behandeln. Nach der Anmeldung kehrt Kambium zum Auftrag zurück. Das Modell wählst du bei der Freigabe im Assistenten. Die Auswahl stammt vom Codex-Client. Zugriff und Nutzungslimits hängen vom Konto ab. Der frühere Schlüsselzugang für OpenAI und Gemini entfällt. Über **Konto trennen** meldest du die separate Codex-Sitzung wieder ab. Codex verwaltet die Anmeldung unter `~/Library/Application Support/Kambium/ChatGPT` ausserhalb der Bibliothek. Zugangsdaten gehören nicht in einen Export.
 
 Eine Seite oder eine ganze PDF auswählen. Für alle PDFs **Analyse → Gesamte Bibliothek** verwenden. Erst nach Zustimmung erhält OpenAI pro Seite den erfassten Text einschliesslich bestätigter Ergänzungen. Optional werden bei bildfähigen Modellen Seitenbilder samt sichtbaren Notizen übertragen. Ohne Bilder werden textlose Seiten übersprungen. Übermittle nur freigegebene Inhalte. Es gelten die Datenverarbeitungsbedingungen deines Kontos. Jede Seite nutzt eine eigene temporäre Sitzung. Grosse Aufträge können das Codex-Kontingent ausschöpfen. Bei einem Modellfehler stoppt der Lauf.
 
@@ -97,7 +97,7 @@ Gespeicherte Entwürfe lassen sich offline ohne weitere KI durchsuchen. Die Orig
 
 ## Bibliothek aufbauen
 
-Über **Bibliothek → Importieren → Ordner importieren …** öffnet sich die native macOS-Auswahl mit der Finder-Seitenleiste. Wähle den Hauptordner für den rekursiven Import. Über **PDFs importieren …** kannst du mit gedrückter ⌘-Taste mehrere Dateien auswählen. Anschliessend legst du in Kambium den Bibliotheksordner und die Ablage als Kopie oder Verknüpfung fest. Bei Abbruch der Auswahl startet kein Import.
+Über **Bibliothek → Importieren → Ordner importieren …** erscheint die Dateiauswahl im Hauptfenster. Öffne Ordner per Doppelklick oder gib den Pfad ein und drücke Enter. Alternativ ziehst du einen Hauptordner oder mehrere PDFs aus dem Finder in Kambium. Wähle den Hauptordner für den rekursiven Import. Über **PDFs importieren …** kannst du mit gedrückter ⌘-Taste mehrere Dateien auswählen. Anschliessend legst du in Kambium den Bibliotheksordner und die Ablage als Kopie oder Verknüpfung fest. Bei Abbruch der Auswahl startet kein Import.
 
 1. Über **PDFs importieren** eine oder mehrere Dateien auswählen. Die Originale bleiben unverändert. Optionale Kopien und der Seitenindex liegen in `~/Library/Application Support/Werkblatt/`. Identische Dateien werden anhand von SHA-256 übersprungen.
 2. SIA-, DIN-, ISO- und SN_-Dateinamen werden als Normen vorbelegt. Die Auswahl oben links auf ein Dokument setzen und bei Bedarf **Typ ändern**. Zurück auf **Alle Dokumente** wechseln.
@@ -117,6 +117,8 @@ ZIP mit manifest.json (Version, Dokumente, Prüfsumme des Index), library.sqlite
 
 ## Entwicklung
 
+Die [Komponentenbibliothek](Komponenten.md) beschreibt Design, Navigation und wiederverwendbare Bausteine.
+
 `QT_QPA_PLATFORM=offscreen python -m unittest discover -s tests -v` verwendet synthetische PDFs. OCR-Sprachdaten vorab mit prepare.py laden. Abhängigkeiten vor Weitergabe lizenzrechtlich prüfen, insbesondere PDFium samt Abhängigkeiten, Qt/PySide6 und Tesseract-Sprachdaten aus tessdata_fast (Apache 2.0). Keine Nutzerdaten einchecken.
 
 ## Ordnerimport ab 0.3.0
@@ -125,7 +127,7 @@ ZIP mit manifest.json (Version, Dokumente, Prüfsumme des Index), library.sqlite
 
 ## Updates
 
-Ab der ersten öffentlichen PDFium-Version (Apple Silicon, macOS 15 oder neuer) unter **Einstellungen → Updates …** die aktuelle Version prüfen. Der Abruf erfolgt nur auf Wunsch, ohne GitHub-Konto, Browser-Anmeldung oder GitHub-CLI. Kambium kontaktiert das öffentliche Download-Repository per HTTPS und überträgt keine Bibliotheksinhalte. Bei einer neuen Version fragt die App vor dem Download nach. Sie prüft Grösse und SHA-256-Prüfsumme und öffnet die DMG im Finder.
+Ab der ersten öffentlichen PDFium-Version (Apple Silicon, macOS 15 oder neuer) unter **Einstellungen → Updates …** die aktuelle Version prüfen. Der Abruf erfolgt nur auf Wunsch, ohne GitHub-Konto, Browser-Anmeldung oder GitHub-CLI. Kambium kontaktiert das öffentliche Download-Repository per HTTPS und überträgt keine Bibliotheksinhalte. Bei einer neuen Version fragt die App vor dem Download nach. Sie prüft Grösse und SHA-256-Prüfsumme und zeigt den Speicherort an. Öffne die DMG zur Installation selbst.
 
 Version 0.9.1 und älter kennen den neuen Download-Ort noch nicht. Einmalig die erste freigegebene PDFium-Version unter [Kambium-Downloads](https://github.com/abmiS2k/Kambium-Downloads/releases) herunterladen und installieren. Frühere DMGs bleiben privat. Der optionale lokale Quellcode-Build über Update.command benötigt weiterhin Zugriff auf das private Repository.
 
@@ -153,7 +155,7 @@ Zum Wechsel aus einer laufenden älteren Version den Import regulär abschliesse
 
 ## Dokumentansicht und Importbericht ab 0.3.2
 
-Jede PDF erscheint einmal in der Liste. Die Zähler für Unterlagen und Normen zählen Dokumente. Bei der Suche zeigt Kambium die am besten passende Seite an. Über das Seitenfeld und die Pfeile sind alle Seiten erreichbar, auch solche ohne Treffer. Das Menü Trefferseiten springt zu weiteren Fundstellen. **PDF öffnen** öffnet das vollständige PDF im Standardprogramm. Bei kopierten PDFs ist das die Bibliothekskopie mit internem Dateinamen. Bei Verknüpfungen ist es die Quelldatei. Änderungen im externen Programm können die geöffnete Datei ändern.
+Jede PDF erscheint einmal in der Liste. Die Zähler für Unterlagen und Normen zählen Dokumente. Bei der Suche zeigt Kambium die am besten passende Seite an. Über das Seitenfeld und die Pfeile sind alle Seiten erreichbar, auch solche ohne Treffer. Das Menü Trefferseiten springt zu weiteren Fundstellen. **Vollansicht** zeigt das Original im Hauptfenster. Mit Esc kehrst du zur bisherigen Ansicht zurück. Unter **Hinweise zur Seite → Mit Original vergleichen** kannst du das Original unabhängig zoomen und rechts die Ergänzung prüfen.
 
 Vor einem manuellen Import werden Seiten gezählt. Bekannte unveränderte Dateien und unlesbare PDFs zählen mit je einer Arbeitseinheit. Weitere PDFs zählen gemäss Seitenzahl. Prozentangaben beschreiben abgearbeitete Einheiten inklusive übersprungener Dateien und Fehler. 100 % erscheint erst am Ende. Die geschätzte Restzeit berücksichtigt für die aktuelle Datei deren bisheriges Tempo, für folgende Dateien den Gesamtschnitt. Sie kann bei wechselndem Scananteil stark schwanken. Format Minuten und Sekunden, ab einer Stunde zusätzlich Stunden.
 

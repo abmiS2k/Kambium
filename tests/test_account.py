@@ -14,14 +14,14 @@ class AccountTests(unittest.TestCase):
         self.client.call.return_value = {"account": {"type": "apiKey"}}
         self.assertIsNone(self.client.account())
 
-    @patch("account.webbrowser.open")
-    def test_login(self, browser):
+    def test_login(self):
+        browser = Mock()
         self.client.call.return_value = {
             "authUrl": "https://example.org",
             "loginId": "id",
         }
         with self.assertRaises(ValueError):
-            self.client.login()
+            self.client.login(browser)
         browser.assert_not_called()
         self.client.call.return_value["authUrl"] = "https://auth.openai.com/authorize"
         self.client.events.return_value = [
@@ -30,7 +30,7 @@ class AccountTests(unittest.TestCase):
                 "params": {"loginId": "id", "success": True},
             }
         ]
-        self.client.login()
+        self.client.login(browser)
         browser.assert_called_once()
 
     def test_list(self):
@@ -94,8 +94,9 @@ class AccountTests(unittest.TestCase):
 
 class Discovery(unittest.TestCase):
     def test_cli_locations(self):
-        from tempfile import TemporaryDirectory
         from pathlib import Path
+        from tempfile import TemporaryDirectory
+
         from account import find_cli
 
         with TemporaryDirectory() as tmp:
@@ -127,8 +128,9 @@ class Discovery(unittest.TestCase):
             self.assertIsNone(find_cli(str(gui)))
 
     def test_integrated_chatgpt(self):
-        from tempfile import TemporaryDirectory
         from pathlib import Path
+        from tempfile import TemporaryDirectory
+
         from account import find_cli
 
         with TemporaryDirectory() as tmp:
@@ -154,6 +156,7 @@ class Startup(unittest.TestCase):
     def test_cli_startup(self):
         import tempfile
         from pathlib import Path
+
         from account import session
 
         with (
@@ -179,6 +182,7 @@ echo '{"id":2,"result":{"account":null}}'
     def test_diagnostic_without_raw_logs(self):
         import tempfile
         from pathlib import Path
+
         from account import session
 
         with (

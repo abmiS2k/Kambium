@@ -1,7 +1,6 @@
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
 
 from app import QApplication, Window
 from imports import import_batch
@@ -36,11 +35,10 @@ class Reader(unittest.TestCase):
         w.hit_pages.activated.emit(1)
         self.assertEqual(w.row["number"], 3)
         self.assertFalse(w.next.isEnabled())
-        with patch("app.QDesktopServices.openUrl", return_value=True) as opened:
-            w.open_pdf()
-            self.assertEqual(
-                Path(opened.call_args.args[0].toLocalFile()), self.path.resolve()
-            )
+        w.expand()
+        self.assertTrue(w.left.isHidden())
+        self.assertEqual(w.page_number.value(), 3)
+        w.expand()
         w.close()
 
     def test_totals(self):
