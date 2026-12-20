@@ -24,11 +24,11 @@ Für eine lokale App mit Installationsabbild im Projektordner `./Build.command` 
 
 ## Bibliothek verwalten
 
-Unter **Bibliothek → Organisieren** zeigt der Ordnerbaum die Anzahl PDFs inklusive Unterordnern. Quelle, Typ und Suchbegriffe lassen sich kombinieren. Die Suche berücksichtigt Dateinamen, Ordner und Originalpfade. Einzelimporte werden nach Herkunftsordner gruppiert. Identische PDFs zählen einmal und erscheinen unter jeder verknüpften Quelle.
+Unter **Bibliothek** zeigt der Ordnerbaum die Anzahl PDFs inklusive Unterordnern. Quelle, Typ und Suchbegriffe lassen sich kombinieren. Die Suche berücksichtigt Dateinamen, Ordner und Originalpfade. Einzelimporte werden nach Herkunftsordner gruppiert. Identische PDFs zählen einmal und erscheinen unter jeder verknüpften Quelle.
 
 Ein Klick markiert ein PDF, ⇧ + Klick einen Bereich. **Alle Treffer auswählen** oder ⌘A in der Tabelle fügt alle gefilterten PDFs hinzu, auch ausserhalb des sichtbaren Ausschnitts. Beim Filterwechsel bleiben Markierungen erhalten. Mit **Nur Auswahl** vor dem Entfernen oder Verschieben alle markierten PDFs prüfen. **Auswahl aufheben** leert die gesamte Auswahl. Verschieben ändert nur den Bibliotheksordner. Entfernen betrifft alle Verknüpfungen des gewählten PDFs.
 
-**Werkzeuge → Ordner entfernen** bezieht sich auf den aktuell gewählten Bibliotheksordner mit allen Unterordnern, unabhängig vom Suchbegriff. Direkt zugeordnete Importquellen werden pausiert.
+**Bibliothek → Ordner → Entfernen** bezieht sich auf den aktuell gewählten Bibliotheksordner mit allen Unterordnern, unabhängig vom Suchbegriff. Direkt zugeordnete Importquellen werden pausiert.
 
 Das Entfernen löscht die Indexeinträge, Prüfungen, manuellen Ergänzungen und KI-Entwürfe. Es gibt keine Rückgängig-Funktion. Bei Bedarf vorher die Bibliothek exportieren. Originale, frühere Exporte und interne PDF-Kopien bleiben bestehen. Die automatische Quellenprüfung ignoriert entfernte Dateipfade, auch wenn sich der Inhalt ändert. Ein expliziter Neuimport der Datei oder eines übergeordneten Ordners hebt die Ausnahme für erfolgreich importierte Pfade auf. Ein neuer Dateipfad gilt als neue Quelle.
 
@@ -68,7 +68,7 @@ python3 retrieval.py library.sqlite "Faserrichtung" --limit 10
 
 ## Unterlagen nach Kursmodulen ordnen
 
-Unter **Werkzeuge → Nach Kursmodulen ordnen** öffnest du die Vorschau für alle Unterlagen, unabhängig von aktiven Filtern. Sie ist auch über **Stapelverarbeitung** erreichbar. Als Norm gekennzeichnete PDFs und manuell verschobene Unterlagen bleiben ausgenommen.
+Unter **Analyse → Nach Kursmodulen ordnen** öffnest du die Vorschau für alle Unterlagen, unabhängig von aktiven Filtern. Sie ist auch über **Stapelverarbeitung** erreichbar. Als Norm gekennzeichnete PDFs und manuell verschobene Unterlagen bleiben ausgenommen.
 
 1. Analysiere die Unterlagen bei Bedarf lokal oder nach Freigabe in der Cloud. Neue Analysen können pro Seite ein Thema aus 22 Fachthemen liefern. Kambium speichert es getrennt vom Suchtext. Für frühere Analysen wertet Kambium Fachbegriffe im gespeicherten Entwurf aus. Die Vorschau funktioniert offline ohne Modellaufruf.
 2. Prüfe die Spalten **Ziel in Kambium** und **Grundlage**. Eine Modulkennung besteht aus einem Buchstaben und zwei Ziffern. Kambium gleicht Dateinamen, Ordner und die ersten Zeilen der ersten beiden Seiten ab. Ein eindeutiger Dateiname erlaubt eine Vorauswahl. Konflikte und fehlende Module bleiben zur Prüfung offen.
@@ -78,26 +78,26 @@ Unter **Werkzeuge → Nach Kursmodulen ordnen** öffnest du die Vorschau für al
 
 ## Stapelverarbeitung
 
-Unter **Werkzeuge → Stapelverarbeitung** gilt jeder Auftrag für die gesamte Bibliothek einschliesslich Normen und aller Ordner. Suchfilter schränken den Auftrag nicht ein. Jede importierte PDF wird pro Dokument-ID einmal berücksichtigt.
+Unter **Analyse → Aufträge** gilt jeder Auftrag für die gesamte Bibliothek einschliesslich Normen und aller Ordner. Suchfilter schränken den Auftrag nicht ein. Jede importierte PDF wird pro Dokument-ID einmal berücksichtigt.
 
-- **Lokal analysieren** nutzt das unter **Werkzeuge → Lokale Modelle** gewählte Modell. Bei Bildmodellen müssen die unveränderten PDFs erreichbar sein.
+- **Lokal analysieren** nutzt das unter **Einstellungen → Lokales Modell** gewählte Modell. Bei Bildmodellen müssen die unveränderten PDFs erreichbar sein.
 - **In der Cloud analysieren** öffnet die gesonderte Freigabe. Standardmässig verarbeiten beide Analysearten nur Seiten ohne Entwurf. Für eine Neuanalyse diese Option abwählen. Erfolgreiche Antworten ersetzen dann bisherige Entwürfe. Bereits gespeicherte Seiten bleiben bei Abbruch oder Fehler erhalten. Für die Fortsetzung bei fehlenden Entwürfen denselben Auftrag erneut starten.
 - **Suchindex neu aufbauen** erneuert den Volltextindex samt Analysen und die Begriffspaare aus den erfassten Texten. OCR und KI bleiben aus. Ein Abbruch erhält den alten Index.
 - **Bestand prüfen** ergänzt fehlende Prüfungen und zeigt auffällige Seiten.
 
 ## Cloud-Analyse
 
-Unter **Werkzeuge → Codex einrichten** den gefundenen Pfad prüfen. Bei abweichendem Installationsort über **Im Finder auswählen** die originale ChatGPT.app, Codex.app oder das ausführbare Programm codex wählen. Kambium erkennt auch die in ChatGPT integrierte Codex CLI. Mit **Automatisch suchen** und **Übernehmen** zur automatischen Erkennung zurückkehren. Falls die App keine CLI enthält und Homebrew installiert ist, im Terminal `brew install --cask codex` ausführen.
+Unter **Einstellungen → ChatGPT und Codex** den gefundenen Pfad prüfen. Bei abweichendem Installationsort über **Im Finder auswählen** die originale ChatGPT.app, Codex.app oder das ausführbare Programm codex wählen. Kambium erkennt auch die in ChatGPT integrierte Codex CLI. Mit **Automatisch suchen** und **Übernehmen** zur automatischen Erkennung zurückkehren. Falls die App keine CLI enthält und Homebrew installiert ist, im Terminal `brew install --cask codex` ausführen.
 
-Bei einer ChatGPT-App mit integrierter Codex CLI entfällt die separate Installation der [Codex CLI](https://developers.openai.com/codex/cli/). Ein ChatGPT-Konto mit Codex-Zugriff ist erforderlich. Unter **Werkzeuge → Cloud-Analyse** die Anmeldung im Browser bestätigen und ein Modell aus der Liste wählen. Die Auswahl stammt vom Codex-Client. Zugriff und Nutzungslimits hängen vom Konto ab. Der frühere Schlüsselzugang für OpenAI und Gemini entfällt. Über **Konto trennen** meldest du die separate Codex-Sitzung wieder ab. Codex verwaltet die Anmeldung unter `~/Library/Application Support/Kambium/ChatGPT` ausserhalb der Bibliothek. Zugangsdaten gehören nicht in einen Export.
+Bei einer ChatGPT-App mit integrierter Codex CLI entfällt die separate Installation der [Codex CLI](https://developers.openai.com/codex/cli/). Ein ChatGPT-Konto mit Codex-Zugriff ist erforderlich. Unter **Einstellungen → ChatGPT und Codex** die Anmeldung im Browser bestätigen und ein Modell aus der Liste wählen. Die Auswahl stammt vom Codex-Client. Zugriff und Nutzungslimits hängen vom Konto ab. Der frühere Schlüsselzugang für OpenAI und Gemini entfällt. Über **Konto trennen** meldest du die separate Codex-Sitzung wieder ab. Codex verwaltet die Anmeldung unter `~/Library/Application Support/Kambium/ChatGPT` ausserhalb der Bibliothek. Zugangsdaten gehören nicht in einen Export.
 
-Eine Seite oder eine ganze PDF auswählen. Für alle PDFs **Werkzeuge → Stapelverarbeitung** verwenden. Erst nach Zustimmung erhält OpenAI pro Seite den erfassten Text einschliesslich bestätigter Ergänzungen. Optional werden bei bildfähigen Modellen Seitenbilder samt sichtbaren Notizen übertragen. Ohne Bilder werden textlose Seiten übersprungen. Übermittle nur freigegebene Inhalte. Es gelten die Datenverarbeitungsbedingungen deines Kontos. Jede Seite nutzt eine eigene temporäre Sitzung. Grosse Aufträge können das Codex-Kontingent ausschöpfen. Bei einem Modellfehler stoppt der Lauf.
+Eine Seite oder eine ganze PDF auswählen. Für alle PDFs **Analyse → Aufträge** verwenden. Erst nach Zustimmung erhält OpenAI pro Seite den erfassten Text einschliesslich bestätigter Ergänzungen. Optional werden bei bildfähigen Modellen Seitenbilder samt sichtbaren Notizen übertragen. Ohne Bilder werden textlose Seiten übersprungen. Übermittle nur freigegebene Inhalte. Es gelten die Datenverarbeitungsbedingungen deines Kontos. Jede Seite nutzt eine eigene temporäre Sitzung. Grosse Aufträge können das Codex-Kontingent ausschöpfen. Bei einem Modellfehler stoppt der Lauf.
 
 Gespeicherte Entwürfe lassen sich offline ohne weitere KI durchsuchen. Die Originalseite bleibt massgebend. Import, Suche und Bestandsprüfung lösen keine Cloud-Analyse aus.
 
 ## Bibliothek aufbauen
 
-Über **Importieren → Ordner importieren …** öffnet sich die native macOS-Auswahl mit der Finder-Seitenleiste. Wähle den Hauptordner für den rekursiven Import. Über **PDFs importieren …** kannst du mit gedrückter ⌘-Taste mehrere Dateien auswählen. Anschliessend legst du in Kambium den Bibliotheksordner und die Ablage als Kopie oder Verknüpfung fest. Bei Abbruch der Auswahl startet kein Import.
+Über **Bibliothek → Importieren → Ordner importieren …** öffnet sich die native macOS-Auswahl mit der Finder-Seitenleiste. Wähle den Hauptordner für den rekursiven Import. Über **PDFs importieren …** kannst du mit gedrückter ⌘-Taste mehrere Dateien auswählen. Anschliessend legst du in Kambium den Bibliotheksordner und die Ablage als Kopie oder Verknüpfung fest. Bei Abbruch der Auswahl startet kein Import.
 
 1. Über **PDFs importieren** eine oder mehrere Dateien auswählen. Die Originale bleiben unverändert. Optionale Kopien und der Seitenindex liegen in `~/Library/Application Support/Werkblatt/`. Identische Dateien werden anhand von SHA-256 übersprungen.
 2. SIA-, DIN-, ISO- und SN_-Dateinamen werden als Normen vorbelegt. Die Auswahl oben links auf ein Dokument setzen und bei Bedarf **Typ ändern**. Zurück auf **Alle Dokumente** wechseln.
@@ -125,7 +125,7 @@ ZIP mit manifest.json (Version, Dokumente, Prüfsumme des Index), library.sqlite
 
 ## Updates
 
-Ab der ersten öffentlichen PDFium-Version (Apple Silicon, macOS 15 oder neuer) unter **Werkzeuge → Updates …** die aktuelle Version prüfen. Der Abruf erfolgt nur auf Wunsch, ohne GitHub-Konto, Browser-Anmeldung oder GitHub-CLI. Kambium kontaktiert das öffentliche Download-Repository per HTTPS und überträgt keine Bibliotheksinhalte. Bei einer neuen Version fragt die App vor dem Download nach. Sie prüft Grösse und SHA-256-Prüfsumme und öffnet die DMG im Finder.
+Ab der ersten öffentlichen PDFium-Version (Apple Silicon, macOS 15 oder neuer) unter **Einstellungen → Updates …** die aktuelle Version prüfen. Der Abruf erfolgt nur auf Wunsch, ohne GitHub-Konto, Browser-Anmeldung oder GitHub-CLI. Kambium kontaktiert das öffentliche Download-Repository per HTTPS und überträgt keine Bibliotheksinhalte. Bei einer neuen Version fragt die App vor dem Download nach. Sie prüft Grösse und SHA-256-Prüfsumme und öffnet die DMG im Finder.
 
 Version 0.9.1 und älter kennen den neuen Download-Ort noch nicht. Einmalig die erste freigegebene PDFium-Version unter [Kambium-Downloads](https://github.com/abmiS2k/Kambium-Downloads/releases) herunterladen und installieren. Frühere DMGs bleiben privat. Der optionale lokale Quellcode-Build über Update.command benötigt weiterhin Zugriff auf das private Repository.
 
@@ -177,6 +177,6 @@ Der Mac-Build kompiliert Vision.swift mit dem macOS SDK. Bei direktem Python-Sta
 
 ## Oberfläche ab 0.5.0
 
-Mit **⌘F** springst du ins Suchfeld. Mit der Eingabetaste startest du die Suche. Über **Importieren** wählst du einen Ordner oder einzelne PDFs aus. **Werkzeuge** enthält die Ordnerverwaltung, Quellenprüfung, den Export und die Updates. Das private Repository ist jetzt unter `abmiS2k/Kambium` erreichbar.
+Mit **⌘F** springst du ins Suchfeld. Mit der Eingabetaste startest du die Suche. Über **Bibliothek → Importieren** wählst du einen Ordner oder einzelne PDFs aus. In der Bibliothek verwaltest du Ordner und Quellen. Export und Updates findest du in den Einstellungen. Das private Repository ist jetzt unter `abmiS2k/Kambium` erreichbar.
 
-Links kannst du die Bibliothek filtern und zwischen Unterlagen und Normen umschalten. **Seitenprüfung & KI** öffnet die Werkzeuge für den aktuellen Fund. Bei einem Prüffilter öffnet sich dieser Bereich automatisch. **Vollansicht** blendet die Seitenleiste aus. Mit **Esc** kehrst du zurück.
+Links kannst du die Bibliothek filtern und zwischen Unterlagen und Normen umschalten. **Seitenprüfung & KI** öffnet die Werkzeuge für den aktuellen Fund. Über **Analyse → Seitenprüfung** öffnest du die passende Ansicht direkt. **Vollansicht** blendet die Seitenleiste aus. Mit **Esc** kehrst du zurück.
