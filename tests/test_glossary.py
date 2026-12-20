@@ -2,9 +2,6 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from PySide6.QtCore import QTimer
-from PySide6.QtWidgets import QLineEdit
-
 from app import QApplication, Window
 from library import connect, digest, ingest
 from quality import confirm
@@ -118,13 +115,11 @@ class Glossary(unittest.TestCase):
         self.addCleanup(w.close)
         w.show()
 
-        def choose():
-            dlg = app.activeModalWidget()
-            dlg.findChild(QLineEdit).setText("drawer")
-            dlg.accept()
-
-        QTimer.singleShot(0, choose)
         w.open_glossary()
+        app.processEvents()
+        self.assertEqual(w.stack.currentIndex(), 4)
+        w.term_query.setText("drawer")
+        w.term_go.click()
         self.assertEqual(w.query.text(), "Schublade")
         w.goto_page(1)
         self.assertIn("Schubkasten", w.alias_hint.text())

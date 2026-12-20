@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
+    QLineEdit,
     QListWidget,
     QListWidgetItem,
     QPushButton,
@@ -177,8 +178,8 @@ def guide(w, first=False):
             "Drücke ⌘ F, gib einen Fachbegriff ein und bestätige mit Enter. Öffne einen Treffer, um die markierte Stelle im Original zu lesen. Normen haben einen eigenen Reiter.",
         ),
         (
-            "Nach Kursmodulen ordnen",
-            "Unter Analyse kannst du deine PDFs nach Kursmodulen ordnen. Prüfe die Vorschläge und übernimm die passenden Ziele. Die Originale bleiben am Platz.",
+            "Bei Bedarf analysieren",
+            "Die Suche funktioniert direkt nach dem Import. Wähle unter Analyse den Umfang und die Aufgaben. Prüfe die Freigabe. Kursordner schlägst du in der Bibliothek vor.",
         ),
     ]
     line = QHBoxLayout()
@@ -264,6 +265,7 @@ def library_page(w):
         menu_button(
             "Ordner",
             [
+                ("Kursmodule vorschlagen …", w.course_folders),
                 ("Neuer Ordner …", lambda: w.folder_action("new")),
                 ("Umbenennen …", lambda: w.folder_action("rename")),
                 ("Entfernen …", lambda: w.folder_action("remove")),
@@ -331,89 +333,6 @@ def action_page(w, settings=False):
             "Exportieren",
             w.save,
         )
-    else:
-        tabs = QHBoxLayout()
-        layout.addLayout(tabs)
-        panes = QStackedWidget()
-        group = QButtonGroup(view)
-        for idx, name in enumerate(["Aufträge", "Seitenprüfung", "Verlauf"]):
-            tab = btn(name, lambda i=idx: panes.setCurrentIndex(i), style="tab")
-            tab.setCheckable(True)
-            group.addButton(tab)
-            tabs.addWidget(tab)
-            tab.setChecked(idx == 0)
-        tabs.addStretch()
-        panel = QWidget()
-        content = QVBoxLayout(panel)
-        content.setContentsMargins(0, 6, 0, 0)
-        content.setSpacing(11)
-        content.addWidget(named(QLabel("Inhalte erschliessen"), "subTitle"))
-        task(
-            content,
-            "scan-text",
-            "PDFs analysieren",
-            "Bibliothek lokal oder nach Zustimmung in der Cloud analysieren.",
-            "Einrichten",
-            w.bulk,
-        )
-        task(
-            content,
-            "folders",
-            "Nach Kursmodulen ordnen",
-            "Ziele aus gespeicherten Analysen und Dateinamen offline vorschlagen.",
-            "Vorschau",
-            w.course_folders,
-        )
-        content.addSpacing(10)
-        content.addWidget(named(QLabel("Bibliothek prüfen"), "subTitle"))
-        task(
-            content,
-            "list-checks",
-            "Bestand prüfen",
-            "Fehlende Prüfungen ergänzen und mögliche Handschrift finden.",
-            "Prüfen",
-            w.check_library,
-        )
-        task(
-            content,
-            "database",
-            "Suchindex neu aufbauen",
-            "Volltexte, Fachbegriffe und Analysen ohne KI indexieren.",
-            "Indexieren",
-            w.reindex,
-        )
-        content.addStretch()
-        panes.addWidget(panel)
-        checks = QWidget()
-        checklayout = QVBoxLayout(checks)
-        for j, text in enumerate(
-            [
-                "Offene Hinweise",
-                "Offene Handschrift",
-                "Noch ungeprüft",
-                "Bestätigte Seiten",
-            ],
-            1,
-        ):
-            task(
-                checklayout,
-                "notebook-pen",
-                text,
-                "Passende Seiten im Lesebereich anzeigen.",
-                "Anzeigen",
-                lambda n=j: w.show_reviews(n),
-            )
-        checklayout.addStretch()
-        panes.addWidget(checks)
-        history = QWidget()
-        col = QVBoxLayout(history)
-        col.addWidget(label("Aufträge seit dem letzten Start"))
-        w.history = QListWidget()
-        w.history.setWordWrap(True)
-        col.addWidget(w.history)
-        panes.addWidget(history)
-        layout.addWidget(panes, 1)
-    if settings:
         layout.addStretch()
     scroll = named(QScrollArea(), "desk")
     scroll.setWidgetResizable(True)
@@ -435,8 +354,12 @@ class Workspace:
         line.addWidget(self.stack, 1)
         self.stack.addWidget(split)
         self.stack.addWidget(library_page(self))
-        self.stack.addWidget(action_page(self))
+        from workflow import Analysis
+
+        self.flow = Analysis(self)
+        self.stack.addWidget(self.flow)
         self.stack.addWidget(action_page(self, True))
+        self.stack.addWidget(self.lexicon())
         self.manager = None
         box = QVBoxLayout(self.rail)
         box.setContentsMargins(14, 24, 14, 14)
@@ -465,7 +388,7 @@ class Workspace:
         link("Suche", "search", self.find_text)
         link("Bibliothek", "library-big", lambda: self.navigate(1))
         link("Analyse", "scan-text", lambda: self.navigate(2))
-        link("Fachbegriffe", "book-open", self.open_glossary, False)
+        link("Fachbegriffe", "book-open", self.open_glossary)
         self.links[0].setChecked(True)
         box.addSpacing(15)
         box.addWidget(named(QLabel("KURSMODULE"), "caption"))
@@ -480,7 +403,7 @@ class Workspace:
         box.addWidget(self.rings)
         link("Schnellstart", "circle-help", lambda: guide(self), False)
         link("Einstellungen", "settings-2", lambda: self.navigate(3))
-        self.setWindowIcon(symbol("book-open"))
+        self.links[3], self.links[4] = self.links[4], self.links[3]
         from PySide6.QtGui import QIcon
 
         self.setWindowIcon(QIcon(draw(size=128)))
@@ -488,7 +411,9 @@ class Workspace:
         QShortcut(QKeySequence("Escape"), self).activated.connect(self.escape_search)
 
     def escape_search(self):
-        if self.left.isHidden():
+        if self.stack.currentIndex() != 0:
+            self.navigate(0)
+        elif self.left.isHidden():
             self.expand()
         elif self.filters.isVisible():
             self.filter_button.setChecked(False)
@@ -501,7 +426,14 @@ class Workspace:
     def navigate(self, n):
         if self.left.isHidden():
             self.expand()
+        if n == 2 and self.stack.currentIndex() != 2:
+            self.flow.enter()
+        if n == 4:
+            self.load_terms()
         self.stack.setCurrentIndex(n)
+        if n == 4:
+            self.term_query.setFocus()
+            self.term_query.selectAll()
         for i, b in enumerate(self.links):
             b.setChecked(i == n)
         if n == 1 and self.manager is None:
@@ -590,11 +522,6 @@ class Workspace:
         self.review_filter.setCurrentIndex(n)
         self.tools_toggle.setChecked(True)
 
-    def reindex(self):
-        from batch import rebuild
-
-        self.begin_batch(lambda *args: rebuild(self.root, *args))
-
     def account_settings(self):
         if self.setup_codex():
             self.cloud(action="settings")
@@ -637,3 +564,149 @@ class Workspace:
         self.filter_button.setText(" Filter" + (f" · {n}" if n else ""))
         self.result_title.setText("Suchergebnisse" if self.has_hits else "Dokumente")
         self.result_title.setToolTip(self.directory.currentText())
+
+    def lexicon(self):
+        view, box, head = page("Fachbegriffe")
+        self.term_count = named(QLabel(), "muted")
+        head.addWidget(self.term_count)
+        self.term_query = named(QLineEdit(), "query")
+        self.term_query.setPlaceholderText("Begriff, Synonym oder Abkürzung suchen …")
+        self.term_query.setClearButtonEnabled(True)
+        self.term_query.addAction(symbol("search"), QLineEdit.LeadingPosition)
+        box.addWidget(self.term_query)
+        row = QHBoxLayout()
+        row.setSpacing(20)
+        box.addLayout(row, 1)
+        self.terms = named(QListWidget(), "records")
+        self.terms.setUniformItemSizes(True)
+        self.terms.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.terms.setTextElideMode(Qt.ElideRight)
+        row.addWidget(self.terms, 4)
+        card = named(QFrame(), "card")
+        row.addWidget(card, 5)
+        detail = QVBoxLayout(card)
+        detail.setContentsMargins(26, 26, 26, 26)
+        detail.setSpacing(14)
+        self.term_source = named(label(""), "eyebrow")
+        self.term_title = named(label(""), "subTitle")
+        self.term_alias = label("")
+        self.term_alias.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        self.term_info = named(label(""), "muted")
+        self.term_go = btn("In Unterlagen suchen", self.use_term, style="primary")
+        for item in [
+            self.term_source,
+            self.term_title,
+            self.term_alias,
+            self.term_info,
+        ]:
+            detail.addWidget(item)
+        detail.addStretch()
+        detail.addWidget(
+            named(label("Die aktuellen Suchfilter bleiben aktiv."), "muted")
+        )
+        detail.addWidget(self.term_go)
+        self.term_query.textChanged.connect(self.filter_terms)
+        self.terms.currentItemChanged.connect(self.term_detail)
+        self.terms.itemActivated.connect(self.use_term)
+        self.term_query.returnPressed.connect(self.use_term)
+        return view
+
+    def load_terms(self):
+        from retrieval import BASE_TERMS, groups
+
+        self.entries = sorted(
+            [
+                (g, i < len(BASE_TERMS), " ".join(g).casefold())
+                for i, g in enumerate(groups(self.db))
+            ],
+            key=lambda x: x[0][0].casefold(),
+        )
+        self.filter_terms()
+
+    def filter_terms(self):
+        q = self.term_query.text().strip().casefold()
+        self.terms.blockSignals(True)
+        self.terms.clear()
+        for i, (g, _, text) in enumerate(self.entries):
+            if q in text:
+                item = QListWidgetItem(g[0])
+                item.setData(Qt.UserRole, i)
+                item.setToolTip(" · ".join(g))
+                self.terms.addItem(item)
+        self.terms.blockSignals(False)
+        self.term_count.setText(f"{self.terms.count()} Begriffe")
+        if self.terms.count():
+            self.terms.setCurrentRow(0)
+        else:
+            self.term_detail(None)
+
+    def term_detail(self, item):
+        from pathlib import Path
+
+        from retrieval import phrase, tokens
+
+        self.term_go.setEnabled(bool(item))
+        if not item:
+            self.term_source.clear()
+            self.term_title.setText("Kein passender Begriff")
+            self.term_alias.setText("Versuche einen kürzeren Suchbegriff.")
+            self.term_info.clear()
+            return
+        group, base, _ = self.entries[item.data(Qt.UserRole)]
+        self.term_source.setText(
+            "GRUNDWORTSCHATZ" if base else "AUS PDF   ·   AUTOMATISCH ERKANNT"
+        )
+        self.term_title.setText(group[0])
+        self.term_alias.setText("Weitere Bezeichnungen\n\n" + "\n".join(group[1:]))
+        expr = " OR ".join(phrase(tokens(t)) for t in group)
+        n = self.db.execute(
+            "select count(*) from pages where pages match ?", (expr,)
+        ).fetchone()[0]
+        text = ("1 Seite" if n == 1 else f"{n} Seiten") + " in der gesamten Bibliothek"
+        if not base:
+            citations = self.db.execute(
+                """select name,number from term_pairs join documents on id=doc
+            where term=? and alias=? order by name,number limit 3""",
+                group,
+            )
+            text += "\n\n" + "\n".join(
+                f"{Path(name).name} · S. {number}" for name, number in citations
+            )
+        self.term_info.setText(text)
+
+    def use_term(self):
+        if self.terms.currentItem():
+            self.search_term(self.terms.currentItem().text())
+
+
+STYLE += """
+QLabel#flowStep,QLabel#activeStep{font-size:14px;padding:9px 0 12px;color:#64786b;border-bottom:2px solid #dce5df}
+QLabel#activeStep{color:#114f38;border-color:#145339;font-weight:600}
+QFrame#option,QFrame#chosen{background:white;border-radius:13px;border:1px solid #dce4de}
+QFrame#option:hover{border-color:#6b9982}
+QFrame#chosen{background:#e7f2e9;border-color:#4e896c}
+QPushButton#scopeChoice{min-width:205px;font-size:15px;font-weight:600;text-align:left;padding:18px 12px;background:transparent;border:0}
+QPushButton#method{background:white;color:#50665a;padding:11px}
+QPushButton#method:checked{background:#e7f2e9;border:1px solid #428266;color:#164832;font-weight:600}
+QCheckBox#job{font-size:15px;font-weight:600;spacing:10px}
+QPushButton#primary:disabled{background:#e3ebe5;color:#68766d;border-color:#e3ebe5}
+QLabel#eyebrow{color:#557664;font-weight:600;letter-spacing:1px;font-size:11px}
+QListWidget#records{background:white;border:1px solid #dce4de;border-radius:12px;padding:8px;outline:0}
+QListWidget#records::item{border-radius:7px;padding:12px 14px;font-size:14px}
+QListWidget#records::item:hover{background:#f3f7f3}
+QListWidget#records::item:selected{background:#e1efe5;color:#123e2c;font-weight:600}
+QPlainTextEdit#review{border:0;background:#f5f7f3;padding:9px}
+QDialog{background:#fcfcf9}
+QDialog QPushButton{padding:9px 14px;border-radius:9px}
+QDialog QLineEdit,QDialog QPlainTextEdit{background:white;padding:10px;border:1px solid #d6e0d8}
+QDialog QTableView,QDialog QTreeWidget{background:white;border:1px solid #dae4dc;border-radius:9px}
+QDialog QHeaderView::section{background:#eef4ee;padding:9px;border:0}
+"""
+STYLE += """
+QPushButton#scopeChoice:checked,QPushButton#scopeChoice:checked:hover{color:#0e4c35;background:transparent;border:none}
+QPushButton#scopeChoice:disabled{color:#829288}
+QPushButton#method:checked:hover{background:#d9ebdd;color:#114631}
+QLabel#flowStep,QLabel#activeStep{border:0;border-bottom:2px solid #dce5df}
+QLabel#activeStep{border-bottom:2px solid #145339}
+QLabel#flowTitle{font-size:15px;color:#213d31;font-weight:600}
+"""
