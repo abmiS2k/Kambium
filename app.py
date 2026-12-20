@@ -952,6 +952,61 @@ class Window(Organizer, QMainWindow):
             )
         )
 
+    def course_folders(self):
+        from contextlib import closing
+        from course_plan import propose
+
+        def scan(notify):
+            with closing(connect(self.root)) as db:
+                return propose(db, QThread.currentThread().isInterruptionRequested)
+
+        self.centralWidget().setEnabled(False)
+        self.stop.setText("Stoppen")
+        self.stop.setEnabled(True)
+        self.stop.show()
+        self.statusBar().showMessage(
+            "Kursmodule und gespeicherte KI-Analysen auswerten …"
+        )
+        self.job = Job(scan)
+        self.job.finished.connect(self.review_courses)
+        self.job.start()
+
+    def review_courses(self):
+        from course_plan import apply_plan
+        from course_dialog import review
+        import sqlite3
+
+        self.centralWidget().setEnabled(True)
+        self.stop.hide()
+        self.stop.setText("Import abbrechen")
+        self.statusBar().clearMessage()
+        if self.job.error:
+            Notice.warning(self, "Kursmodule", self.job.error)
+            return
+        plan = self.job.result
+        self.job.result = None
+        if plan is None:
+            return
+        if not plan:
+            Notice.information(
+                self,
+                "Kursmodule",
+                "Keine neuen Zuordnungen. Normen und bereits manuell eingeordnete PDFs bleiben unverändert.",
+            )
+            return
+        if not review(self, plan):
+            return
+        try:
+            count = apply_plan(self.db, plan)
+        except (ValueError, sqlite3.Error) as exc:
+            Notice.warning(self, "Kursmodule", str(exc))
+            return
+        self.directory.blockSignals(True)
+        self.directory.setCurrentIndex(0)
+        self.directory.blockSignals(False)
+        self.reload()
+        self.statusBar().showMessage(f"{count} PDFs in Kursmodule eingeordnet")
+
     def bulk(self):
         from dialogs import bulk_options
         from batch import rebuild
@@ -960,6 +1015,8 @@ class Window(Organizer, QMainWindow):
         if not choice:
             return
         task, missing = choice
+        if task == "courses":
+            return self.course_folders()
         if task == "review":
             return self.check_library()
         if task == "index":

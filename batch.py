@@ -8,6 +8,7 @@ from time import monotonic
 from library import connect, pdf
 from retrieval import update_pairs
 from structure import resolve_pdf
+from topics import install_topics, split_topic
 
 
 def rebuild(root, notify, cancelled, emit):
@@ -61,6 +62,7 @@ def run_pages(
     start = monotonic()
     doc = current = None
     with closing(connect(root)) as db:
+        install_topics(db)
         # Freeze only row references, without retaining text or images.
         rows = db.execute(
             "select rowid,doc,number from pages" + where + " order by rowid", args
@@ -108,6 +110,7 @@ def run_pages(
                     if cancelled():
                         break
                     result = generate(row["body"], image).strip()
+                    result, topic = split_topic(result)
                     if not result:
                         raise ValueError("Leere Modellantwort")
                     with db:
@@ -118,6 +121,15 @@ def run_pages(
                         if not changed.rowcount:
                             raise ValueError(
                                 "Bibliothek wurde während der Analyse geändert."
+                            )
+                        db.execute(
+                            "delete from page_topics where doc=? and number=?",
+                            (ident, n),
+                        )
+                        if topic:
+                            db.execute(
+                                "insert into page_topics values(?,?,?)",
+                                (ident, n, topic),
                             )
                     saved += 1
                 else:

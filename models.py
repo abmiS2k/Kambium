@@ -16,7 +16,7 @@ PORTS = {LM: 1234, LLAMA: 8080, OLLAMA: 11434}
 SYSTEM = Path(getattr(sys, "_MEIPASS", Path(__file__).parent)) / "KambiumSystemModel"
 
 
-def apple(prompt=None):
+def apple(prompt=None, topic=False):
     if (
         sys.platform != "darwin"
         or int(platform.mac_ver()[0].split(".")[0]) < 26
@@ -28,6 +28,10 @@ def apple(prompt=None):
     cmd = [str(SYSTEM)]
     if prompt is None:
         cmd.append("--check")
+    elif topic:
+        from topics import INSTRUCTION
+
+        cmd.extend(["--topic", INSTRUCTION])
     result = subprocess.run(
         cmd,
         input=prompt or "",
@@ -143,7 +147,10 @@ def generate(provider, data, request):
     if provider == APPLE:
         # Keep each context small, including on long pages.
         body = data["prompt"]
-        return "\n".join(apple(body[i : i + 3500]) for i in range(0, len(body), 3500))
+        return "\n".join(
+            apple(body[i : i + 3500], topic=i + 3500 >= len(body))
+            for i in range(0, len(body), 3500)
+        )
     content = [{"type": "text", "text": data["prompt"]}]
     for encoded in data.get("images", []):
         content.append(

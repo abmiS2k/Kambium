@@ -121,6 +121,7 @@ def masthead(w, layout, button):
         menu_button(
             "Werkzeuge",
             [
+                ("Nach Kursmodulen ordnen …", w.course_folders),
                 ("Ordner erstellen …", lambda: w.edit_folder(False)),
                 ("Ordner umbenennen …", lambda: w.edit_folder(True)),
                 ("PDF verschieben …", w.move_pdf),
