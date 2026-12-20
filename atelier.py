@@ -3,18 +3,16 @@
 from collections import Counter
 from math import cos, sin
 
-from PySide6.QtCore import QPointF, QSize, Qt
+from PySide6.QtCore import QPointF, Qt
 from PySide6.QtGui import QColor, QKeySequence, QPainter, QPainterPath, QShortcut
 from PySide6.QtWidgets import (
     QButtonGroup,
-    QDialog,
     QFrame,
     QHBoxLayout,
     QLabel,
     QLineEdit,
     QListWidget,
     QListWidgetItem,
-    QPushButton,
     QScrollArea,
     QStackedWidget,
     QVBoxLayout,
@@ -22,78 +20,9 @@ from PySide6.QtWidgets import (
 )
 
 from brand import draw, symbol
-from dialogs import label
-from interface import menu_button, named
+from kambium_ui import Form, btn, label, menu_button, named, page, task
 from manager import Manager
 from updates import VERSION
-
-STYLE = """
-QWidget#rail{background:qlineargradient(x1:0,y1:0,x2:0.8,y2:1,stop:0 #153f32,stop:1 #0a3329)}
-#rail QLabel{color:#fff9e9;background:transparent}
-#rail QLabel#brand{font: bold 27px "Georgia","Liberation Serif";color:#fff8e6}
-#rail QLabel#caption{font-size:11px;letter-spacing:1.5px;color:#a2beaf;font-weight:600;padding:12px 9px 3px}
-#rail QPushButton{color:#e3eee7;text-align:left;background:transparent;border:0;padding:10px 13px;font-size:14px}
-#rail QPushButton:checked{background:#ffffff; background:rgba(255,255,255,30);font-weight:600;color:white}
-#rail QPushButton:hover{background:rgba(255,255,255,20)}
-#rail QListWidget{background:transparent;border:0;outline:0;color:#ddebde;font-size:14px}
-#rail QListWidget::item{border-radius:7px;padding:8px 12px}
-#rail QListWidget::item:hover,#rail QListWidget::item:selected{background:rgba(255,255,255,26);color:white}
-#rail QScrollBar:vertical{background:transparent;width:5px}
-#rail QScrollBar::handle:vertical{background:#719785}
-QLabel#pageTitle{font:bold 32px "Georgia","Liberation Serif";color:#24352c}
-QLabel#subTitle{font:bold 22px "Georgia","Liberation Serif";color:#24352c}
-QLabel#subtitle{font-size:14px;font-weight:600;color:#23382d}
-QLabel#muted{color:#63736a;font-size:13px}
-QWidget#desk{background:#fcfcf9}
-QWidget#left,QWidget#reader{background:white}
-QFrame#card{background:white;border:1px solid #dde4dc;border-radius:12px}
-QLabel#tile{background:#edf4ed;border-radius:11px}
-QPushButton#tab{background:transparent;border:none;border-radius:0;color:#67776e;padding:10px 6px;border-bottom:2px solid #e4e9e4}
-QPushButton#tab:checked{color:#114831;border-bottom:2px solid #104d39;font-weight:650}
-QPushButton#tab:hover{background:#f1f6f1}
-QPushButton#tab:disabled{color:#909991}
-QLineEdit#query{font-size:16px;border:1px solid #afc1b5;background:#fafbf9;padding:8px 11px;border-radius:10px}
-QLineEdit#query:focus{border-color:#367155}
-QFrame#filters{background:#fbfcfa;border:1px solid #d7e2d9;border-radius:12px}
-#filters QPushButton{text-align:left;padding:7px 10px;background:transparent;border:none}
-#filters QPushButton:checked,#filters QPushButton:hover{color:#164e34;background:#e3efe5}
-QPushButton#plain{background:transparent;color:#40544a;border:0;padding:6px;border-radius:6px}
-QPushButton#plain:hover{background:#edf3ec}
-QPushButton#plain:disabled{color:#939b95}
-QPushButton#plain:checked{background:#e1ece3;color:#154732}
-QWidget#toolbar{background:#f8faf8;border-top:1px solid #e6eae5;border-bottom:1px solid #dde2db}
-QScrollArea#canvas{background:#e9ebe8}
-QScrollArea#desk{border:0}
-QComboBox{background:#fff;border-radius:8px;padding:7px 26px 7px 10px}
-QComboBox QAbstractItemView{background:white;border:1px solid #d5dfd7;outline:0;padding:5px;selection-background-color:#e0eee4;selection-color:#104832}
-QComboBox QAbstractItemView::item{min-height:31px;padding:2px 9px;border-radius:5px}
-QMenu{border-radius:9px;padding:6px}
-QMenu::item{padding:9px 22px;border-radius:5px}
-QDialog#guide{background:#fffefa;border:1px solid #d7ddd3}
-#guide QLabel#kicker{color:#48735c;font-size:11px;letter-spacing:1.7px;font-weight:600}
-#guide QLabel#body{color:#536258;font-size:15px}
-#guide QLabel#guideTitle{font:bold 28px "Georgia","Liberation Serif"}
-QStatusBar{background:#f8faf7}
-"""
-
-
-def btn(text, fn, ic=None, style="plain"):
-    b = named(QPushButton(text), style)
-    b.setAutoDefault(False)
-    if ic:
-        b.setIcon(
-            symbol(
-                ic,
-                "#fff"
-                if style == "primary"
-                else "#c7dccf"
-                if style == "railButton"
-                else "#3c6452",
-            )
-        )
-        b.setIconSize(QSize(18, 18))
-    b.clicked.connect(lambda: fn())
-    return b
 
 
 def ring(p, x, y, color, scale=1):
@@ -150,11 +79,8 @@ class Banner(QWidget):
 def guide(w, first=False):
     if first and w.settings.value("tour/seen", False, type=bool):
         return
-    dlg = named(QDialog(w, Qt.Dialog | Qt.FramelessWindowHint), "guide")
-    dlg.setFixedWidth(546)
-    dlg.setWindowTitle("Schnellstart")
-    layout = QVBoxLayout(dlg)
-    layout.setContentsMargins(1, 1, 1, 1)
+    dlg = Form(w, "Schnellstart", 590, guide=True)
+    layout = dlg.body
     hero = Banner(True)
     layout.addWidget(hero)
     content = QVBoxLayout()
@@ -171,7 +97,7 @@ def guide(w, first=False):
     steps = [
         (
             "Deine Unterlagen sammeln",
-            "Wähle in der Bibliothek unter Importieren einen Ordner im Finder. Kambium erfasst auch die Unterordner. Du entscheidest, ob du PDFs verknüpfst oder kopierst.",
+            "Wähle in der Bibliothek unter Importieren einen Ordner oder ziehe ihn aus dem Finder ins Hauptfenster. Kambium erfasst auch die Unterordner. Du entscheidest, ob du PDFs verknüpfst oder kopierst.",
         ),
         (
             "Die richtige Stelle finden",
@@ -215,48 +141,10 @@ def guide(w, first=False):
         back.setVisible(i > 0)
 
     show(0)
-    shade = QWidget(w.centralWidget())
-    shade.setStyleSheet("background:rgba(6,30,22,90)")
-    shade.setGeometry(w.centralWidget().rect())
-    shade.show()
-    try:
-        done = dlg.exec()
-        w.settings.setValue("tour/seen", True)
-    finally:
-        shade.deleteLater()
-        dlg.deleteLater()
+    done = dlg.exec()
+    w.settings.setValue("tour/seen", True)
     if done:
         w.navigate(1)
-
-
-def page(title):
-    widget = named(QWidget(), "desk")
-    layout = QVBoxLayout(widget)
-    layout.setContentsMargins(32, 30, 32, 22)
-    layout.setSpacing(16)
-    head = QHBoxLayout()
-    head.addWidget(named(QLabel(title), "pageTitle"))
-    head.addStretch()
-    layout.addLayout(head)
-    return widget, layout, head
-
-
-def task(layout, ic, title, description, action, fn):
-    frame = named(QFrame(), "card")
-    line = QHBoxLayout(frame)
-    line.setContentsMargins(21, 16, 21, 16)
-    line.setSpacing(18)
-    tile = named(QLabel(), "tile")
-    tile.setFixedSize(48, 48)
-    tile.setAlignment(Qt.AlignCenter)
-    tile.setPixmap(symbol(ic, size=26).pixmap(26, 26))
-    line.addWidget(tile)
-    text = QVBoxLayout()
-    text.addWidget(named(QLabel(title), "subtitle"))
-    text.addWidget(named(label(description), "muted"))
-    line.addLayout(text, 1)
-    line.addWidget(btn(action, fn, style="action"))
-    layout.addWidget(frame)
 
 
 def library_page(w):
@@ -343,6 +231,8 @@ def action_page(w, settings=False):
 
 class Workspace:
     def assemble(self, outer, split):
+        self.forms = []
+        self.choice = None
         line = QHBoxLayout()
         line.setSpacing(0)
         outer.setContentsMargins(0, 0, 0, 0)
@@ -411,6 +301,12 @@ class Workspace:
         QShortcut(QKeySequence("Escape"), self).activated.connect(self.escape_search)
 
     def escape_search(self):
+        if self.choice:
+            self.choice.dismiss()
+            return
+        if self.forms:
+            self.forms[-1].reject()
+            return
         if self.stack.currentIndex() != 0:
             self.navigate(0)
         elif self.left.isHidden():
@@ -419,11 +315,15 @@ class Workspace:
             self.filter_button.setChecked(False)
 
     def find_text(self):
+        if self.forms or self.choice:
+            return
         self.navigate(0)
         self.query.setFocus()
         self.query.selectAll()
 
     def navigate(self, n):
+        if self.forms:
+            return
         if self.left.isHidden():
             self.expand()
         if n == 2 and self.stack.currentIndex() != 2:
@@ -677,36 +577,3 @@ class Workspace:
     def use_term(self):
         if self.terms.currentItem():
             self.search_term(self.terms.currentItem().text())
-
-
-STYLE += """
-QLabel#flowStep,QLabel#activeStep{font-size:14px;padding:9px 0 12px;color:#64786b;border-bottom:2px solid #dce5df}
-QLabel#activeStep{color:#114f38;border-color:#145339;font-weight:600}
-QFrame#option,QFrame#chosen{background:white;border-radius:13px;border:1px solid #dce4de}
-QFrame#option:hover{border-color:#6b9982}
-QFrame#chosen{background:#e7f2e9;border-color:#4e896c}
-QPushButton#scopeChoice{min-width:205px;font-size:15px;font-weight:600;text-align:left;padding:18px 12px;background:transparent;border:0}
-QPushButton#method{background:white;color:#50665a;padding:11px}
-QPushButton#method:checked{background:#e7f2e9;border:1px solid #428266;color:#164832;font-weight:600}
-QCheckBox#job{font-size:15px;font-weight:600;spacing:10px}
-QPushButton#primary:disabled{background:#e3ebe5;color:#68766d;border-color:#e3ebe5}
-QLabel#eyebrow{color:#557664;font-weight:600;letter-spacing:1px;font-size:11px}
-QListWidget#records{background:white;border:1px solid #dce4de;border-radius:12px;padding:8px;outline:0}
-QListWidget#records::item{border-radius:7px;padding:12px 14px;font-size:14px}
-QListWidget#records::item:hover{background:#f3f7f3}
-QListWidget#records::item:selected{background:#e1efe5;color:#123e2c;font-weight:600}
-QPlainTextEdit#review{border:0;background:#f5f7f3;padding:9px}
-QDialog{background:#fcfcf9}
-QDialog QPushButton{padding:9px 14px;border-radius:9px}
-QDialog QLineEdit,QDialog QPlainTextEdit{background:white;padding:10px;border:1px solid #d6e0d8}
-QDialog QTableView,QDialog QTreeWidget{background:white;border:1px solid #dae4dc;border-radius:9px}
-QDialog QHeaderView::section{background:#eef4ee;padding:9px;border:0}
-"""
-STYLE += """
-QPushButton#scopeChoice:checked,QPushButton#scopeChoice:checked:hover{color:#0e4c35;background:transparent;border:none}
-QPushButton#scopeChoice:disabled{color:#829288}
-QPushButton#method:checked:hover{background:#d9ebdd;color:#114631}
-QLabel#flowStep,QLabel#activeStep{border:0;border-bottom:2px solid #dce5df}
-QLabel#activeStep{border-bottom:2px solid #145339}
-QLabel#flowTitle{font-size:15px;color:#213d31;font-weight:600}
-"""

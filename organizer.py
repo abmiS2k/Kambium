@@ -4,7 +4,6 @@ from pathlib import Path
 
 from PySide6.QtCore import Qt, QThread, QTimer
 from PySide6.QtWidgets import (
-    QApplication,
     QCheckBox,
     QComboBox,
     QLabel,
@@ -14,9 +13,9 @@ from PySide6.QtWidgets import (
     QSpinBox,
 )
 
-from dialogs import Notice, actions, confirm_removal, edit_value, panel
+from dialogs import Notice, confirm_removal, edit_value
 from imports import synchronize
-from interface import Picker
+from kambium_ui import Picker, actions, panel
 from library import connect
 from manager import fmt
 from parallel import worker_count
@@ -97,7 +96,8 @@ class Organizer:
     def sync(self, background):
         if (
             not self.centralWidget().isEnabled()
-            or QApplication.activeModalWidget()
+            or self.forms
+            or self.choice
             or (self.job and self.job.isRunning())
         ):
             return

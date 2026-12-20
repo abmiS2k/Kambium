@@ -18,10 +18,9 @@ from PySide6.QtWidgets import (
 
 from analysis_cloud import analyze_cloud
 from analysis_local import analyze
-from atelier import btn, page
 from batch import rebuild
 from dialogs import label
-from interface import Picker, named
+from kambium_ui import Picker, btn, named, page
 from quality import backfill, transcribe
 
 

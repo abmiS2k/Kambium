@@ -1,9 +1,10 @@
-Kambium 0.14.0 führt dich über **Analyse** in drei Schritten durch einen Auftrag.
+Kambium 0.15.0 für Apple Silicon ab macOS 15
 
-1. **Umfang** – Wähle die aktuelle Seite, das ganze PDF oder die gesamte Bibliothek.
-2. **Aufgaben** – Kombiniere die Seitenprüfung mit einer lokalen Analyse oder ChatGPT. Handschrift lässt sich gezielt auf der aktuellen Seite lesen. Für die Bibliothek kannst du bei Bedarf den Suchindex erneuern.
-3. **Freigabe** – Prüfe Aufgaben, Modell und Seitenzahl. Vorhandene KI-Entwürfe bleiben standardmässig erhalten. Für die Übertragung an OpenAI ist deine ausdrückliche Zustimmung erforderlich.
+- Dateiauswahl, Modellverwaltung, Schnellstart und Berichte bleiben im Hauptfenster. Mit Esc kehrst du zur vorherigen Ansicht zurück.
+- Ziehe einen Hauptordner oder mehrere PDFs aus dem Finder in Kambium. Unter **Bibliothek → Importieren** kannst du den Speicherort auch direkt in der App auswählen.
+- In der Bibliothek wechselst du direkt zwischen allen Dokumenten, Unterlagen und Normen. Längere Auswahllisten lassen sich durchsuchen.
+- Bei der Seitenprüfung steht das zoombare Original neben dem erfassten Text und deiner Ergänzung.
 
-Die Suche funktioniert direkt nach dem Import. Die Seitenansicht zeigt Hinweise zum Original. Fachbegriffe, Synonyme und Herkunft findest du jetzt im Hauptfenster. Kursordner lassen sich über **Bibliothek → Ordner** vorschlagen.
+**ChatGPT-Anmeldung** – Kopiere den Anmeldelink in Kambium und öffne ihn auf demselben Mac im Browser. Teile diesen Link mit niemandem.
 
-Für Apple Silicon ab macOS 15. Laufende Aufträge abschliessen, Kambium beenden und die App im Finder unter Programme ersetzen. Die Bibliothek bleibt erhalten. Die App ist nicht von Apple notarisiert.
+**Installation** – Schliesse laufende Aufträge ab, beende Kambium und ersetze die App unter Programme. Die Bibliothek bleibt erhalten. Die App ist nicht von Apple notarisiert. macOS kann beim Öffnen eine Sicherheitswarnung anzeigen.

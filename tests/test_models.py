@@ -9,7 +9,7 @@ import models
 from analysis_local import analyze
 from app import QApplication, Window
 from dialogs import local_models
-from interface import Picker
+from kambium_ui import Picker
 from library import connect, digest, ingest
 from quality import transcribe
 from sample_pdf import Sample
@@ -57,7 +57,7 @@ class Local(unittest.TestCase):
         )
 
     def test_dialog(self):
-        app = QApplication.instance() or QApplication([])
+        self.app = QApplication.instance() or QApplication([])
         with tempfile.TemporaryDirectory() as tmp:
             w = Window(Path(tmp))
             w.available_models = {
@@ -66,7 +66,7 @@ class Local(unittest.TestCase):
             }
 
             def select():
-                dlg = app.activeModalWidget()
+                dlg = w.forms[-1]
                 try:
                     dlg.findChildren(Picker)[0].setCurrentText(models.LM)
                 finally:

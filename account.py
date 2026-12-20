@@ -6,13 +6,13 @@ import re
 import shutil
 import subprocess
 import tempfile
-import webbrowser
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from pathlib import Path
 from queue import Empty, Queue
 from threading import Thread
 from time import monotonic
 from urllib.parse import urlsplit
+
 from topics import INSTRUCTION
 
 HOME = Path.home() / "Library" / "Application Support" / "Kambium" / "ChatGPT"
@@ -137,15 +137,16 @@ class Client:
         if info and info["type"] == "chatgpt":
             return info.get("email") or info.get("workspaceName") or "ChatGPT"
 
-    def login(self):
+    def login(self, present):
         info = self.call("account/login/start", {"type": "chatgpt"})
         url = info["authUrl"]
         if (
             urlsplit(url).scheme != "https"
             or urlsplit(url).hostname != "auth.openai.com"
-            or not webbrowser.open(url)
+            or urlsplit(url).username is not None
         ):
             raise ValueError("Anmeldeseite konnte nicht geöffnet werden.")
+        present(url)
         for msg in self.events(300):
             data = msg.get("params", {})
             if (
@@ -326,15 +327,21 @@ def session(stop=lambda: False, preferred=""):
                 except subprocess.TimeoutExpired:
                     proc.kill()
                     proc.wait()
+                # A failed flush may leave buffered input. Close it before
+                # Popen.__exit__ so a dead pipe cannot mask the CLI diagnostic.
+                with suppress(BrokenPipeError):
+                    proc.stdin.close()
 
 
-def link(action, stop, preferred=""):
+def link(action, stop, preferred="", present=None):
     with session(stop, preferred) as client:
         if action == "logout":
             client.call("account/logout", {})
             return None
         if action == "login":
-            client.login()
+            if not present:
+                raise ValueError("Anmeldelink nicht verfügbar.")
+            client.login(present)
         name = client.account()
         if name:
             models = client.models()
