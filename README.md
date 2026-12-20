@@ -10,6 +10,10 @@ Kambium ist eine lokale PDF-Bibliothek für Unterrichtsunterlagen, Normen und ha
 2. Über **Importieren** einen Hauptordner oder einzelne PDFs auswählen. Kopien und Verknüpfungen sind möglich.
 3. Mit **⌘F** suchen. Die Reiter trennen Unterlagen und Normen. Über **Seitenprüfung & KI** lassen sich Hinweise bearbeiten und Analysen starten.
 
+## Neu in 0.12.0
+
+Unter **Werkzeuge → Nach Kursmodulen ordnen** kannst du Modul- und Themenordner prüfen und übernehmen. Die Cloud-Analyse startet wieder mit Codex 0.179. [Release-Hinweise](RELEASE.md)
+
 ## Neu in 0.11.1
 
 Kambium erkennt die in ChatGPT.app integrierte Codex CLI. Unter **Werkzeuge → Codex einrichten** kannst du die App auch im Finder auswählen.
