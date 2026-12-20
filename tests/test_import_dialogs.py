@@ -85,7 +85,7 @@ class SingleWindow(unittest.TestCase):
         file.visit(self.root)
         file.filename.setText("Sicherung")
         file.submit()
-        self.assertEqual(file.paths, [str(self.root / "Sicherung.kambium")])
+        self.assertEqual(file.paths, [str(self.root.resolve() / "Sicherung.kambium")])
         self.assertIs(self.w.stack.currentWidget(), form)
         self.w.escape_search()
         self.assertEqual(self.w.stack.currentIndex(), 1)
