@@ -32,11 +32,11 @@ Ein Klick markiert ein PDF, ⇧ + Klick einen Bereich. **Alle Treffer auswählen
 
 Das Entfernen löscht die Indexeinträge, Prüfungen, manuellen Ergänzungen und KI-Entwürfe. Es gibt keine Rückgängig-Funktion. Bei Bedarf vorher die Bibliothek exportieren. Originale, frühere Exporte und interne PDF-Kopien bleiben bestehen. Die automatische Quellenprüfung ignoriert entfernte Dateipfade, auch wenn sich der Inhalt ändert. Ein expliziter Neuimport der Datei oder eines übergeordneten Ordners hebt die Ausnahme für erfolgreich importierte Pfade auf. Ein neuer Dateipfad gilt als neue Quelle.
 
-**Bestand prüfen** arbeitet ausschliesslich an bisher ungeprüften Seiten. Die App erfasst den Index einmal und verteilt die Arbeit auf bis zu acht Prozesse. Abgeschlossene Blöcke bleiben bei einem Abbruch gespeichert. Die Restzeit ist eine Schätzung. Sind alle Seiten geprüft, werden nur noch die offenen Hinweise angezeigt.
+**Seiten prüfen** arbeitet ausschliesslich an bisher ungeprüften Seiten. Die App erfasst den Index einmal und verteilt die Arbeit auf bis zu acht Prozesse. Abgeschlossene Blöcke bleiben bei einem Abbruch gespeichert. Die Restzeit ist eine Schätzung. Sind alle Seiten geprüft, werden nur noch die offenen Hinweise angezeigt.
 
 ## Fachbegriffe und Synonyme
 
-In der Bibliothek öffnet **Fachbegriffe …** das durchsuchbare Verzeichnis. Es enthält deutsche, schweizerische und englische Bezeichnungen sowie Abkürzungen. Die Spalte **Seiten** zählt die Seiten mit mindestens einer der aufgeführten Bezeichnungen in der gesamten Bibliothek. Jede Seite zählt einmal. Die eigentliche Suche berücksichtigt zusätzlich aktive Filter und Wortanfänge.
+In der Seitenleiste öffnet **Fachbegriffe** das durchsuchbare Verzeichnis. Es enthält deutsche, schweizerische und englische Bezeichnungen sowie Abkürzungen. Die Detailansicht zählt die Seiten mit mindestens einer der aufgeführten Bezeichnungen in der gesamten Bibliothek. Jede Seite zählt einmal. Die eigentliche Suche berücksichtigt zusätzlich aktive Filter und Wortanfänge.
 
 - **Schublade** findet auch «Schubkasten» und «drawer». **MDF** findet «mitteldichte Faserplatte» und «medium density fibreboard».
 - Kambium erweitert vollständige Suchbegriffe. Weitere Wörter müssen auf derselben Seite vorkommen. Die Suche nach **Schublade Holz** findet damit auch «Schubkasten aus Holz». Mit ausgeschaltetem **Synonyme** bleibt die normale Wortanfangssuche aktiv.
@@ -68,7 +68,7 @@ python3 retrieval.py library.sqlite "Faserrichtung" --limit 10
 
 ## Unterlagen nach Kursmodulen ordnen
 
-Unter **Analyse → Nach Kursmodulen ordnen** öffnest du die Vorschau für alle Unterlagen, unabhängig von aktiven Filtern. Sie ist auch über **Stapelverarbeitung** erreichbar. Als Norm gekennzeichnete PDFs und manuell verschobene Unterlagen bleiben ausgenommen.
+Unter **Bibliothek → Ordner → Kursmodule vorschlagen** öffnest du die Vorschau für alle Unterlagen, unabhängig von aktiven Filtern. Sie ist auch über **Stapelverarbeitung** erreichbar. Als Norm gekennzeichnete PDFs und manuell verschobene Unterlagen bleiben ausgenommen.
 
 1. Analysiere die Unterlagen bei Bedarf lokal oder nach Freigabe in der Cloud. Neue Analysen können pro Seite ein Thema aus 22 Fachthemen liefern. Kambium speichert es getrennt vom Suchtext. Für frühere Analysen wertet Kambium Fachbegriffe im gespeicherten Entwurf aus. Die Vorschau funktioniert offline ohne Modellaufruf.
 2. Prüfe die Spalten **Ziel in Kambium** und **Grundlage**. Eine Modulkennung besteht aus einem Buchstaben und zwei Ziffern. Kambium gleicht Dateinamen, Ordner und die ersten Zeilen der ersten beiden Seiten ab. Ein eindeutiger Dateiname erlaubt eine Vorauswahl. Konflikte und fehlende Module bleiben zur Prüfung offen.
@@ -76,22 +76,22 @@ Unter **Analyse → Nach Kursmodulen ordnen** öffnest du die Vorschau für alle
 4. Markiere eine oder mehrere Zeilen, gib beispielsweise `Q08/Qualitätssicherung` ein und klicke auf **Ziel setzen**. Die Eingabe erlaubt ein Modul und bis zu zwei Unterordner. Über **Alle abwählen** kannst du zuerst die Vorauswahl entfernen. Filtern verändert die Häkchen nicht.
 5. **Übernehmen** verschiebt nur die angehakten Dokumente innerhalb von Kambium. **Abbrechen** verwirft die Vorschau. Importquellen und PDF-Dateien bleiben unverändert. Eine automatisch vorgeschlagene Zuordnung direkt zum Modul kann nach einer späteren Analyse um einen Themenordner ergänzt werden. Bestätigte Themenordner und eigene Ziele bleiben bei der nächsten Prüfung geschützt. Für spätere Korrekturen verwende **PDF verschieben** oder **Organisieren**.
 
-## Stapelverarbeitung
+## Analyse
 
-Unter **Analyse → Aufträge** gilt jeder Auftrag für die gesamte Bibliothek einschliesslich Normen und aller Ordner. Suchfilter schränken den Auftrag nicht ein. Jede importierte PDF wird pro Dokument-ID einmal berücksichtigt.
+Die Suche funktioniert sofort nach dem Import. Die Analyse ist optional und verändert die Originale nicht.
 
-- **Lokal analysieren** nutzt das unter **Einstellungen → Lokales Modell** gewählte Modell. Bei Bildmodellen müssen die unveränderten PDFs erreichbar sein.
-- **In der Cloud analysieren** öffnet die gesonderte Freigabe. Standardmässig verarbeiten beide Analysearten nur Seiten ohne Entwurf. Für eine Neuanalyse diese Option abwählen. Erfolgreiche Antworten ersetzen dann bisherige Entwürfe. Bereits gespeicherte Seiten bleiben bei Abbruch oder Fehler erhalten. Für die Fortsetzung bei fehlenden Entwürfen denselben Auftrag erneut starten.
-- **Suchindex neu aufbauen** erneuert den Volltextindex samt Analysen und die Begriffspaare aus den erfassten Texten. OCR und KI bleiben aus. Ein Abbruch erhält den alten Index.
-- **Bestand prüfen** ergänzt fehlende Prüfungen und zeigt auffällige Seiten.
+1. Öffne ein Dokument in der Suche. Unter **Analyse** wählst du die aktuelle Seite, das ganze PDF oder die gesamte Bibliothek. Die letzte Option umfasst auch Normen und ignoriert Suchfilter.
+2. Kombiniere die Aufgaben nach Bedarf. **Inhalte erschliessen** erstellt durchsuchbare KI-Entwürfe auf dem Mac oder über ChatGPT. **Seiten prüfen** ergänzt fehlende technische Prüfungen ohne Sprachmodell. Für die aktuelle Seite kannst du mit einem lokalen Bildmodell **Handschrift lesen**. Unter **Gesamte Bibliothek** lässt sich ausserdem bei Suchproblemen der Index erneuern.
+3. Prüfe Umfang und Aufgaben unter **Freigabe**. Vorhandene KI-Entwürfe bleiben standardmässig erhalten. Wenn du die Option abwählst, ersetzen erfolgreiche Antworten bisherige Entwürfe. Bei einem Abbruch bleiben gespeicherte Ergebnisse erhalten. Für die Fortsetzung den Auftrag mit aktivierter Option erneut starten.
+4. Vergleiche Vorschläge mit dem Original. Für die ganze Bibliothek kannst du danach Kursmodule vorschlagen lassen. Die Vorschau ist auch über **Bibliothek → Ordner** erreichbar.
 
 ## Cloud-Analyse
 
 Unter **Einstellungen → ChatGPT und Codex** den gefundenen Pfad prüfen. Bei abweichendem Installationsort über **Im Finder auswählen** die originale ChatGPT.app, Codex.app oder das ausführbare Programm codex wählen. Kambium erkennt auch die in ChatGPT integrierte Codex CLI. Mit **Automatisch suchen** und **Übernehmen** zur automatischen Erkennung zurückkehren. Falls die App keine CLI enthält und Homebrew installiert ist, im Terminal `brew install --cask codex` ausführen.
 
-Bei einer ChatGPT-App mit integrierter Codex CLI entfällt die separate Installation der [Codex CLI](https://developers.openai.com/codex/cli/). Ein ChatGPT-Konto mit Codex-Zugriff ist erforderlich. Unter **Einstellungen → ChatGPT und Codex** die Anmeldung im Browser bestätigen und ein Modell aus der Liste wählen. Die Auswahl stammt vom Codex-Client. Zugriff und Nutzungslimits hängen vom Konto ab. Der frühere Schlüsselzugang für OpenAI und Gemini entfällt. Über **Konto trennen** meldest du die separate Codex-Sitzung wieder ab. Codex verwaltet die Anmeldung unter `~/Library/Application Support/Kambium/ChatGPT` ausserhalb der Bibliothek. Zugangsdaten gehören nicht in einen Export.
+Bei einer ChatGPT-App mit integrierter Codex CLI entfällt die separate Installation der [Codex CLI](https://developers.openai.com/codex/cli/). Ein ChatGPT-Konto mit Codex-Zugriff ist erforderlich. Unter **Einstellungen → ChatGPT und Codex** die Anmeldung im Browser bestätigen. Das Modell wählst du bei der Freigabe im Assistenten. Die Auswahl stammt vom Codex-Client. Zugriff und Nutzungslimits hängen vom Konto ab. Der frühere Schlüsselzugang für OpenAI und Gemini entfällt. Über **Konto trennen** meldest du die separate Codex-Sitzung wieder ab. Codex verwaltet die Anmeldung unter `~/Library/Application Support/Kambium/ChatGPT` ausserhalb der Bibliothek. Zugangsdaten gehören nicht in einen Export.
 
-Eine Seite oder eine ganze PDF auswählen. Für alle PDFs **Analyse → Aufträge** verwenden. Erst nach Zustimmung erhält OpenAI pro Seite den erfassten Text einschliesslich bestätigter Ergänzungen. Optional werden bei bildfähigen Modellen Seitenbilder samt sichtbaren Notizen übertragen. Ohne Bilder werden textlose Seiten übersprungen. Übermittle nur freigegebene Inhalte. Es gelten die Datenverarbeitungsbedingungen deines Kontos. Jede Seite nutzt eine eigene temporäre Sitzung. Grosse Aufträge können das Codex-Kontingent ausschöpfen. Bei einem Modellfehler stoppt der Lauf.
+Eine Seite oder eine ganze PDF auswählen. Für alle PDFs **Analyse → Gesamte Bibliothek** verwenden. Erst nach Zustimmung erhält OpenAI pro Seite den erfassten Text einschliesslich bestätigter Ergänzungen. Optional werden bei bildfähigen Modellen Seitenbilder samt sichtbaren Notizen übertragen. Ohne Bilder werden textlose Seiten übersprungen. Übermittle nur freigegebene Inhalte. Es gelten die Datenverarbeitungsbedingungen deines Kontos. Jede Seite nutzt eine eigene temporäre Sitzung. Grosse Aufträge können das Codex-Kontingent ausschöpfen. Bei einem Modellfehler stoppt der Lauf.
 
 Gespeicherte Entwürfe lassen sich offline ohne weitere KI durchsuchen. Die Originalseite bleibt massgebend. Import, Suche und Bestandsprüfung lösen keine Cloud-Analyse aus.
 
@@ -165,12 +165,12 @@ Beim Warten auf eine langsame Seite plant Kambium weitere Seiten aus derselben o
 
 ## Qualitätsprüfung und Handschrift ab 0.4.0
 
-Bei neuen Importen prüft Kambium jede Seite automatisch. **Bestand prüfen** untersucht nach einem Update bisher ungeprüfte Seiten in der ganzen Bibliothek. Verknüpfte PDFs müssen verfügbar sein. Der Vorgang lässt sich abbrechen und später fortsetzen. Bereits vollständig geprüfte Dokumente bleiben erhalten. Die Prüfung verändert keine PDF.
+Bei neuen Importen prüft Kambium jede Seite automatisch. **Seiten prüfen** untersucht nach einem Update bisher ungeprüfte Seiten in der ganzen Bibliothek. Verknüpfte PDFs müssen verfügbar sein. Der Vorgang lässt sich abbrechen und später fortsetzen. Bereits vollständig geprüfte Dokumente bleiben erhalten. Die Prüfung verändert keine PDF.
 
 - **Prüfen · offen** zeigt mögliche Lücken sowie Stift- und Stempelmarkierungen. Hinweise entstehen bei fehlendem oder sehr kurzem Text, ungewöhnlichen Zeichen, geringer Bildauflösung und starkem Textverlust gegenüber der PDF-Textebene. Grafiken und Titelblätter können solche Hinweise auslösen. Die Prüfung kann fehlenden Text übersehen.
 - **Handschrift · offen** grenzt die Auswahl auf mögliche handschriftliche Ergänzungen ein. Kambium setzt die Stift- und Stempelmarkierungen einer Seite zu einem separaten Bild zusammen. Apple Vision versucht lokal, den Text zu lesen. Auch Skizzen oder normale Stempel können hier auftauchen. Im Menü der Trefferseiten lässt sich zwischen Fundstellen wechseln.
-- **Handschrift lesen** erzeugt bei Bedarf einen neuen Vorschlag mit dem im Feld eingetragenen lokalen Ollama-Bildmodell, beispielsweise gemma3:4b. Dieses muss bereits installiert und Ollama gestartet sein. Ohne separate Stift- oder Stempelmarkierungen verarbeitet es die ganze Seite. So lassen sich auch fest ins Seitenbild eingebettete Ergänzungen gezielt untersuchen. Vorhandene Vorschläge werden bei Erfolg ersetzt.
-- **Seite prüfen …** zeigt den erfassten Text und ein Feld für die Ergänzung. Zahlen, Einheiten und Fachbegriffe mit dem Original vergleichen. Nur bestätigte Ergänzungen fliessen zusätzlich in den Suchindex ein. Leeres Bestätigen schliesst einen Hinweis ohne Ergänzung und entfernt eine frühere Ergänzung. Die normale Texterkennung und bestehende KI-Notizen bleiben unabhängig davon erhalten. Für manuell ergänzte Wörter liegen keine exakten Markierungspositionen vor.
+- **Handschrift lesen** erzeugt bei Bedarf einen neuen Vorschlag mit dem ausgewählten lokalen Bildmodell, beispielsweise gemma3:4b. Dieses muss bereits installiert und Ollama gestartet sein. Ohne separate Stift- oder Stempelmarkierungen verarbeitet es die ganze Seite. So lassen sich auch fest ins Seitenbild eingebettete Ergänzungen gezielt untersuchen. Vorhandene Vorschläge werden bei Erfolg ersetzt.
+- **Mit Original vergleichen** zeigt den erfassten Text und ein Feld für die Ergänzung. Zahlen, Einheiten und Fachbegriffe mit dem Original vergleichen. Nur bestätigte Ergänzungen fliessen zusätzlich in den Suchindex ein. Leeres Bestätigen schliesst einen Hinweis ohne Ergänzung und entfernt eine frühere Ergänzung. Die normale Texterkennung und bestehende KI-Notizen bleiben unabhängig davon erhalten. Für manuell ergänzte Wörter liegen keine exakten Markierungspositionen vor.
 - **Noch ungeprüft** zeigt Seiten ohne technische Prüfung. **Bestätigt** zeigt manuell geprüfte Seiten. Mit **Alle Seiten** lässt sich der Filter wieder aufheben.
 
 Der Mac-Build kompiliert Vision.swift mit dem macOS SDK. Bei direktem Python-Start ohne kompiliertes Hilfsprogramm bleiben betroffene Seiten zur manuellen Prüfung offen.
@@ -179,4 +179,4 @@ Der Mac-Build kompiliert Vision.swift mit dem macOS SDK. Bei direktem Python-Sta
 
 Mit **⌘F** springst du ins Suchfeld. Mit der Eingabetaste startest du die Suche. Über **Bibliothek → Importieren** wählst du einen Ordner oder einzelne PDFs aus. In der Bibliothek verwaltest du Ordner und Quellen. Export und Updates findest du in den Einstellungen. Das private Repository ist jetzt unter `abmiS2k/Kambium` erreichbar.
 
-Links kannst du die Bibliothek filtern und zwischen Unterlagen und Normen umschalten. **Seitenprüfung & KI** öffnet die Werkzeuge für den aktuellen Fund. Über **Analyse → Seitenprüfung** öffnest du die passende Ansicht direkt. **Vollansicht** blendet die Seitenleiste aus. Mit **Esc** kehrst du zurück.
+Links kannst du die Bibliothek filtern und zwischen Unterlagen und Normen umschalten. Über **Filter** grenzt du die Seiten nach Prüfstatus ein. Unter **Hinweise zur Seite** vergleichst du eine Ergänzung mit dem Original. **Vollansicht** blendet die Seitenleiste aus. Mit **Esc** kehrst du zurück.

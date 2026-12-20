@@ -114,7 +114,16 @@ def inspect_batch(path, rows):
     return results
 
 
-def backfill(root, notify, cancelled, emit=lambda p, t: None, workers=None):
+def backfill(
+    root,
+    notify,
+    cancelled,
+    emit=lambda p, t: None,
+    workers=None,
+    *,
+    document=None,
+    page_number=None,
+):
     from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
     from multiprocessing import get_context
     from time import monotonic
@@ -134,8 +143,11 @@ def backfill(root, notify, cancelled, emit=lambda p, t: None, workers=None):
         for (
             pid,
             key,
-        ) in db.execute("""select p.rowid,p.doc from pages p left join review r
-          on r.doc=p.doc and r.number=p.number where r.doc is null"""):
+        ) in db.execute(
+            """select p.rowid,p.doc from pages p left join review r
+          on r.doc=p.doc and r.number=p.number where r.doc is null and (?1 is null or p.doc=?1) and (?2 is null or p.number=?2)""",
+            (document, page_number),
+        ):
             if cancelled():
                 return "Prüfung pausiert"
             groups.setdefault(key, []).append(pid)
@@ -220,7 +232,8 @@ def backfill(root, notify, cancelled, emit=lambda p, t: None, workers=None):
                 finish(key, size, results)
         emit(100, 0)
         outstanding, ink = db.execute(
-            "select count(*),count(nullif(kind,'')) from review where checked=0 and (warning<>'' or kind<>'')"
+            "select count(*),count(nullif(kind,'')) from review where checked=0 and (warning<>'' or kind<>'') and (?1 is null or doc=?1) and (?2 is null or number=?2)",
+            (document, page_number),
         ).fetchone()
         return f"Neu geprüft · {count} · Offen · {outstanding} · Mögliche Handschrift · {ink} · Nicht prüfbare PDFs · {len(errors)} · {monotonic() - started:.1f} s"
     finally:

@@ -8,7 +8,11 @@ Kambium ist eine lokale PDF-Bibliothek für Unterrichtsunterlagen, Normen und ha
 
 1. Laufende Importe und Prüfungen abschliessen. Die alte App beenden und Kambium.app nach Programme ziehen. Die Bibliothek bleibt erhalten. Die Entwicklerversion für Apple Silicon ist noch nicht von Apple notarisiert.
 2. Über **Bibliothek → Importieren** einen Hauptordner oder einzelne PDFs auswählen. Kopien und Verknüpfungen sind möglich.
-3. Mit **⌘F** suchen. Die Reiter trennen Unterlagen und Normen. Über **Seitenprüfung & KI** lassen sich Hinweise bearbeiten und Analysen starten.
+3. Mit **⌘F** suchen. Die Reiter trennen Unterlagen und Normen. Unter **Hinweise zur Seite** kannst du Vorschläge prüfen. **Analyse** führt durch alle optionalen Aufgaben.
+
+## Neu in 0.14.0
+
+Ein [Analyseassistent](docs/Handbuch.md#analyse) führt von der Auswahl bis zum Ergebnis. Das Fachlexikon zeigt Synonyme und Herkunft direkt im Hauptfenster.
 
 ## Neu in 0.13.0
 
@@ -16,7 +20,7 @@ Der Schnellstart erklärt Import, Suche und Kursmodule in drei Schritten. Über 
 
 ## Neu in 0.12.0
 
-Unter **Analyse → Nach Kursmodulen ordnen** kannst du Modul- und Themenordner prüfen und übernehmen. Die Cloud-Analyse startet wieder mit Codex 0.179. [Release-Hinweise](RELEASE.md)
+Unter **Bibliothek → Ordner → Kursmodule vorschlagen** kannst du Modul- und Themenordner prüfen und übernehmen. Die Cloud-Analyse startet wieder mit Codex 0.179. [Release-Hinweise](RELEASE.md)
 
 ## Neu in 0.11.1
 
@@ -52,12 +56,12 @@ Unter **Bibliothek** lassen sich PDFs nach Ordner, Quelle und Typ filtern, gemei
 
 ## Bibliothek
 
-- **Analyse → Nach Kursmodulen ordnen** schlägt für vollständige Unterlagen Modul und Thema vor. [Vorschau und Regeln](docs/Handbuch.md#unterlagen-nach-kursmodulen-ordnen)
+- **Bibliothek → Ordner → Kursmodule vorschlagen** schlägt für vollständige Unterlagen Modul und Thema vor. [Vorschau und Regeln](docs/Handbuch.md#unterlagen-nach-kursmodulen-ordnen)
 
-- **Bestand prüfen** arbeitet parallel mit Fortschritt und geschätzter Restzeit.
+- **Seiten prüfen** arbeitet parallel mit Fortschritt und geschätzter Restzeit.
 - **Bibliothek** ermöglicht das Entfernen mehrerer PDFs oder eines Ordners. [Auswirkungen auf Index und Quellen](docs/Handbuch.md#bibliothek-verwalten)
 - Einheitliche Dialoge für Import, Verwaltung, Dateiauswahl und Analyse.
-- **Analyse → Aufträge** für lokale Analyse, Cloud-Analyse, Neuaufbau des Index und Bestandsprüfung aller PDFs.
+- **Analyse → Gesamte Bibliothek** für lokale Analyse, Cloud-Analyse, Neuaufbau des Index und Bestandsprüfung aller PDFs.
 - [Cloud-Analyse](docs/Handbuch.md#cloud-analyse) mit ChatGPT über Codex, Modellauswahl aus der Liste und Freigabe pro Auftrag.
 
 ## Entwicklung
