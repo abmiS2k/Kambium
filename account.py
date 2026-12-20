@@ -158,6 +158,7 @@ class Client:
                 return
 
     def models(self):
+        self.low_effort = set()
         result = {}
         cursor = None
         while True:
@@ -166,6 +167,11 @@ class Client:
             )
             for item in page["data"]:
                 if not item.get("hidden"):
+                    if any(
+                        isinstance(e, dict) and e.get("reasoningEffort") == "low"
+                        for e in item.get("supportedReasoningEfforts") or []
+                    ):
+                        self.low_effort.add(item["model"])
                     result[item["model"]] = (
                         item["displayName"],
                         "image" in item.get("inputModalities", []),
@@ -190,7 +196,10 @@ class Client:
         inputs = [{"type": "text", "text": "PDF-Seite:\n" + body, "text_elements": []}]
         if image:
             inputs.append({"type": "image", "url": "data:image/png;base64," + image})
-        turn = self.call("turn/start", {"threadId": tid, "input": inputs})["turn"]["id"]
+        params = {"threadId": tid, "input": inputs}
+        if not image and model in getattr(self, "low_effort", ()):
+            params["effort"] = "low"
+        turn = self.call("turn/start", params)["turn"]["id"]
         output = ""
         for msg in self.events(240):
             data = msg.get("params", {})
