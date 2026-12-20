@@ -111,6 +111,36 @@ class AccountTests(unittest.TestCase):
                     self.client.call.call_args_list[1].args[1]["effort"], "low"
                 )
 
+    def test_quota(self):
+        from account import QuotaReached
+
+        self.client.call.side_effect = [
+            {"model": "x", "modelProvider": "openai", "thread": {"id": "a"}},
+            {"turn": {"id": "b"}},
+            {
+                "rateLimits": {
+                    "primary": {"usedPercent": 100, "resetsAt": 1000},
+                    "secondary": {"usedPercent": 40, "resetsAt": 2000},
+                }
+            },
+        ]
+        self.client.events.return_value = [
+            {
+                "method": "turn/completed",
+                "params": {
+                    "threadId": "a",
+                    "turn": {
+                        "id": "b",
+                        "status": "failed",
+                        "error": {"codexErrorInfo": "usageLimitExceeded"},
+                    },
+                },
+            }
+        ]
+        with self.assertRaises(QuotaReached):
+            self.client.generate("x", "test", None)
+        self.assertEqual(self.client.quota_reset(), 1000)
+
 
 class Discovery(unittest.TestCase):
     def test_cli_locations(self):
