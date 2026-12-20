@@ -7,6 +7,7 @@ from pathlib import Path
 from threading import Barrier, Event, Lock
 from unittest.mock import Mock, patch
 
+from account import QuotaReached
 from analysis_cloud import analyze_cloud
 from library import connect, ingest
 from sample_pdf import Sample
@@ -45,7 +46,13 @@ class ConcurrentAnalysis(unittest.TestCase):
                     lock.release()
 
             client = Mock()
-            client.account.return_value = "other" if wrong and self.clients else "demo"
+            client.quota_reset.return_value = 1900000000
+            client.account.return_value = (
+                "other"
+                if (wrong is True and self.clients)
+                or (wrong == "resume" and len(self.clients) >= 3)
+                else "demo"
+            )
             client.models.return_value = {"fast": ("Fast", True)}
             client.generate.side_effect = limited
             self.clients.append(client)
@@ -145,3 +152,52 @@ class ConcurrentAnalysis(unittest.TestCase):
             self.analyze(generate)
         self.assertCountEqual(self.clients, self.closed)
         self.assertEqual(len(self.progress), 0)
+
+    @patch("analysis_cloud._pause")
+    def test_repeat_only_incomplete_after_two_limits(self, pause):
+        seen = []
+        barrier = Barrier(3, timeout=4)
+
+        def generate(stop, model, text, image):
+            n = int(text.split()[-1])
+            seen.append(n)
+            if n <= 3 and seen.count(n) == 1:
+                barrier.wait()
+            if n == 1 and seen.count(n) < 3:
+                raise QuotaReached
+            return f"Ergebnis {n}"
+
+        self.analyze(generate)
+        self.assertCountEqual(seen, [1, 1, 1, 2, 3, 4, 5, 6, 7])
+        self.assertEqual(
+            [call.args[:2] for call in pause.call_args_list],
+            [(1900000000, 300), (1900000000, 600)],
+        )
+        self.assertEqual(len(self.clients), 9)
+        self.assertCountEqual(self.clients, self.closed)
+        self.assertEqual(
+            [r[0] for r in self.db.execute("select notes from pages order by number")],
+            [f"Ergebnis {n}" for n in range(1, 8)],
+        )
+        self.assertEqual(len(self.progress), 7)
+
+    @patch("analysis_cloud._pause")
+    def test_account_change_during_pause(self, pause):
+        def generate(*args):
+            raise QuotaReached
+
+        # Returning an unapproved account after the first three connections must stop the job.
+        with self.assertRaisesRegex(ValueError, "Konto"):
+            self.analyze(generate, wrong="resume")
+        pause.assert_called_once()
+        self.clients[-1].generate.assert_not_called()
+
+    def test_wait_interruptible_and_unknown_reset(self):
+        from analysis_cloud import _pause
+
+        halt = Mock()
+        with patch("analysis_cloud.time", side_effect=[100, 100, 400]):
+            _pause(None, 300, lambda: False, halt, Mock())
+        halt.wait.assert_called_once_with(0.5)
+        with self.assertRaises(InterruptedError):
+            _pause(None, 300, lambda: True, halt, Mock())

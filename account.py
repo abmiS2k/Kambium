@@ -24,6 +24,33 @@ PROMPT = (
 )
 
 
+class QuotaReached(ValueError):
+    """Explicit Codex usage limit, distinct from login and transport errors."""
+
+
+def quota_error(error):
+    if not isinstance(error, dict):
+        return False
+    info = error.get("codexErrorInfo")
+    data = error.get("data")
+    if isinstance(data, dict):
+        info = info or data.get("codexErrorInfo") or data.get("type")
+    if isinstance(info, dict):
+        info = next(iter(info), None)
+    message = str(error.get("message", "")).lower()
+    return info in ("usageLimitExceeded", "usage_limit_reached") or any(
+        phrase in message
+        for phrase in (
+            "usage limit reached",
+            "hit your usage limit",
+            "usage limit exceeded",
+            "usage_limit_reached",
+            "nutzungslimit erreicht",
+            "nutzungskontingent aufgebraucht",
+        )
+    )
+
+
 class Client:
     def __init__(self, process, stop):
         self.proc = process
@@ -127,10 +154,32 @@ class Client:
         for msg in self.events(60):
             if msg.get("id") == self.seq:
                 if "error" in msg:
+                    if method in ("thread/start", "turn/start") and quota_error(
+                        msg["error"]
+                    ):
+                        raise QuotaReached
                     raise ValueError(
                         f"Codex · {method} fehlgeschlagen. Anmeldung und Modellzugriff prüfen."
                     )
                 return msg["result"]
+
+    def quota_reset(self):
+        try:
+            result = self.call("account/rateLimits/read", {})
+        except ValueError:
+            return None  # Older Codex versions may lack the endpoint.
+        limits = result.get("rateLimits") or {}
+        windows = [limits.get(k) or {} for k in ("primary", "secondary")]
+        return max(
+            (
+                w["resetsAt"]
+                for w in windows
+                if isinstance(w.get("usedPercent"), (int, float))
+                and w["usedPercent"] >= 100
+                and isinstance(w.get("resetsAt"), int)
+            ),
+            default=None,
+        )
 
     def account(self):
         info = self.call("account/read", {"refreshToken": False}).get("account")
@@ -205,11 +254,20 @@ class Client:
             data = msg.get("params", {})
             if data.get("threadId") != tid:
                 continue
+            if (
+                msg.get("method") == "error"
+                and data.get("turnId") == turn
+                and not data.get("willRetry")
+                and quota_error(data.get("error"))
+            ):
+                raise QuotaReached
             if msg.get("method") == "item/completed" and data.get("turnId") == turn:
                 item = data["item"]
                 if item["type"] == "agentMessage" and item.get("phase") != "commentary":
                     output = item["text"].strip()
             if msg.get("method") == "turn/completed" and data["turn"]["id"] == turn:
+                if quota_error(data["turn"].get("error")):
+                    raise QuotaReached
                 if data["turn"]["status"] != "completed" or not output:
                     raise ValueError(
                         "Keine vollständige Antwort. Kontingent und Modell prüfen."

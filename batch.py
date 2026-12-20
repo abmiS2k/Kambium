@@ -141,6 +141,7 @@ def run_pages(
     missing=False,
     *,
     dispatch=None,
+    clock=monotonic,
 ):
     conditions = []
     args = []
@@ -156,7 +157,7 @@ def run_pages(
         conditions.append("coalesce(notes,'')=''")
     where = " where " + " and ".join(conditions) if conditions else ""
     saved = skipped = unavailable = 0
-    start = monotonic()
+    start = clock()
     with closing(connect(root)) as db:
         install_topics(db)
         # Freeze only row references, without retaining text or images.
@@ -178,7 +179,7 @@ def run_pages(
                 else:
                     _save(db, title, page, answer)
                     saved += 1
-                elapsed = monotonic() - start
+                elapsed = clock() - start
                 rate = (
                     f" · {60 * saved / elapsed:.1f} Seiten/min"
                     if saved and elapsed
@@ -192,7 +193,7 @@ def run_pages(
                 )
                 emit(i * 100 // total, eta)
     state = "gestoppt" if cancelled() else "beendet"
-    elapsed = monotonic() - start
+    elapsed = clock() - start
     rate = f" · {60 * saved / elapsed:.1f} Seiten/min" if saved and elapsed else ""
     return (
         f"Analyse {state} · {saved} gespeichert · {skipped} übersprungen · {unavailable} Seiten nicht verfügbar"

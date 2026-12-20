@@ -503,11 +503,7 @@ class Analysis(QScrollArea):
                 if self.images.isChecked()
                 else ". Textlose Seiten werden übersprungen."
             )
-            + (
-                " Bei Kontolimits Parallelverarbeitung ausschalten."
-                if self.parallel.isChecked()
-                else ""
-            )
+            + " Bei erschöpftem Kontingent pausiert Kambium und setzt die Analyse automatisch fort."
             + " Es gelten die Datenschutzbedingungen und Limits deines Codex-Tarifs."
         )
 
