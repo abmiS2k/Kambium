@@ -22,8 +22,9 @@ from PySide6.QtWidgets import (
     QTreeWidgetItem,
 )
 
-from dialogs import confirm_removal, edit_value, label, panel
-from interface import Picker, named
+from brand import symbol
+from dialogs import confirm_removal, edit_value
+from kambium_ui import DEFAULT, Picker, label, named, panel, segments
 from structure import folders, under
 
 
@@ -115,7 +116,7 @@ class Documents(QAbstractTableModel):
         if role == Qt.CheckStateRole and col == 0:
             return Qt.Checked if doc.key in self.selected else Qt.Unchecked
         if role == Qt.BackgroundRole and doc.key in self.selected:
-            return QColor("#dcece1")
+            return QColor(DEFAULT.tint)
 
     def sort(self, column, order, rows=None):
         if column < 0:
@@ -171,7 +172,8 @@ class Manager:
         self.kind.addItem("Alle Typen")
         self.kind.addItem("Unterlagen", "Unterlage")
         self.kind.addItem("Normen", "Norm")
-        self.filters.addWidget(self.kind, 1)
+        self.type_options = segments(self.kind)
+        self.filters.addWidget(self.type_options)
         self.only = QCheckBox("Nur Auswahl")
         self.filters.addWidget(self.only)
 
@@ -179,7 +181,15 @@ class Manager:
         split.setChildrenCollapsible(False)
         layout.addWidget(split, 1)
         self.tree = QTreeWidget()
-        self.tree.setHeaderLabel("Ordner · PDFs")
+        self.tree.setObjectName("folders")
+        self.tree.setColumnCount(2)
+        self.tree.setHeaderLabels(["Ordner", "PDFs"])
+        self.tree.header().setStretchLastSection(False)
+        self.tree.header().setSectionResizeMode(0, QHeaderView.Stretch)
+        self.tree.header().setSectionResizeMode(1, QHeaderView.Fixed)
+        self.tree.setColumnWidth(1, 58)
+        self.tree.setMinimumWidth(180)
+        self.tree.setTextElideMode(Qt.ElideMiddle)
         self.tree.setUniformRowHeights(True)
         self.tree.setIndentation(14)
         split.addWidget(self.tree)
@@ -192,7 +202,15 @@ class Manager:
         self.nodes = {}
 
         def node(path, title, count, parent):
-            item = QTreeWidgetItem(parent, [f"{title}   {fmt(count)}"])
+            item = QTreeWidgetItem(parent, [title, fmt(count)])
+            item.setIcon(
+                0,
+                symbol(
+                    "folder" if path is not None else "file-text", DEFAULT.muted, 16
+                ),
+            )
+            item.setTextAlignment(1, Qt.AlignCenter)
+            item.setForeground(1, QColor(DEFAULT.muted))
             item.setData(0, Qt.UserRole, path)
             item.setToolTip(0, path or title)
             self.nodes[path] = item
@@ -222,22 +240,17 @@ class Manager:
         self.table.setWordWrap(False)
         self.table.setTextElideMode(Qt.ElideMiddle)
         self.table.verticalHeader().hide()
-        self.table.verticalHeader().setDefaultSectionSize(49 if embedded else 34)
+        self.table.verticalHeader().setDefaultSectionSize(DEFAULT.row)
         header = self.table.horizontalHeader()
         header.setSectionResizeMode(0, QHeaderView.Stretch)
-        header.setMinimumSectionSize(65)
-        for i, width in enumerate([165, 150, 78, 100], 1):
+        header.setMinimumSectionSize(68)
+        header.setDefaultAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+        for i, width in enumerate([118, 112, 78, 101], 1):
             self.table.setColumnWidth(i, width)
         self.table.sortByColumn(0, Qt.AscendingOrder)
         self.table.setSortingEnabled(True)
         split.addWidget(self.table)
         split.setSizes([236, 830])
-        self.table.setStyleSheet(
-            "QTableView {background:white;color:#153e30;border:1px solid #dae3da} QHeaderView::section {background:#edf2ec;padding:7px;border:0;color:#264b39}"
-        )
-        self.tree.setStyleSheet(
-            "QTreeWidget {background:#f5f6ef;border:1px solid #dae3da;color:#163e30} QTreeWidget::item {height:32px} QTreeWidget::item:selected {background:#dcece1;color:#123d2b}"
-        )
 
         def button(line, text, callback):
             b = QPushButton(text)
@@ -290,7 +303,7 @@ class Manager:
 
     def refresh(self):
         only = self.only.isChecked()
-        for w in (self.tree, self.query, self.kind, self.source):
+        for w in (self.tree, self.query, self.kind, self.type_options, self.source):
             w.setEnabled(not only)
         folder = self.tree.currentItem().data(0, Qt.UserRole)
         src = self.source.currentData()

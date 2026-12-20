@@ -100,12 +100,18 @@ class Courses(unittest.TestCase):
         from app import QApplication
         from course_dialog import review
 
-        app = QApplication.instance() or QApplication([])
+        self.app = QApplication.instance() or QApplication([])
         self.add("Demo.pdf")
         plan = propose(self.db)
 
+        from app import Window
+
+        win = Window(self.root)
+        self.addCleanup(win.close)
+        win.show()
+
         def edit():
-            dialog = app.activeModalWidget()
+            dialog = win.forms[-1]
             try:
                 dialog.findChild(QTableView).selectRow(0)
                 next(
@@ -124,7 +130,7 @@ class Courses(unittest.TestCase):
                     dialog.reject()
 
         QTimer.singleShot(50, edit)
-        self.assertTrue(review(None, plan))
+        self.assertTrue(review(win, plan))
         self.assertEqual(plan[0].target, "C01/Team")
         self.assertEqual(apply_plan(self.db, plan), 1)
 
