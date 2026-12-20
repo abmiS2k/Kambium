@@ -35,11 +35,13 @@ from PySide6.QtWidgets import (
 
 from analysis_cloud import analyze_cloud
 from analysis_local import analyze
-from brand import icon
+from atelier import STYLE as ATELIER
+from atelier import Workspace, btn, guide
+from brand import icon, symbol
 from dialogs import Notice, cloud_options, glossary, local_models, panel
 from dialogs import files as choose_files
 from imports import import_batch
-from interface import STYLE, DocumentRow, Picker, masthead, named
+from interface import STYLE, DocumentRow, Picker, named
 from library import HOME, connect, export, ingest, page_index, pdf, search, tokens
 from models import APPLE, LLAMA, LM, OLLAMA, discover
 from performance import Metrics, duration
@@ -66,11 +68,14 @@ class Job(QThread):
             self.fn = None
 
 
+import re
+from html import escape
+
 from organizer import Organizer, options
 from structure import resolve_pdf
 
 
-class Window(Organizer, QMainWindow):
+class Window(Workspace, Organizer, QMainWindow):
     measured = Signal(int, object)
 
     def __init__(self, root=HOME):
@@ -79,9 +84,10 @@ class Window(Organizer, QMainWindow):
         self.db = connect(root)
         self.job = None
         self.row = None
+        self.restore_page = False
         self.zoom = 1
-        self.setWindowTitle(f"Kambium {VERSION} · Verwaltung")
-        self.resize(1350, 870)
+        self.setWindowTitle(f"Kambium {VERSION}")
+        self.resize(1450, 900)
         shell = QWidget()
         self.setCentralWidget(shell)
         layout = QVBoxLayout(shell)
@@ -103,7 +109,10 @@ class Window(Organizer, QMainWindow):
         self.query.textChanged.connect(
             lambda text: self.refresh() if not text.strip() else None
         )
-        masthead(self, layout, button)
+        self.query.setClearButtonEnabled(True)
+        self.query.addAction(symbol("search"), QLineEdit.LeadingPosition)
+        self.query.setPlaceholderText("Suchen und Enter drücken …")
+        self.query.setFixedHeight(45)
         self.stats = named(QLabel(), "meta")
         self.statusBar().addPermanentWidget(self.stats)
         self.metrics = None
@@ -123,22 +132,25 @@ class Window(Organizer, QMainWindow):
         split = QSplitter()
         split.setHandleWidth(1)
         split.setChildrenCollapsible(False)
-        layout.addWidget(split, 1)
+        self.assemble(layout, split)
         self.left = QWidget()
         split.addWidget(self.left)
         side = QVBoxLayout(self.left)
         named(self.left, "left")
-        self.left.setMinimumWidth(350)
-        side.setContentsMargins(18, 16, 18, 14)
+        self.left.setMinimumWidth(328)
+        side.setContentsMargins(18, 20, 18, 14)
         side.setSpacing(9)
-        heading = QHBoxLayout()
-        heading.addWidget(named(QLabel("Bibliothek"), "heading"))
-        heading.addStretch()
+        side.addWidget(named(self.query, "query"))
+        side.addSpacing(9)
+        self.result_title = named(QLabel("Dokumente"), "subTitle")
+        self.filter_button = btn(
+            " Filter", lambda: None, "sliders-horizontal", "action"
+        )
+        self.filter_button.setCheckable(True)
+        line(side, self.result_title, self.filter_button)
         self.count = named(QLabel(), "meta")
-        heading.addWidget(self.count)
-        heading.addWidget(button("Organisieren", self.discard))
-        side.addLayout(heading)
-        self.scope = Picker()
+        self.scope = Picker(self)
+        self.scope.hide()
         self.scope.addItem("PDFs + Analysen", "all")
         self.scope.addItem("Nur PDF-Text", "body")
         self.scope.addItem("Nur Analysen", "notes")
@@ -147,7 +159,7 @@ class Window(Organizer, QMainWindow):
             "Suche im lokalen Index. Nur Analysen zeigt ohne Suchwort alle bereits analysierten Seiten. Es wird kein Modell gestartet."
         )
         self.scope.currentIndexChanged.connect(self.refresh)
-        self.setup_structure(side)
+        self.setup_structure()
         self.directory.setMinimumContentsLength(10)
         self.docs = Picker()
         self.docs.setMinimumWidth(205)
@@ -155,12 +167,6 @@ class Window(Organizer, QMainWindow):
         self.docs.setMinimumContentsLength(22)
         self.docs.view().setTextElideMode(Qt.ElideMiddle)
         self.docs.currentIndexChanged.connect(self.refresh)
-        self.kind = button("Typ ändern", self.toggle)
-        self.kind.setToolTip(
-            "Ausgewähltes Dokument zwischen Unterlagen und Normen wechseln"
-        )
-        line(side, self.docs, self.kind)
-        self.restore_page = False
         self.review_filter = Picker()
         self.review_filter.addItems(
             [
@@ -175,25 +181,25 @@ class Window(Organizer, QMainWindow):
             "Prüfen zeigt offene Hinweise und mögliche Handschrift im aktuellen Suchbereich."
         )
         self.review_filter.currentIndexChanged.connect(self.refresh)
-        line(side, self.review_filter, button("Bestand prüfen", self.check_library))
+
         self.synonyms = QCheckBox("Synonyme")
         self.synonyms.setChecked(True)
         self.synonyms.setToolTip(
             "Auch alternative Fachbegriffe und englische Bezeichnungen finden"
         )
         self.synonyms.toggled.connect(self.refresh)
-        line(side, self.synonyms, button("Fachbegriffe …", self.open_glossary))
-        side.addSpacing(6)
+        self.filter_box(side)
         self.groups = [
             button("Unterlagen", lambda: self.select(0)),
             button("Normen", lambda: self.select(1)),
         ]
         for group in self.groups:
             group.setCheckable(True)
+            named(group, "tab")
         line(side, *self.groups)
         self.list = named(QListWidget(), "files")
         self.list.setUniformItemSizes(True)
-        self.list.setItemDelegate(DocumentRow(self.list))
+        self.list.setItemDelegate(DocumentRow(self.list, self))
         self.list.setMinimumHeight(75)
         self.list.setMouseTracking(True)
         self.list.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
@@ -203,6 +209,7 @@ class Window(Organizer, QMainWindow):
         self.tools_toggle = QPushButton("Seitenprüfung && KI")
         self.tools_toggle.setIcon(icon("up"))
         self.tools_toggle.setCheckable(True)
+        named(self.tools_toggle, "plain")
         side.addWidget(self.tools_toggle)
         self.tools = QWidget()
         detail = QVBoxLayout(self.tools)
@@ -227,16 +234,24 @@ class Window(Organizer, QMainWindow):
         self.model.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         self.model.setMinimumWidth(115)
         self.update_model_label()
-        line(detail, self.model, button("Modelle …", self.choose_models))
+        detail.addWidget(self.model)
         line(
             detail,
-            button("Seite analysieren", lambda: self.ai(True)),
-            button("PDF analysieren", lambda: self.ai(False)),
+            button("Lokal · Seite", lambda: self.ai(True)),
+            button("Lokal · PDF", lambda: self.ai(False)),
         )
         detail.addWidget(button("Cloud-Analyse …", self.cloud))
         side.addWidget(self.tools)
         self.tools.hide()
+        line(side, named(QLabel("●  Offline-Suche"), "meta"), self.count)
+        self.count.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
         self.tools_toggle.toggled.connect(self.tools.setVisible)
+        self.tools_toggle.toggled.connect(
+            lambda visible: visible and self.filter_button.setChecked(False)
+        )
+        self.filter_button.toggled.connect(
+            lambda visible: visible and self.tools_toggle.setChecked(False)
+        )
         self.tools_toggle.toggled.connect(
             lambda on: self.tools_toggle.setIcon(
                 icon("down", "#ffffff") if on else icon("up")
@@ -250,7 +265,7 @@ class Window(Organizer, QMainWindow):
         main.setContentsMargins(0, 0, 0, 0)
         main.setSpacing(0)
         title = QHBoxLayout()
-        title.setContentsMargins(20, 10, 18, 6)
+        title.setContentsMargins(18, 11, 18, 11)
         main.addLayout(title)
         self.filename = named(QLabel(), "filename")
         self.filename.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
@@ -258,8 +273,9 @@ class Window(Organizer, QMainWindow):
         title.addWidget(self.filename, 1)
         self.source = named(QLabel(), "source")
         title.addWidget(self.source)
-        self.external = named(button("PDF öffnen", self.open_pdf), "flat")
-        self.external.setIcon(icon("open"))
+        self.external = btn("", self.open_pdf, "square-arrow-out-up-right")
+        self.external.setToolTip("Original-PDF öffnen")
+
         title.addWidget(self.external)
         self.read_analysis = button("Analyse lesen", self.toggle_analysis)
         self.read_analysis.setCheckable(True)
@@ -277,20 +293,20 @@ class Window(Organizer, QMainWindow):
         self.analysis_text.setAccessibleName("Gespeicherte Analyse")
         self.analysis_text.setMaximumHeight(160)
         main.addWidget(self.analysis_text)
-        self.navigation = QWidget()
+        self.navigation = named(QWidget(), "toolbar")
         main.addWidget(self.navigation)
         nav = QHBoxLayout(self.navigation)
-        nav.setContentsMargins(18, 0, 18, 11)
+        nav.setContentsMargins(9, 7, 9, 7)
         nav.setSpacing(5)
         self.page_number = QSpinBox()
-        self.page_number.setMinimumWidth(60)
+        self.page_number.setFixedWidth(56)
         self.page_number.setButtonSymbols(QSpinBox.NoButtons)
         self.page_number.setAlignment(Qt.AlignCenter)
         self.page_number.setKeyboardTracking(False)
         self.page_number.valueChanged.connect(self.goto_page)
         self.page_total = QLabel()
-        self.prev = button("‹", lambda: self.page_number.stepDown())
-        self.next = button("›", lambda: self.page_number.stepUp())
+        self.prev = btn("", self.page_number.stepDown, "chevron-left")
+        self.next = btn("", self.page_number.stepUp, "chevron-right")
         self.prev.setToolTip("Vorherige Seite")
         self.next.setToolTip("Nächste Seite")
         self.hit_pages = Picker()
@@ -310,23 +326,32 @@ class Window(Organizer, QMainWindow):
         self.highlight = QCheckBox("Treffer")
         self.highlight.setChecked(True)
         self.highlight.clicked.connect(self.render)
-        self.full = button("Vollansicht", self.expand)
-        self.full.setIcon(icon("full"))
+        self.full = btn("", self.expand, "maximize")
+        self.full.setToolTip("Vollansicht · Esc zum Verlassen")
+        title.addWidget(self.full)
+        for ic, factor, tip in [
+            ("minus", 0.8, "Verkleinern"),
+            ("fold-horizontal", 0, "Auf Seitenbreite einpassen"),
+            ("plus", 1.25, "Vergrössern"),
+        ]:
+            control = btn("", lambda f=factor: self.resize_page(f), ic)
+            control.setToolTip(tip)
+            nav.addWidget(control)
+        nav.addStretch()
         nav.addWidget(self.highlight)
-        nav.addSpacing(6)
-        for text, factor in [("−", 0.8), ("Breite", 0), ("+", 1.25)]:
-            nav.addWidget(button(text, lambda f=factor: self.resize_page(f)))
-        nav.addWidget(self.full)
+        self.hit_pages.setSizeAdjustPolicy(Picker.AdjustToMinimumContentsLengthWithIcon)
+        self.hit_pages.setMinimumContentsLength(7)
+        self.hit_pages.setMinimumWidth(128)
         self.view = named(QScrollArea(), "canvas")
         self.image = QLabel()
         self.view.setWidget(self.image)
         self.view.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOn)
         self.view.setAlignment(Qt.AlignHCenter)
         main.addWidget(self.view, 1)
-        split.setSizes([378, 972])
+        split.setSizes([385, 855])
         split.setStretchFactor(0, 0)
         split.setStretchFactor(1, 1)
-        self.setStyleSheet(STYLE)
+        self.setStyleSheet(STYLE + ATELIER)
         self.fit_timer = QTimer(self)
         self.fit_timer.setSingleShot(True)
         self.fit_timer.timeout.connect(self.render)
@@ -351,6 +376,8 @@ class Window(Organizer, QMainWindow):
             page_index(self.db)
             self._indexed = revision
         self.fill_directories()
+        self.update_modules()
+        self.refresh_library()
         docs, pages = self.db.execute(
             "select count(*),coalesce(sum(total),0) from documents"
         ).fetchone()
@@ -377,6 +404,7 @@ class Window(Organizer, QMainWindow):
     def open_glossary(self):
         term = glossary(self)
         if term:
+            self.navigate(0)
             self.query.setText(term)
             if self.synonyms.isChecked():
                 self.refresh()
@@ -415,10 +443,39 @@ class Window(Organizer, QMainWindow):
                 pages = list(map(int, row["numbers"].split(",")))
                 self.matches[row["doc"]] = pages
                 self.buckets[row["standard"]].append(dict(row, number=pages[0]))
-        self.kind.setEnabled(bool(self.docs.currentData()))
+        self.filter_state()
         self.select(int(pref if self.buckets[pref] else not pref))
 
+    def excerpt(self, i):
+        if i not in self.excerpts:
+            r = self.rows[i]
+            page = self.db.execute(
+                "select body,notes from pages where rowid=(select pid from page_lookup where doc=? and number=?)",
+                (r["doc"], r["number"]),
+            ).fetchone()
+            body, notes = page or ("", "")
+            src = notes if self.analysis_only or r["indirect"] else body
+            text = " ".join((src or "").split())
+            pattern = self.excerpt_pattern
+            hit = pattern.search(text) if pattern else None
+            start = max(0, hit.start() - 32) if hit else 0
+            part = ("… " if start else "") + text[start : start + 175]
+            chunks = pattern.split(part) if pattern else [part]
+            self.excerpts[i] = "".join(
+                escape(c)
+                if j % 2 == 0
+                else '<span style="background-color:#ffda92">' + escape(c) + "</span>"
+                for j, c in enumerate(chunks)
+            )
+        return self.excerpts[i]
+
     def select(self, n):
+        self.excerpts = {}
+        self.excerpt_pattern = (
+            re.compile("(" + "|".join(map(re.escape, self.words)) + ")", re.I)
+            if self.words
+            else None
+        )
         self.rows = self.buckets[n]
         self.list.blockSignals(True)
         self.list.clear()
@@ -436,6 +493,7 @@ class Window(Organizer, QMainWindow):
             item = QListWidgetItem(f"{Path(r['name']).name}\n{desc}")
             item.setToolTip(r["name"])
             self.list.addItem(item)
+        self.list.doItemsLayout()
         self.list.setCurrentRow(0 if self.rows else -1)
         self.list.blockSignals(False)
         self.show_page(self.list.currentRow())
@@ -599,6 +657,7 @@ class Window(Organizer, QMainWindow):
         return "\n".join(lines)
 
     def check_library(self):
+        self.navigate(0)
         self.scope.setCurrentIndex(0)
         self.query.clear()
         self.docs.setCurrentIndex(0)
@@ -739,16 +798,9 @@ class Window(Organizer, QMainWindow):
 
     def expand(self):
         self.left.setVisible(self.left.isHidden())
-        self.full.setText("Zurück" if self.left.isHidden() else "Vollansicht")
+        self.rail.setVisible(not self.left.isHidden())
+        self.full.setIcon(symbol("minimize" if self.left.isHidden() else "maximize"))
         self.render()
-
-    def toggle(self):
-        with self.db:
-            self.db.execute(
-                "update documents set standard=1-standard where id=?",
-                (self.docs.currentData(),),
-            )
-        self.reload()
 
     def start(self, fn):
         self.centralWidget().setEnabled(False)
@@ -758,6 +810,15 @@ class Window(Organizer, QMainWindow):
         self.job.start()
 
     def done(self):
+        if not self.background:
+            from PySide6.QtCore import QTime
+
+            text = self.job.error or self.job.result or "Abgeschlossen"
+            self.history.insertItem(
+                0, QTime.currentTime().toString("HH:mm") + "    " + str(text)[:240]
+            )
+            if self.history.count() > 100:
+                self.history.takeItem(100)
         self.centralWidget().setEnabled(True)
         self.stop.hide()
         self.bar.hide()
@@ -954,6 +1015,7 @@ class Window(Organizer, QMainWindow):
 
     def course_folders(self):
         from contextlib import closing
+
         from course_plan import propose
 
         def scan(notify):
@@ -972,9 +1034,10 @@ class Window(Organizer, QMainWindow):
         self.job.start()
 
     def review_courses(self):
-        from course_plan import apply_plan
-        from course_dialog import review
         import sqlite3
+
+        from course_dialog import review
+        from course_plan import apply_plan
 
         self.centralWidget().setEnabled(True)
         self.stop.hide()
@@ -1009,18 +1072,11 @@ class Window(Organizer, QMainWindow):
 
     def bulk(self):
         from dialogs import bulk_options
-        from batch import rebuild
 
         choice = bulk_options(self)
         if not choice:
             return
         task, missing = choice
-        if task == "courses":
-            return self.course_folders()
-        if task == "review":
-            return self.check_library()
-        if task == "index":
-            return self.begin_batch(lambda *args: rebuild(self.root, *args))
         if task == "cloud":
             return self.cloud(True)
         model, provider = self.local_model, self.local_provider
@@ -1041,7 +1097,7 @@ class Window(Organizer, QMainWindow):
         return False
 
     def cloud(self, bulk=False, action="read"):
-        from account import link, find_cli
+        from account import find_cli, link
 
         preferred = self.settings.value("cloud/codex", "")
         if not find_cli(preferred):
@@ -1091,11 +1147,21 @@ class Window(Organizer, QMainWindow):
             ):
                 self.cloud(self.cloud_bulk, "login")
             return
+        if self.stack.currentIndex() == 3:
+            name, _ = self.job.result
+            from dialogs import actions
+
+            dlg, box = panel(self, "ChatGPT")
+            box.addWidget(QLabel("Verbunden · " + name))
+            actions(dlg, box, "Konto trennen", destructive=True)
+            if dlg.exec():
+                self.cloud(action="logout")
+            return
         if not self.cloud_bulk and self.row is None:
             Notice.information(
                 self,
                 "Cloud-Analyse",
-                "Wähle eine PDF aus oder starte die Stapelverarbeitung unter Werkzeuge.",
+                "Wähle eine PDF aus oder öffne Analyse → PDFs analysieren.",
             )
             return
         row = None if self.cloud_bulk else self.row
@@ -1226,4 +1292,5 @@ if __name__ == "__main__":
     win = Window()
     win.show()
     win.render()
+    QTimer.singleShot(0, lambda: guide(win, True))
     sys.exit(app.exec())

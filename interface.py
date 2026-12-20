@@ -1,15 +1,17 @@
 from PySide6.QtCore import QRect, QSize, Qt
-from PySide6.QtGui import QColor, QFont, QIcon, QKeySequence, QPainter, QShortcut
+from PySide6.QtGui import (
+    QColor,
+    QFont,
+    QPainter,
+    QTextDocument,
+)
 from PySide6.QtWidgets import (
     QComboBox,
-    QHBoxLayout,
-    QLabel,
-    QLineEdit,
+    QListView,
     QMenu,
     QPushButton,
     QStyle,
     QStyledItemDelegate,
-    QWidget,
 )
 
 from brand import draw, icon
@@ -85,81 +87,14 @@ def menu_button(title, items, symbol, primary=False):
     return b
 
 
-def masthead(w, layout, button):
-    layout.setContentsMargins(0, 0, 0, 0)
-    layout.setSpacing(0)
-    top = named(QWidget(), "top")
-    top.setFixedHeight(76)
-    layout.addWidget(top)
-    row = QHBoxLayout(top)
-    row.setContentsMargins(22, 15, 22, 15)
-    row.setSpacing(10)
-    tree = draw(size=132)
-    w.setWindowIcon(QIcon(tree))
-    tree.setDevicePixelRatio(3)
-    mark = QLabel()
-    mark.setPixmap(tree)
-    row.addWidget(mark)
-    row.addWidget(named(QLabel("Kambium"), "word"))
-    row.addSpacing(32)
-    w.query.setObjectName("query")
-    w.query.setClearButtonEnabled(True)
-    w.query.setPlaceholderText("Bibliothek durchsuchen …")
-    w.query.addAction(icon("search"), QLineEdit.LeadingPosition)
-    row.addWidget(w.query, 1)
-    row.addWidget(named(button("Suchen", w.refresh), "search"))
-    row.addSpacing(16)
-    row.addWidget(
-        menu_button(
-            "Importieren",
-            [("Ordner importieren …", w.folder), ("PDFs importieren …", w.load)],
-            "in",
-            True,
-        )
-    )
-    row.addWidget(
-        menu_button(
-            "Werkzeuge",
-            [
-                ("Nach Kursmodulen ordnen …", w.course_folders),
-                ("Ordner erstellen …", lambda: w.edit_folder(False)),
-                ("Ordner umbenennen …", lambda: w.edit_folder(True)),
-                ("PDF verschieben …", w.move_pdf),
-                ("PDFs entfernen …", w.discard),
-                ("Ordner entfernen …", lambda: w.discard(True)),
-                None,
-                ("Quellen verwalten …", w.sources_dialog),
-                ("Quellen jetzt prüfen", lambda: w.sync(False)),
-                ("Bestand prüfen", w.check_library),
-                ("Stapelverarbeitung …", w.bulk),
-                None,
-                ("Lokale Modelle …", w.choose_models),
-                ("Codex einrichten …", w.setup_codex),
-                ("Cloud-Analyse …", w.cloud),
-                ("Bibliothek exportieren …", w.save),
-                ("Updates …", w.check_updates),
-            ],
-            "settings",
-        )
-    )
-
-    def focus():
-        w.query.setFocus()
-        w.query.selectAll()
-
-    QShortcut(QKeySequence.StandardKey.Find, w).activated.connect(focus)
-    QShortcut(QKeySequence("Escape"), w).activated.connect(
-        lambda: w.expand() if w.left.isHidden() else None
-    )
-
-
 class DocumentRow(QStyledItemDelegate):
-    def __init__(self, parent):
+    def __init__(self, parent, window):
+        self.window = window
         super().__init__(parent)
         self.symbol = draw("doc", 60)
 
     def sizeHint(self, opt, index):
-        return QSize(100, 66)
+        return QSize(100, 129 if getattr(self.window, "has_hits", False) else 66)
 
     def paint(self, p, opt, index):
         p.save()
@@ -170,6 +105,45 @@ class DocumentRow(QStyledItemDelegate):
             p.setBrush(QColor("#dfede2" if selected else "#f2f5ef"))
             p.drawRoundedRect(rect, 8, 8)
         x, y = rect.x(), rect.y()
+        if self.window.has_hits:
+            row = self.window.rows[index.row()]
+            width = max(12, rect.width() - 32)
+            module = self.window.locations.get(row["doc"]) or (
+                "Norm" if row["standard"] else "Unterlage"
+            )
+            title, _, detail = index.data().partition("\n")
+            font = QFont(opt.font)
+            for offset, label, size, color, bold in [
+                (21, module, 12, "#507261", False),
+                (44, title, 14, "#103e2c", True),
+                (111, f"S. {row['number']}   ·   {detail}", 12, "#507261", False),
+            ]:
+                font.setPixelSize(size)
+                font.setWeight(QFont.DemiBold if bold else QFont.Normal)
+                p.setFont(font)
+                p.setPen(QColor(color))
+                p.drawText(
+                    x + 16,
+                    y + offset,
+                    p.fontMetrics().elidedText(label, Qt.ElideMiddle, width),
+                )
+            doc = QTextDocument()
+            font.setPixelSize(13)
+            doc.setDefaultFont(font)
+            doc.setDocumentMargin(0)
+            doc.setHtml(
+                '<span style="color:#344e43">'
+                + self.window.excerpt(index.row())
+                + "</span>"
+            )
+            doc.setTextWidth(width)
+            p.translate(x + 16, y + 53)
+            p.setClipRect(
+                0, 0, width, 2 * p.fontMetrics().height() + 3, Qt.IntersectClip
+            )
+            doc.drawContents(p)
+            p.restore()
+            return
         p.drawPixmap(QRect(x + 11, y + 19, 22, 22), self.symbol)
         title, _, detail = index.data().partition("\n")
         font = QFont(opt.font)
@@ -191,6 +165,14 @@ class DocumentRow(QStyledItemDelegate):
 
 
 class Picker(QComboBox):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        view = QListView(self)
+        view.setMouseTracking(True)
+        self.setView(view)
+        self.setItemDelegate(QStyledItemDelegate(self))
+        self.setMaxVisibleItems(12)
+
     def paintEvent(self, event):
         super().paintEvent(event)
         painter = QPainter(self)

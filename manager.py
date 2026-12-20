@@ -133,11 +133,20 @@ class Documents(QAbstractTableModel):
 
 
 class Manager:
-    def __init__(self, parent):
+    def __init__(self, parent, embedded=False):
         self.db = parent.db
         self.result = None
-        self.dialog, layout = panel(parent, "Bibliothek verwalten", 870)
-        self.dialog.resize(1110, 680)
+        self.owner = parent if embedded else None
+        if embedded:
+            from PySide6.QtWidgets import QVBoxLayout, QWidget
+
+            self.dialog = QWidget()
+            layout = QVBoxLayout(self.dialog)
+            layout.setContentsMargins(0, 0, 0, 0)
+            layout.setSpacing(13)
+        else:
+            self.dialog, layout = panel(parent, "Bibliothek verwalten", 870)
+            self.dialog.resize(1110, 680)
         self.docs = {d.key: d for d in catalog(self.db)}
         self.model = Documents(self.dialog)
         self.pages = 0
@@ -213,7 +222,7 @@ class Manager:
         self.table.setWordWrap(False)
         self.table.setTextElideMode(Qt.ElideMiddle)
         self.table.verticalHeader().hide()
-        self.table.verticalHeader().setDefaultSectionSize(34)
+        self.table.verticalHeader().setDefaultSectionSize(49 if embedded else 34)
         header = self.table.horizontalHeader()
         header.setSectionResizeMode(0, QHeaderView.Stretch)
         header.setMinimumSectionSize(65)
@@ -250,7 +259,17 @@ class Manager:
         layout.addLayout(line)
         self.status = label("")
         line.addWidget(self.status, 1)
-        button(line, "Schliessen", self.dialog.reject)
+        if embedded:
+            self.type_button = button(line, "Typ ändern", self.switch_type)
+            self.open_button = button(
+                line,
+                "Öffnen",
+                lambda: self.owner.open_entry(
+                    self.docs[next(iter(self.model.selected))]
+                ),
+            )
+        else:
+            button(line, "Schliessen", self.dialog.reject)
         self.move = button(line, "Verschieben …", self.relocate)
         self.remove = named(button(line, "Entfernen …", self.discard), "danger")
         self.tree.currentItemChanged.connect(self.refresh)
@@ -313,6 +332,9 @@ class Manager:
         )
         for b in (self.move, self.remove, self.clear):
             b.setEnabled(bool(count))
+        if self.owner:
+            self.type_button.setEnabled(count == 1)
+            self.open_button.setEnabled(count == 1)
         self.all.setEnabled(len(self.visible) > self.marked_here)
 
     def change(self, keys, add):
@@ -371,9 +393,21 @@ class Manager:
         if confirm_removal(self.dialog, self.detail):
             self.finish(None)
 
+    def switch_type(self):
+        if len(self.model.selected) == 1:
+            with self.db:
+                self.db.execute(
+                    "update documents set standard=1-standard where id=?",
+                    (next(iter(self.model.selected)),),
+                )
+            self.owner.reload()
+
     def finish(self, target):
         self.result = (self.model.selected.copy(), target)
-        self.dialog.accept()
+        if self.owner:
+            self.owner.discard(choice=self.result)
+        else:
+            self.dialog.accept()
 
     def run(self):
         try:

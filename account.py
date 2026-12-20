@@ -71,7 +71,7 @@ class Client:
         detail = f" (Exit-Code {code})" if code is not None else ""
         return ValueError(
             self.diagnostic
-            or f"Codex-Verbindung beendet{detail}. Bitte unter Werkzeuge → Codex einrichten die Auswahl prüfen."
+            or f"Codex-Verbindung beendet{detail}. Bitte unter Einstellungen → ChatGPT und Codex die Auswahl prüfen."
         )
 
     def reader(self):
@@ -267,7 +267,7 @@ def session(stop=lambda: False, preferred=""):
     exe = find_cli(preferred)
     if not exe:
         raise ValueError(
-            "Codex CLI nicht gefunden. Unter Werkzeuge → Codex einrichten die App oder das Programm codex auswählen."
+            "Codex CLI nicht gefunden. Unter Einstellungen → ChatGPT und Codex die App oder das Programm codex auswählen."
         )
     paths = os.pathsep.join(
         [

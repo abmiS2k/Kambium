@@ -412,9 +412,9 @@ def bulk_options(parent):
         "select count(*),coalesce(sum(total),0) from documents"
     ).fetchone()
     if not count:
-        Notice.information(parent, "Stapelverarbeitung", "Importiere zuerst PDFs.")
+        Notice.information(parent, "PDFs analysieren", "Importiere zuerst PDFs.")
         return
-    dlg, layout = panel(parent, "Stapelverarbeitung", 545)
+    dlg, layout = panel(parent, "PDFs analysieren", 545)
     layout.addWidget(
         label(
             f"Gesamte Bibliothek · {count} PDFs · {pages} Seiten\nAlle Ordner und Normen, unabhängig von Suchfiltern."
@@ -424,9 +424,6 @@ def bulk_options(parent):
     for key, name in [
         ("local", "Lokal analysieren"),
         ("cloud", "In der Cloud analysieren …"),
-        ("courses", "Unterlagen nach Kursmodulen ordnen …"),
-        ("index", "Suchindex neu aufbauen"),
-        ("review", "Bestand prüfen"),
     ]:
         task.addItem(name, key)
     layout.addWidget(task)
@@ -443,16 +440,13 @@ def bulk_options(parent):
         ok.setText("Weiter" if job in ("cloud", "courses") else "Starten")
         hint.setText(
             {
-                "local": f"{parent.local_provider} · {parent.local_model}\nModellwechsel unter Werkzeuge → Lokale Modelle. "
+                "local": f"{parent.local_provider} · {parent.local_model}\nModellwechsel unter Einstellungen → Lokales Modell. "
                 + (
                     "Vorhandene Entwürfe bleiben erhalten."
                     if missing.isChecked()
                     else "Neue Ergebnisse ersetzen vorhandene Entwürfe."
                 ),
                 "cloud": "Konto und Modell im nächsten Schritt wählen. Die Übertragung erfordert eine separate Zustimmung.",
-                "courses": "Nur Unterlagen. Vorschläge aus gespeicherten KI-Analysen und Modulkennungen prüfen. Ohne neue KI-Anfrage.",
-                "index": "Volltext und Fachbegriffe aus gespeicherten Texten neu indexieren. Ohne erneute OCR oder KI. Notizen und Analysen bleiben erhalten.",
-                "review": "Fehlende Seitenprüfungen ergänzen und auffällige Seiten anzeigen. Ohne KI.",
             }[job]
         )
 
@@ -465,6 +459,7 @@ def bulk_options(parent):
 
 def codex_setup(parent):
     from PySide6.QtWidgets import QFileDialog, QPushButton
+
     from account import find_cli
 
     dlg, layout = panel(parent, "Codex einrichten", 540)
