@@ -66,6 +66,16 @@ python3 retrieval.py library.sqlite "Faserrichtung" --limit 10
 
 `body` enthält den erfassten Text einschliesslich bestätigter Ergänzungen. `notes` enthält den KI-Entwurf. `name`, `doc`, `number` und `model` liefern Dateinamen, Dokumentkennung, PDF-Seite und Modell. Die Datenbank wird schreibgeschützt geöffnet.
 
+## Unterlagen nach Kursmodulen ordnen
+
+Unter **Werkzeuge → Nach Kursmodulen ordnen** öffnest du die Vorschau für alle Unterlagen, unabhängig von aktiven Filtern. Sie ist auch über **Stapelverarbeitung** erreichbar. Als Norm gekennzeichnete PDFs und manuell verschobene Unterlagen bleiben ausgenommen.
+
+1. Analysiere die Unterlagen bei Bedarf lokal oder nach Freigabe in der Cloud. Neue Analysen können pro Seite ein Thema aus 22 Fachthemen liefern. Kambium speichert es getrennt vom Suchtext. Für frühere Analysen wertet Kambium Fachbegriffe im gespeicherten Entwurf aus. Die Vorschau funktioniert offline ohne Modellaufruf.
+2. Prüfe die Spalten **Ziel in Kambium** und **Grundlage**. Eine Modulkennung besteht aus einem Buchstaben und zwei Ziffern. Kambium gleicht Dateinamen, Ordner und die ersten Zeilen der ersten beiden Seiten ab. Ein eindeutiger Dateiname erlaubt eine Vorauswahl. Konflikte und fehlende Module bleiben zur Prüfung offen.
+3. Ein Thema mit mehr als der Hälfte der analysierten Seiten bestimmt den Unterordner. Ohne passende Seitenhinweise hilft der Titel. Bei mehreren Themen ohne Mehrheit bleibt der Modulvorschlag abgewählt. Jeder Vorschlag betrifft die ganze PDF.
+4. Markiere eine oder mehrere Zeilen, gib beispielsweise `Q08/Qualitätssicherung` ein und klicke auf **Ziel setzen**. Die Eingabe erlaubt ein Modul und bis zu zwei Unterordner. Über **Alle abwählen** kannst du zuerst die Vorauswahl entfernen. Filtern verändert die Häkchen nicht.
+5. **Übernehmen** verschiebt nur die angehakten Dokumente innerhalb von Kambium. **Abbrechen** verwirft die Vorschau. Importquellen und PDF-Dateien bleiben unverändert. Eine automatisch vorgeschlagene Zuordnung direkt zum Modul kann nach einer späteren Analyse um einen Themenordner ergänzt werden. Bestätigte Themenordner und eigene Ziele bleiben bei der nächsten Prüfung geschützt. Für spätere Korrekturen verwende **PDF verschieben** oder **Organisieren**.
+
 ## Stapelverarbeitung
 
 Unter **Werkzeuge → Stapelverarbeitung** gilt jeder Auftrag für die gesamte Bibliothek einschliesslich Normen und aller Ordner. Suchfilter schränken den Auftrag nicht ein. Jede importierte PDF wird pro Dokument-ID einmal berücksichtigt.

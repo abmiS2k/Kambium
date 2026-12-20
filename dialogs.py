@@ -424,6 +424,7 @@ def bulk_options(parent):
     for key, name in [
         ("local", "Lokal analysieren"),
         ("cloud", "In der Cloud analysieren …"),
+        ("courses", "Unterlagen nach Kursmodulen ordnen …"),
         ("index", "Suchindex neu aufbauen"),
         ("review", "Bestand prüfen"),
     ]:
@@ -439,7 +440,7 @@ def bulk_options(parent):
     def change():
         job = task.currentData()
         missing.setVisible(job == "local")
-        ok.setText("Weiter" if job == "cloud" else "Starten")
+        ok.setText("Weiter" if job in ("cloud", "courses") else "Starten")
         hint.setText(
             {
                 "local": f"{parent.local_provider} · {parent.local_model}\nModellwechsel unter Werkzeuge → Lokale Modelle. "
@@ -449,6 +450,7 @@ def bulk_options(parent):
                     else "Neue Ergebnisse ersetzen vorhandene Entwürfe."
                 ),
                 "cloud": "Konto und Modell im nächsten Schritt wählen. Die Übertragung erfordert eine separate Zustimmung.",
+                "courses": "Nur Unterlagen. Vorschläge aus gespeicherten KI-Analysen und Modulkennungen prüfen. Ohne neue KI-Anfrage.",
                 "index": "Volltext und Fachbegriffe aus gespeicherten Texten neu indexieren. Ohne erneute OCR oder KI. Notizen und Analysen bleiben erhalten.",
                 "review": "Fehlende Seitenprüfungen ergänzen und auffällige Seiten anzeigen. Ohne KI.",
             }[job]
