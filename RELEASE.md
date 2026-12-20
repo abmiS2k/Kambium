@@ -1,5 +1,8 @@
-**Werkzeuge → Nach Kursmodulen ordnen** schlägt Ordner für vollständige PDFs vor. Die Vorschau kombiniert Modulkennungen mit gespeicherten KI-Analysen und funktioniert offline. Du kannst Ziele ändern und mehrere PDFs gemeinsam zuordnen. Erst **Übernehmen** ändert die Bibliotheksstruktur. Originaldateien, Normen und manuell zugeordnete PDFs bleiben unverändert.
+Kambium 0.13.0 bringt eine neue Oberfläche und einen Schnellstart in drei Schritten. Du kannst ihn überspringen und jederzeit über die Seitenleiste erneut öffnen.
 
-Die Cloud-Analyse startet Codex ohne die veraltete Option, die bei Version 0.179 zum Abbruch führte. Unter **Werkzeuge → Cloud-Analyse** kannst du die Anmeldung erneut starten.
+- **Suche** zeigt markierte Textausschnitte neben der Originalseite. Kursmodule, Filter und eigene Reiter für Unterlagen und Normen helfen beim Eingrenzen.
+- **Bibliothek** bündelt Finder-Import, Quellen, Ordner und Mehrfachauswahl. Markiere ein PDF und wähle «Öffnen», um es zu lesen.
+- **Analyse** bündelt Aufträge, Seitenprüfung und Verlauf der laufenden Sitzung.
+- **Einstellungen** enthält lokale Modelle, ChatGPT und Codex, Updates und Export.
 
 Für Apple Silicon ab macOS 15. Laufende Aufträge abschliessen, Kambium beenden und die App im Finder unter Programme ersetzen. Die Bibliothek bleibt erhalten. Die App ist nicht von Apple notarisiert.

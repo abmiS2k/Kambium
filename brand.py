@@ -26,11 +26,11 @@ PATHS = {
 }
 
 
-def draw(asset="tree", size=48, color="#195339"):
+def draw(asset="tree", size=48, color=None):
     tree = asset == "tree"
     view = "398 282 458 458" if tree else "0 0 24 24"
     content = (
-        TREE
+        TREE.replace("#09482b", color or "#09482b")
         if tree
         else f'<path d="{PATHS[asset]}" stroke="{color}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" fill="none"/>'
     )
@@ -75,3 +75,16 @@ if __name__ == "__main__":
             suffix = "@2x" if factor == 2 else ""
             if not pix.save(str(dest / f"icon_{points}x{points}{suffix}.png")):
                 raise RuntimeError("App-Symbol konnte nicht gespeichert werden")
+
+
+def symbol(name, color="#265542", size=20):
+    from symbols import SYMBOLS
+
+    svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="{color}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">{SYMBOLS[name]}</svg>'
+    result = QPixmap(size * 3, size * 3)
+    result.fill(Qt.transparent)
+    painter = QPainter(result)
+    QSvgRenderer(svg.encode()).render(painter)
+    painter.end()
+    result.setDevicePixelRatio(3)
+    return QIcon(result)

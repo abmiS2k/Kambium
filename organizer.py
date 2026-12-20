@@ -7,7 +7,6 @@ from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
     QComboBox,
-    QHBoxLayout,
     QLabel,
     QListWidget,
     QListWidgetItem,
@@ -19,7 +18,7 @@ from dialogs import Notice, actions, confirm_removal, edit_value, panel
 from imports import synchronize
 from interface import Picker
 from library import connect
-from manager import Manager, fmt
+from manager import fmt
 from parallel import worker_count
 from structure import assign, change_folder, folders, remove_entries, under
 
@@ -78,16 +77,12 @@ def options(parent, selection):
 
 
 class Organizer:
-    def setup_structure(self, side):
+    def setup_structure(self):
         self.directory = Picker()
         self.directory.setSizeAdjustPolicy(
             QComboBox.AdjustToMinimumContentsLengthWithIcon
         )
         self.directory.currentIndexChanged.connect(self.reload)
-        line = QHBoxLayout()
-        line.addWidget(self.directory, 1)
-        line.addWidget(self.scope)
-        side.addLayout(line)
         self.timer = QTimer(self)
         self.timer.timeout.connect(lambda: self.sync(True))
         self.background = False
@@ -176,7 +171,7 @@ class Organizer:
                         self.db.execute("delete from mapping where source=?", (path,))
             self.schedule()
 
-    def discard(self, whole=False):
+    def discard(self, whole=False, choice=None):
         folder = self.directory.currentData() if whole else None
         if whole and not folder:
             Notice.information(
@@ -200,7 +195,9 @@ class Organizer:
             ):
                 return
         else:
-            choice = Manager(self).run()
+            if choice is None:
+                self.navigate(1)
+                return
             if not choice:
                 return
             keys, target = choice

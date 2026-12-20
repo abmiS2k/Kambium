@@ -250,8 +250,8 @@ def tokens(s):
 def page_index(db):
     """Connection-local lookup. FTS5 cannot index its doc metadata column."""
     db.execute("drop table if exists temp.page_lookup")
-    db.execute("create temp table page_lookup as select rowid pid,doc from pages")
-    db.execute("create index temp.by_document on page_lookup(doc,pid)")
+    db.execute("create temp table page_lookup as select rowid pid,doc,number from pages")
+    db.execute("create index temp.by_document on page_lookup(doc,number,pid)")
 
 
 def search(

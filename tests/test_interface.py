@@ -2,9 +2,11 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from PySide6.QtWidgets import QMenu
+from PySide6.QtCore import QSettings, QTimer
+from PySide6.QtWidgets import QMenu, QPushButton
 
 from app import QApplication, Window
+from atelier import guide
 
 
 class Interface(unittest.TestCase):
@@ -20,8 +22,29 @@ class Interface(unittest.TestCase):
                 labels = {
                     a.text() for m in win.findChildren(QMenu) for a in m.actions()
                 }
-                self.assertIn("Updates …", labels)
-                self.assertIn("Stapelverarbeitung …", labels)
+                self.assertNotIn("Updates …", labels)
+                self.assertIn(
+                    "Updates …", [b.text() for b in win.findChildren(QPushButton)]
+                )
+                win.settings = QSettings(
+                    str(Path(tmp) / "prefs.ini"), QSettings.IniFormat
+                )
+
+                def finish():
+                    go = app.activeModalWidget().findChild(QPushButton, "primary")
+                    for _ in range(3):
+                        go.click()
+
+                QTimer.singleShot(50, finish)
+                guide(win, True)
+                self.assertTrue(win.settings.value("tour/seen", False, type=bool))
+                self.assertEqual(win.stack.currentIndex(), 1)
+                win.links[2].click()
+                self.assertEqual(win.stack.currentIndex(), 2)
+                win.find_text()
+                self.assertEqual(win.stack.currentIndex(), 0)
+                win.filter_button.click()
+                self.assertFalse(win.filters.isHidden())
                 self.assertIn("Ordner importieren …", labels)
                 self.assertTrue(win.tools.isHidden())
                 win.review_filter.setCurrentIndex(2)

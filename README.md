@@ -7,16 +7,20 @@ Kambium ist eine lokale PDF-Bibliothek für Unterrichtsunterlagen, Normen und ha
 ## Einstieg
 
 1. Laufende Importe und Prüfungen abschliessen. Die alte App beenden und Kambium.app nach Programme ziehen. Die Bibliothek bleibt erhalten. Die Entwicklerversion für Apple Silicon ist noch nicht von Apple notarisiert.
-2. Über **Importieren** einen Hauptordner oder einzelne PDFs auswählen. Kopien und Verknüpfungen sind möglich.
+2. Über **Bibliothek → Importieren** einen Hauptordner oder einzelne PDFs auswählen. Kopien und Verknüpfungen sind möglich.
 3. Mit **⌘F** suchen. Die Reiter trennen Unterlagen und Normen. Über **Seitenprüfung & KI** lassen sich Hinweise bearbeiten und Analysen starten.
+
+## Neu in 0.13.0
+
+Der Schnellstart erklärt Import, Suche und Kursmodule in drei Schritten. Über die Seitenleiste kannst du ihn wiederholen. Die Suche zeigt Textausschnitte aus den ersten Trefferseiten. In der Bibliothek markierst du PDFs einzeln oder gemeinsam. Bei genau einer Auswahl öffnet **Öffnen** das PDF in der Suche.
 
 ## Neu in 0.12.0
 
-Unter **Werkzeuge → Nach Kursmodulen ordnen** kannst du Modul- und Themenordner prüfen und übernehmen. Die Cloud-Analyse startet wieder mit Codex 0.179. [Release-Hinweise](RELEASE.md)
+Unter **Analyse → Nach Kursmodulen ordnen** kannst du Modul- und Themenordner prüfen und übernehmen. Die Cloud-Analyse startet wieder mit Codex 0.179. [Release-Hinweise](RELEASE.md)
 
 ## Neu in 0.11.1
 
-Kambium erkennt die in ChatGPT.app integrierte Codex CLI. Unter **Werkzeuge → Codex einrichten** kannst du die App auch im Finder auswählen.
+Kambium erkennt die in ChatGPT.app integrierte Codex CLI. Unter **Einstellungen → ChatGPT und Codex** kannst du die App auch im Finder auswählen.
 
 ## Neu in 0.11.0
 
@@ -24,7 +28,7 @@ Stapelverarbeitung für alle PDFs und optionale ChatGPT-Anmeldung über Codex mi
 
 ## Neu in 0.10.0
 
-Updates lassen sich unter **Werkzeuge → Updates** ohne GitHub-Konto herunterladen. Kambium prüft die SHA-256-Prüfsumme vor dem Öffnen. Die Installation erfolgt im Finder. PDFium und Tesseract übernehmen die lokale PDF-Verarbeitung und Texterkennung. Erforderlich sind Apple Silicon und macOS 15 oder neuer.
+Updates lassen sich unter **Einstellungen → Updates** ohne GitHub-Konto herunterladen. Kambium prüft die SHA-256-Prüfsumme vor dem Öffnen. Die Installation erfolgt im Finder. PDFium und Tesseract übernehmen die lokale PDF-Verarbeitung und Texterkennung. Erforderlich sind Apple Silicon und macOS 15 oder neuer.
 
 ## Neu in 0.9.1
 
@@ -38,22 +42,22 @@ Unter **Importieren** öffnet sich für Hauptordner und PDFs die native macOS-Da
 
 ## Neu in 0.8.0
 
-Unter **Bibliothek → Organisieren** lassen sich PDFs nach Ordner, Quelle und Typ filtern, gemeinsam verschieben und aus der Bibliothek entfernen. **Nur Auswahl** zeigt auch Markierungen aus anderen Ordnern.
+Unter **Bibliothek** lassen sich PDFs nach Ordner, Quelle und Typ filtern, gemeinsam verschieben und aus der Bibliothek entfernen. **Nur Auswahl** zeigt auch Markierungen aus anderen Ordnern.
 
 ## Neu in 0.7.0
 
 - [Lokale Installation und Updates](docs/Lokal.md) ohne kostenpflichtiges Apple-Entwicklerkonto.
-- **Werkzeuge → Lokale Modelle** erkennt das Systemmodell von Apple Intelligence sowie Modelle laufender LM-Studio-, llama.cpp- und Ollama-Server.
+- **Einstellungen → Lokales Modell** erkennt das Systemmodell von Apple Intelligence sowie Modelle laufender LM-Studio-, llama.cpp- und Ollama-Server.
 - [Entwicklungsablauf](CONTRIBUTING.md) mit main, develop und automatischen Pull-Request-Tests.
 
 ## Bibliothek
 
-- **Werkzeuge → Nach Kursmodulen ordnen** schlägt für vollständige Unterlagen Modul und Thema vor. [Vorschau und Regeln](docs/Handbuch.md#unterlagen-nach-kursmodulen-ordnen)
+- **Analyse → Nach Kursmodulen ordnen** schlägt für vollständige Unterlagen Modul und Thema vor. [Vorschau und Regeln](docs/Handbuch.md#unterlagen-nach-kursmodulen-ordnen)
 
 - **Bestand prüfen** arbeitet parallel mit Fortschritt und geschätzter Restzeit.
-- **Werkzeuge** ermöglicht das Entfernen mehrerer PDFs oder eines Ordners. [Auswirkungen auf Index und Quellen](docs/Handbuch.md#bibliothek-verwalten)
+- **Bibliothek** ermöglicht das Entfernen mehrerer PDFs oder eines Ordners. [Auswirkungen auf Index und Quellen](docs/Handbuch.md#bibliothek-verwalten)
 - Einheitliche Dialoge für Import, Verwaltung, Dateiauswahl und Analyse.
-- **Werkzeuge → Stapelverarbeitung** für lokale Analyse, Cloud-Analyse, Neuaufbau des Index und Bestandsprüfung aller PDFs.
+- **Analyse → Aufträge** für lokale Analyse, Cloud-Analyse, Neuaufbau des Index und Bestandsprüfung aller PDFs.
 - [Cloud-Analyse](docs/Handbuch.md#cloud-analyse) mit ChatGPT über Codex, Modellauswahl aus der Liste und Freigabe pro Auftrag.
 
 ## Entwicklung
