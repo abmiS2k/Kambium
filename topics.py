@@ -29,7 +29,7 @@ THEMES = {
     "Kompetenzentwicklung": "kompetenzentwicklung selbstkompetenz standortbestimmung",
 }
 INSTRUCTION = (
-    " Ergänze nach der Inhaltsangabe genau eine letzte Zeile «Thema: …» mit dem "
+    " Gib nie nur ein Thema aus. Ergänze nach der Inhaltsangabe genau eine letzte Zeile «Thema: …» mit dem "
     "treffendsten dieser Begriffe oder «Thema: -» bei unklarem Schwerpunkt. "
     + ", ".join(THEMES)
 )
@@ -46,7 +46,7 @@ def infer(text):
 
 def split_topic(text):
     body, _, last = text.rpartition("\n")
-    match = re.fullmatch(r"\s*Thema:\s*(.+?)\s*", last, re.I)
+    match = re.fullmatch(r"\s*Thema:\s*(.*?)\s*", last, re.I)
     if not match:
         return text, None
     return body.strip(), LABELS.get(normalize("NFC", match[1]).casefold())

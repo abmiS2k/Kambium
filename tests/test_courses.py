@@ -28,6 +28,32 @@ class Courses(unittest.TestCase):
         ingest(self.root, path, standard=standard)
         return digest(path)
 
+    def test_empty_keeps_previous_analysis(self):
+        key = self.add("L01.pdf", count=2)
+        with patch(
+            "analysis_local.request",
+            side_effect=[{}, {"response": "Holz\nThema: Montage"}, {"response": " "}],
+        ):
+            analyze(self.root, key, "demo")
+        with patch(
+            "analysis_local.request",
+            side_effect=[{}, {"response": "Thema: -"}, {"response": "Brett"}],
+        ):
+            report = analyze(self.root, key, "neu", missing=False)
+        self.assertIn("L01.pdf · S. 1", report)
+        self.assertEqual(
+            [
+                tuple(r)
+                for r in self.db.execute(
+                    "select notes,model from pages order by number"
+                )
+            ],
+            [("Holz", "demo"), ("Brett", "neu")],
+        )
+        self.assertEqual(
+            self.db.execute("select topic from page_topics").fetchone()[0], "Montage"
+        )
+
     def test_course_lifecycle(self):
         key = self.add("L01_010_Skript.pdf", count=3)
         plan = propose(self.db)

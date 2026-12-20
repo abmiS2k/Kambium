@@ -201,3 +201,22 @@ class ConcurrentAnalysis(unittest.TestCase):
         halt.wait.assert_called_once_with(0.5)
         with self.assertRaises(InterruptedError):
             _pause(None, 300, lambda: True, halt, Mock())
+
+    def test_missing_summaries_do_not_abort(self):
+        def generate(stop, model, text, image):
+            n = int(text.split()[-1])
+            return {1: "Thema: Montage", 3: "  ", 5: "Thema:"}.get(n, "Holz")
+
+        report = self.analyze(generate)
+        self.assertIn("4 gespeichert", report)
+        self.assertIn("Ohne Zusammenfassung (3)", report)
+        self.assertIn("private.pdf · S. 1", report)
+        self.assertEqual(len(self.progress), 7)
+        visited = []
+
+        def fill(stop, model, text, image):
+            visited.append(int(text.split()[-1]))
+            return "Montage"
+
+        self.analyze(fill)
+        self.assertCountEqual(visited, [1, 3, 5])
