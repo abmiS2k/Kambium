@@ -143,6 +143,9 @@ class Quality(unittest.TestCase):
         self.assertFalse(f.next.isEnabled())
         f.consent.click()
         self.assertTrue(f.next.isEnabled())
+        f.parallel.click()
+        self.assertFalse(f.next.isEnabled())
+        f.consent.click()
         f.images.click()
         self.assertFalse(f.next.isEnabled())
         f.consent.click()
@@ -155,6 +158,7 @@ class Quality(unittest.TestCase):
             f.next.click()
             self.assertTrue(f.w.job.wait(5000))
             self.app.processEvents()
+            self.assertFalse(run.call_args.kwargs["parallel"])
             self.assertEqual(
                 run.call_args.args[1:7], (self.key, None, "Test", "b", False, True)
             )

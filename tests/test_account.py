@@ -63,8 +63,25 @@ class AccountTests(unittest.TestCase):
             "account/logout", {}
         )
 
+    def test_optional_low_effort(self):
+        self.client.call.return_value = {
+            "data": [
+                {
+                    "model": "fast",
+                    "displayName": "Fast",
+                    "supportedReasoningEfforts": [{"reasoningEffort": "low"}],
+                }
+            ]
+        }
+        self.client.models()
+        self.assertEqual(self.client.low_effort, {"fast"})
+        self.client.call.return_value = {"data": []}
+        self.client.models()
+        self.assertFalse(self.client.low_effort)
+
     def test_result(self):
         for status in ("completed", "failed"):
+            self.client.low_effort = {"x"}
             self.client.call.side_effect = [
                 {"model": "x", "modelProvider": "openai", "thread": {"id": "a"}},
                 {"turn": {"id": "b"}},
@@ -90,6 +107,9 @@ class AccountTests(unittest.TestCase):
             else:
                 self.assertEqual(self.client.generate("x", "test", None), "Holz")
                 self.assertTrue(self.client.call.call_args_list[0].args[1]["ephemeral"])
+                self.assertEqual(
+                    self.client.call.call_args_list[1].args[1]["effort"], "low"
+                )
 
 
 class Discovery(unittest.TestCase):

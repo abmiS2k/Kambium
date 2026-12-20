@@ -93,6 +93,10 @@ Bei einer ChatGPT-App mit integrierter Codex CLI entfällt die separate Installa
 
 Eine Seite oder eine ganze PDF auswählen. Für alle PDFs **Analyse → Gesamte Bibliothek** verwenden. Erst nach Zustimmung erhält OpenAI pro Seite den erfassten Text einschliesslich bestätigter Ergänzungen. Optional werden bei bildfähigen Modellen Seitenbilder samt sichtbaren Notizen übertragen. Ohne Bilder werden textlose Seiten übersprungen. Übermittle nur freigegebene Inhalte. Es gelten die Datenverarbeitungsbedingungen deines Kontos. Jede Seite nutzt eine eigene temporäre Sitzung. Grosse Aufträge können das Codex-Kontingent ausschöpfen. Bei einem Modellfehler stoppt der Lauf.
 
+Für den ersten Durchlauf empfiehlt Kambium **GPT-5.4 mini**, sofern das Konto es anbietet. Lass **Vorhandene KI-Entwürfe behalten** aktiv und Seitenbilder ausgeschaltet. Bei reiner Textanalyse verwendet Kambium die niedrige Denkstufe, falls das Modell sie unterstützt. Prüfe anschliessend gezielt Scans, Zeichnungen und Handschriften mit Seitenbildern. Für eine bereits analysierte Seite wähle nur diese Seite und deaktiviere das Behalten der Entwürfe.
+
+Bei mehreren Seiten ist **Bis zu drei Seiten gleichzeitig analysieren** voreingestellt. Kambium prüft zuerst Konto und Modell für alle Verbindungen. Die Geschwindigkeit in Seiten pro Minute zählt gespeicherte Ergebnisse. Bei zu vielen gleichzeitigen Anfragen kannst du die Option ausschalten und mit den fehlenden Seiten fortfahren. Ist das Kontingent aufgebraucht, warte bis zur Freigabe.
+
 Gespeicherte Entwürfe lassen sich offline ohne weitere KI durchsuchen. Die Originalseite bleibt massgebend. Import, Suche und Bestandsprüfung lösen keine Cloud-Analyse aus.
 
 ## Bibliothek aufbauen
