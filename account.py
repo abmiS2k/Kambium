@@ -264,11 +264,11 @@ class Client:
             if msg.get("method") == "item/completed" and data.get("turnId") == turn:
                 item = data["item"]
                 if item["type"] == "agentMessage" and item.get("phase") != "commentary":
-                    output = item["text"].strip()
+                    output = item["text"].strip() or output
             if msg.get("method") == "turn/completed" and data["turn"]["id"] == turn:
                 if quota_error(data["turn"].get("error")):
                     raise QuotaReached
-                if data["turn"]["status"] != "completed" or not output:
+                if data["turn"]["status"] != "completed":
                     raise ValueError(
                         "Keine vollständige Antwort. Kontingent und Modell prüfen."
                     )

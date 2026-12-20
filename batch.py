@@ -100,10 +100,7 @@ def _pages(db, root, key, rows, title, images, missing, cancelled):
             doc.close()
 
 
-def _save(db, title, page, answer):
-    result, topic = split_topic(answer.strip())
-    if not result:
-        raise ValueError("Leere Modellantwort")
+def _save(db, title, page, result, topic):
     pid, ident, n = page.pid, page.doc, page.number
     with db:
         changed = db.execute(
@@ -156,7 +153,8 @@ def run_pages(
     if missing is True:
         conditions.append("coalesce(notes,'')=''")
     where = " where " + " and ".join(conditions) if conditions else ""
-    saved = skipped = unavailable = 0
+    saved = skipped = unavailable = empty = 0
+    examples = []
     start = clock()
     with closing(connect(root)) as db:
         install_topics(db)
@@ -177,15 +175,30 @@ def run_pages(
                     else:
                         skipped += 1
                 else:
-                    _save(db, title, page, answer)
-                    saved += 1
+                    result, topic = split_topic(answer.strip())
+                    if result:
+                        _save(db, title, page, result, topic)
+                        saved += 1
+                    else:
+                        # Leave prior drafts and topics intact, including on reanalysis.
+                        empty += 1
+                        if len(examples) < 5:
+                            doc = db.execute(
+                                "select name from documents where id=?", (page.doc,)
+                            ).fetchone()
+                            name = doc[0] if doc else "PDF"
+                            examples.append(f"{name} · S. {page.number}")
                 elapsed = clock() - start
                 rate = (
                     f" · {60 * saved / elapsed:.1f} Seiten/min"
                     if saved and elapsed
                     else ""
                 )
-                notify(f"Analyse · {i}/{total} erledigt" + rate)
+                notify(
+                    f"Analyse · {i}/{total} bearbeitet"
+                    + rate
+                    + (f" · {empty} ohne Antwort" if empty else "")
+                )
                 eta = (
                     elapsed * (total - i) / i
                     if not dispatch or i >= min(3, total)
@@ -195,7 +208,12 @@ def run_pages(
     state = "gestoppt" if cancelled() else "beendet"
     elapsed = clock() - start
     rate = f" · {60 * saved / elapsed:.1f} Seiten/min" if saved and elapsed else ""
+    details = ""
+    if empty:
+        more = f" und {empty - len(examples)} weitere" if empty > len(examples) else ""
+        details = f"\nOhne Zusammenfassung ({empty}) · " + ", ".join(examples) + more
     return (
         f"Analyse {state} · {saved} gespeichert · {skipped} übersprungen · {unavailable} Seiten nicht verfügbar"
         + rate
+        + details
     )

@@ -4,6 +4,12 @@ Kambium ist eine lokale PDF-Bibliothek für Unterrichtsunterlagen, Normen und ha
 
 [Mac-Version herunterladen](https://github.com/abmiS2k/Kambium-Downloads/releases/latest) · [Handbuch](docs/Handbuch.md) · [Versionen](https://github.com/abmiS2k/Kambium/releases)
 
+## Neu in 0.16.1
+
+Kambium setzt die Analyse fort, wenn ein Modell keine Zusammenfassung oder nur ein Thema liefert. Bestehende Entwürfe bleiben auf diesen Seiten erhalten.
+
+Der Abschlussbericht nennt die Anzahl der betroffenen Seiten und zeigt bis zu fünf Beispiele mit Dateiname und Seitenzahl. Um fehlende Entwürfe nachzuholen, starte die Analyse erneut und aktiviere «Vorhandene KI-Entwürfe behalten».
+
 ## Neu in 0.16.0
 
 Die Cloud-Analyse bearbeitet wahlweise bis zu drei Seiten gleichzeitig und zeigt die gespeicherten Seiten pro Minute an. Für Text empfiehlt Kambium GPT-5.4 mini, sofern verfügbar. Bei erschöpftem Codex-Kontingent pausiert die Analyse und läuft bei offenem Kambium automatisch weiter.
