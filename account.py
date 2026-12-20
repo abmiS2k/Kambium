@@ -6,7 +6,7 @@ import re
 import shutil
 import subprocess
 import tempfile
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from pathlib import Path
 from queue import Empty, Queue
 from threading import Thread
@@ -327,6 +327,10 @@ def session(stop=lambda: False, preferred=""):
                 except subprocess.TimeoutExpired:
                     proc.kill()
                     proc.wait()
+                # A failed flush may leave buffered input. Close it before
+                # Popen.__exit__ so a dead pipe cannot mask the CLI diagnostic.
+                with suppress(BrokenPipeError):
+                    proc.stdin.close()
 
 
 def link(action, stop, preferred="", present=None):
