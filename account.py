@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -28,6 +29,9 @@ class Client:
         self.stop = stop
         self.queue = Queue()
         self.seq = 0
+        self.diagnostic = ""
+        self.errors = Thread(target=self.read_errors, daemon=True)
+        self.errors.start()
         Thread(target=self.reader, daemon=True).start()
         self.call(
             "initialize",
@@ -35,18 +39,66 @@ class Client:
         )
         self.send({"method": "initialized"})
 
+    def read_errors(self):
+        # Never retain or display raw CLI logs, account details or login URLs.
+        try:
+            for line in self.proc.stderr:
+                if "unknown configuration field" in line:
+                    field = re.search(
+                        r"unknown configuration field `([a-z_.]{1,64})`", line
+                    )
+                    name = (
+                        field[1]
+                        if field and f"{field[1]}=false" in self.proc.args
+                        else ""
+                    )
+                    self.diagnostic = f"Codex unterstützt die Startoption {name} nicht. Bitte Kambium aktualisieren."
+                elif not self.diagnostic and "permission denied" in line.lower():
+                    self.diagnostic = (
+                        "Codex hat keinen Zugriff auf eine benötigte Datei."
+                    )
+                elif not self.diagnostic and "unexpected argument" in line:
+                    self.diagnostic = (
+                        "Diese Codex-Version akzeptiert die Startparameter nicht."
+                    )
+        except (OSError, ValueError):
+            pass
+
+    def disconnected(self):
+        self.errors.join(timeout=0.3)
+        code = self.proc.poll()
+        detail = f" (Exit-Code {code})" if code is not None else ""
+        return ValueError(
+            self.diagnostic
+            or f"Codex-Verbindung beendet{detail}. Bitte unter Werkzeuge → Codex einrichten die Auswahl prüfen."
+        )
+
     def reader(self):
         try:
             for line in self.proc.stdout:
-                self.queue.put(json.loads(line))
+                try:
+                    msg = json.loads(line)
+                except json.JSONDecodeError:
+                    # Some clients print a banner before the first JSON-RPC response.
+                    if self.seq <= 1:
+                        continue
+                    self.queue.put(False)
+                    return
+                if not isinstance(msg, dict):
+                    self.queue.put(False)
+                    return
+                self.queue.put(msg)
         except (OSError, ValueError):
             pass
         finally:
             self.queue.put(None)
 
     def send(self, message):
-        self.proc.stdin.write(json.dumps(message) + "\n")
-        self.proc.stdin.flush()
+        try:
+            self.proc.stdin.write(json.dumps(message) + "\n")
+            self.proc.stdin.flush()
+        except BrokenPipeError:
+            raise self.disconnected() from None
 
     def events(self, seconds):
         end = monotonic() + seconds
@@ -58,9 +110,9 @@ class Client:
             except Empty:
                 continue
             if msg is None:
-                raise ValueError(
-                    "Codex beendet. Bitte Codex aktualisieren und erneut versuchen."
-                )
+                raise self.disconnected()
+            if msg is False:
+                raise ValueError("Codex hat eine ungültige Antwort gesendet.")
             if "method" in msg and "id" in msg:
                 raise ValueError("Unerwartete Werkzeuganfrage. Analyse gestoppt.")
             yield msg
@@ -244,8 +296,6 @@ def session(stop=lambda: False, preferred=""):
             "-c",
             "features.apps=false",
             "-c",
-            "features.skills=false",
-            "-c",
             "features.multi_agent=false",
             "-c",
             "features.apply_patch_freeform=false",
@@ -264,7 +314,7 @@ def session(stop=lambda: False, preferred=""):
             encoding="utf-8",
             stdout=subprocess.PIPE,
             stdin=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
         ) as proc:
             try:
                 yield Client(proc, stop)

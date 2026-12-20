@@ -148,3 +148,50 @@ class Discovery(unittest.TestCase):
             self.assertEqual(find_cli(str(app)), cli)
             cli.chmod(0o644)
             self.assertEqual(find_cli(str(app)), legacy)
+
+
+class Startup(unittest.TestCase):
+    def test_cli_startup(self):
+        import tempfile
+        from pathlib import Path
+        from account import session
+
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch("account.HOME", Path(tmp) / "state"),
+        ):
+            cli = Path(tmp) / "codex"
+            cli.write_text("""#!/bin/sh
+case "$*" in
+ *features.skills*) exit 2 ;;
+esac
+read -r init
+echo "Codex starting"
+echo '{"id":1,"result":{}}'
+read -r ready
+read -r account
+echo '{"id":2,"result":{"account":null}}'
+""")
+            cli.chmod(0o755)
+            with session(preferred=str(cli)) as client:
+                self.assertIsNone(client.account())
+
+    def test_diagnostic_without_raw_logs(self):
+        import tempfile
+        from pathlib import Path
+        from account import session
+
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch("account.HOME", Path(tmp) / "state"),
+        ):
+            cli = Path(tmp) / "codex"
+            cli.write_text("""#!/bin/sh
+echo 'private-info unknown configuration field `features.apps`' >&2
+exit 2
+""")
+            cli.chmod(0o755)
+            with self.assertRaisesRegex(ValueError, "features.apps") as exc:
+                with session(preferred=str(cli)):
+                    self.fail("Start should have failed")
+            self.assertNotIn("private-info", str(exc.exception))
