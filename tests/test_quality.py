@@ -150,7 +150,7 @@ class Quality(unittest.TestCase):
         self.assertFalse(
             f.images.isEnabled() or f.images.isChecked() or f.next.isEnabled()
         )
-        with patch("workflow.analyze_cloud", return_value="OK") as run:
+        with patch("analysis_flow.analyze_cloud", return_value="OK") as run:
             f.consent.click()
             f.next.click()
             self.assertTrue(f.w.job.wait(5000))

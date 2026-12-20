@@ -354,7 +354,7 @@ class Workspace:
         line.addWidget(self.stack, 1)
         self.stack.addWidget(split)
         self.stack.addWidget(library_page(self))
-        from workflow import Analysis
+        from analysis_flow import Analysis
 
         self.flow = Analysis(self)
         self.stack.addWidget(self.flow)
