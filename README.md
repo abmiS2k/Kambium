@@ -44,6 +44,8 @@ Unter **Bibliothek → Organisieren** lassen sich PDFs nach Ordner, Quelle und T
 
 ## Bibliothek
 
+- **Werkzeuge → Nach Kursmodulen ordnen** schlägt für vollständige Unterlagen Modul und Thema vor. [Vorschau und Regeln](docs/Handbuch.md#unterlagen-nach-kursmodulen-ordnen)
+
 - **Bestand prüfen** arbeitet parallel mit Fortschritt und geschätzter Restzeit.
 - **Werkzeuge** ermöglicht das Entfernen mehrerer PDFs oder eines Ordners. [Auswirkungen auf Index und Quellen](docs/Handbuch.md#bibliothek-verwalten)
 - Einheitliche Dialoge für Import, Verwaltung, Dateiauswahl und Analyse.
