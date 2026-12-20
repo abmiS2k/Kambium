@@ -99,6 +99,7 @@ class Management(unittest.TestCase):
                 lambda x: None,
                 stop,
                 lambda p, t: None,
+                parallel=False,
             )
 
         run(self.key, 2, False, lambda: False)
@@ -144,7 +145,7 @@ class Management(unittest.TestCase):
         client.generate.assert_not_called()
 
     def test_bulk(self):
-        from batch import run_pages, rebuild
+        from batch import rebuild, run_pages
 
         with Sample() as d:
             d.new_page().insert_text((40, 80), "Furnier")

@@ -56,7 +56,7 @@ class Plan:
                 )
             elif task == "Inhalte erschliessen":
                 if self.remote:
-                    account, code, images, path = self.remote
+                    account, code, images, path, parallel = self.remote
                     result = analyze_cloud(
                         root,
                         self.key,
@@ -69,6 +69,7 @@ class Plan:
                         cancelled,
                         emit,
                         preferred=path,
+                        parallel=parallel,
                     )
                 else:
                     result = analyze(
@@ -446,12 +447,23 @@ class Analysis(QScrollArea):
             box.addWidget(named(label("OpenAI   ·   " + name), "subtitle"))
             self.picker = Picker()
             for code, (text, _) in models.items():
-                self.picker.addItem(text, code)
+                self.picker.addItem(
+                    text + " · empfohlen für Text" if code == "gpt-5.4-mini" else text,
+                    code,
+                )
+            suggested = self.picker.findData("gpt-5.4-mini")
+            if suggested >= 0:
+                self.picker.setCurrentIndex(suggested)
             box.addWidget(self.picker)
             self.images = QCheckBox(
                 "Seitenbilder inklusive sichtbarer Notizen mitsenden"
             )
             box.addWidget(self.images)
+            self.parallel = QCheckBox("Bis zu drei Seiten gleichzeitig analysieren")
+            self.parallel.setChecked(amount > 1)
+            self.parallel.setVisible(amount > 1)
+            self.parallel.toggled.connect(self.reset_consent)
+            box.addWidget(self.parallel)
             self.disclosure = label("")
             box.addWidget(self.disclosure)
             self.consent = QCheckBox(
@@ -486,7 +498,13 @@ class Analysis(QScrollArea):
         self.disclosure.setText(
             "OpenAI erhält den Text mit bestätigten Ergänzungen"
             + (" und die Seitenbilder" if self.images.isChecked() else "")
-            + ". Es gelten die Datenschutzbedingungen und Limits deines Codex-Tarifs."
+            + (
+                ". Bilder benötigen mehr Zeit."
+                if self.images.isChecked()
+                else ". Textlose Seiten werden übersprungen."
+            )
+            + " Bei erschöpftem Kontingent pausiert Kambium und setzt die Analyse automatisch fort."
+            + " Es gelten die Datenschutzbedingungen und Limits deines Codex-Tarifs."
         )
 
     def launch(self):
@@ -507,6 +525,7 @@ class Analysis(QScrollArea):
                 self.picker.currentData(),
                 self.images.isChecked(),
                 self.w.cloud_path,
+                self.parallel.isChecked(),
             )
         plan = Plan(
             self.key,

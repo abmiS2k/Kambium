@@ -4,7 +4,9 @@ import base64
 import hashlib
 import sqlite3
 from contextlib import closing
+from dataclasses import dataclass
 from time import monotonic
+
 from library import connect, pdf
 from retrieval import update_pairs
 from structure import resolve_pdf
@@ -42,8 +44,104 @@ def rebuild(root, notify, cancelled, emit):
         return f"Suchindex und Fachbegriffe aktualisiert · {total} Seiten"
 
 
+@dataclass(frozen=True)
+class Page:
+    pid: int
+    doc: str
+    number: int
+    body: str
+    notes: str | None
+
+
+def _pages(db, root, key, rows, title, images, missing, cancelled):
+    # PDFium and the SQLite connection stay on the coordinator thread.
+    doc = current = None
+    try:
+        for pid, ident, n in rows:
+            if cancelled():
+                break
+            if images and ident != current:
+                if doc is not None:
+                    doc.close()
+                doc = None
+                current = ident
+                try:
+                    data = resolve_pdf(root, db, ident).read_bytes()
+                    if hashlib.sha256(data).hexdigest() != ident:
+                        raise ValueError("PDF geändert. Bitte zuerst Quellen prüfen.")
+                    doc = pdf.open(stream=data)
+                    del data
+                except (OSError, ValueError, RuntimeError):
+                    if key is not None:
+                        raise
+            row = db.execute(
+                "select body,notes,model from pages where rowid=? and doc=? and number=?",
+                (pid, ident, n),
+            ).fetchone()
+            if (
+                row is None
+                or (missing is True and row["notes"])
+                or (missing == "same" and row["model"] == title)
+            ):
+                yield None, False
+            elif images and doc is None:
+                yield None, True
+            elif images or row["body"].strip():
+                image = (
+                    base64.b64encode(doc[n - 1].png(1800)).decode() if images else None
+                )
+                if cancelled():
+                    break
+                yield Page(pid, ident, n, row["body"], row["notes"]), image
+            else:
+                yield None, False
+    finally:
+        if doc is not None:
+            doc.close()
+
+
+def _save(db, title, page, answer):
+    result, topic = split_topic(answer.strip())
+    if not result:
+        raise ValueError("Leere Modellantwort")
+    pid, ident, n = page.pid, page.doc, page.number
+    with db:
+        changed = db.execute(
+            "update pages set notes=?,model=? where rowid=? and doc=? and number=? and body=? and notes is ?",
+            (result, title, pid, ident, n, page.body, page.notes),
+        )
+        if not changed.rowcount:
+            raise ValueError("Bibliothek wurde während der Analyse geändert.")
+        db.execute(
+            "delete from page_topics where doc=? and number=?",
+            (ident, n),
+        )
+        if topic:
+            db.execute(
+                "insert into page_topics values(?,?,?)",
+                (ident, n, topic),
+            )
+
+
+def _serial(pages, generate):
+    for page, image in pages:
+        yield page, generate(page.body, image) if page else image
+
+
 def run_pages(
-    root, key, number, title, images, generate, notify, cancelled, emit, missing=False
+    root,
+    key,
+    number,
+    title,
+    images,
+    generate,
+    notify,
+    cancelled,
+    emit,
+    missing=False,
+    *,
+    dispatch=None,
+    clock=monotonic,
 ):
     conditions = []
     args = []
@@ -59,8 +157,7 @@ def run_pages(
         conditions.append("coalesce(notes,'')=''")
     where = " where " + " and ".join(conditions) if conditions else ""
     saved = skipped = unavailable = 0
-    start = monotonic()
-    doc = current = None
+    start = clock()
     with closing(connect(root)) as db:
         install_topics(db)
         # Freeze only row references, without retaining text or images.
@@ -68,75 +165,37 @@ def run_pages(
             "select rowid,doc,number from pages" + where + " order by rowid", args
         ).fetchall()
         total = len(rows)
-        try:
-            for i, (pid, ident, n) in enumerate(rows, 1):
-                if cancelled():
-                    break
-                notify(f"Analyse · {i}/{total} · PDF-Seite {n}")
-                if images and ident != current:
-                    if doc is not None:
-                        doc.close()
-                    doc = None
-                    current = ident
-                    try:
-                        data = resolve_pdf(root, db, ident).read_bytes()
-                        if hashlib.sha256(data).hexdigest() != ident:
-                            raise ValueError(
-                                "PDF geändert. Bitte zuerst Quellen prüfen."
-                            )
-                        doc = pdf.open(stream=data)
-                        del data
-                    except (OSError, ValueError, RuntimeError):
-                        if key is not None:
-                            raise
-                row = db.execute(
-                    "select body,notes,model from pages where rowid=? and doc=? and number=?",
-                    (pid, ident, n),
-                ).fetchone()
-                if (
-                    row is None
-                    or (missing is True and row["notes"])
-                    or (missing == "same" and row["model"] == title)
-                ):
-                    skipped += 1
-                elif images and doc is None:
-                    unavailable += 1
-                elif images or row["body"].strip():
-                    image = (
-                        base64.b64encode(doc[n - 1].png(1800)).decode()
-                        if images
-                        else None
-                    )
-                    if cancelled():
-                        break
-                    result = generate(row["body"], image).strip()
-                    result, topic = split_topic(result)
-                    if not result:
-                        raise ValueError("Leere Modellantwort")
-                    with db:
-                        changed = db.execute(
-                            "update pages set notes=?,model=? where rowid=? and doc=? and number=? and body=? and notes is ?",
-                            (result, title, pid, ident, n, row["body"], row["notes"]),
-                        )
-                        if not changed.rowcount:
-                            raise ValueError(
-                                "Bibliothek wurde während der Analyse geändert."
-                            )
-                        db.execute(
-                            "delete from page_topics where doc=? and number=?",
-                            (ident, n),
-                        )
-                        if topic:
-                            db.execute(
-                                "insert into page_topics values(?,?,?)",
-                                (ident, n, topic),
-                            )
-                    saved += 1
+        pages = _pages(db, root, key, rows, title, images, missing, cancelled)
+        results = dispatch(pages, total) if dispatch else _serial(pages, generate)
+        if total:
+            notify(f"Analyse · {total} Seiten" if total > 1 else "Analyse · 1 Seite")
+        with closing(pages), closing(results):
+            for i, (page, answer) in enumerate(results, 1):
+                if page is None:
+                    if answer:
+                        unavailable += 1
+                    else:
+                        skipped += 1
                 else:
-                    skipped += 1
-                emit(i * 100 // total, (monotonic() - start) * (total - i) / i)
-        finally:
-            if doc is not None:
-                doc.close()
+                    _save(db, title, page, answer)
+                    saved += 1
+                elapsed = clock() - start
+                rate = (
+                    f" · {60 * saved / elapsed:.1f} Seiten/min"
+                    if saved and elapsed
+                    else ""
+                )
+                notify(f"Analyse · {i}/{total} erledigt" + rate)
+                eta = (
+                    elapsed * (total - i) / i
+                    if not dispatch or i >= min(3, total)
+                    else None
+                )
+                emit(i * 100 // total, eta)
     state = "gestoppt" if cancelled() else "beendet"
-    return f"Analyse {state} · {saved} gespeichert · {skipped} übersprungen · {unavailable} Seiten nicht verfügbar"
+    elapsed = clock() - start
+    rate = f" · {60 * saved / elapsed:.1f} Seiten/min" if saved and elapsed else ""
+    return (
+        f"Analyse {state} · {saved} gespeichert · {skipped} übersprungen · {unavailable} Seiten nicht verfügbar"
+        + rate
+    )

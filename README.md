@@ -4,6 +4,10 @@ Kambium ist eine lokale PDF-Bibliothek für Unterrichtsunterlagen, Normen und ha
 
 [Mac-Version herunterladen](https://github.com/abmiS2k/Kambium-Downloads/releases/latest) · [Handbuch](docs/Handbuch.md) · [Versionen](https://github.com/abmiS2k/Kambium/releases)
 
+## Neu in 0.16.0
+
+Die Cloud-Analyse bearbeitet wahlweise bis zu drei Seiten gleichzeitig und zeigt die gespeicherten Seiten pro Minute an. Für Text empfiehlt Kambium GPT-5.4 mini, sofern verfügbar. Bei erschöpftem Codex-Kontingent pausiert die Analyse und läuft bei offenem Kambium automatisch weiter.
+
 ## Neu in 0.15.0
 
 Kambium verwendet eine gemeinsame [Komponentenbibliothek](docs/Komponenten.md). Dateiauswahl, Modellverwaltung, Berichte und Bestätigungen bleiben im Hauptfenster. Ziehe einen Ordner oder mehrere PDFs direkt aus dem Finder in Kambium.
