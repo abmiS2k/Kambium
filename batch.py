@@ -7,10 +7,11 @@ from contextlib import closing
 from dataclasses import dataclass
 from time import monotonic
 
+from formulas import index_page
 from library import connect, pdf
 from retrieval import update_pairs
 from structure import resolve_pdf
-from topics import install_topics, split_topic
+from topics import install_topics, plain_notes, split_topic
 
 
 def rebuild(root, notify, cancelled, emit):
@@ -113,6 +114,7 @@ def _save(db, title, page, result, topic):
             "delete from page_topics where doc=? and number=?",
             (ident, n),
         )
+        index_page(db, ident, n, page.body, result)
         if topic:
             db.execute(
                 "insert into page_topics values(?,?,?)",
@@ -175,7 +177,7 @@ def run_pages(
                     else:
                         skipped += 1
                 else:
-                    result, topic = split_topic(answer.strip())
+                    result, topic = split_topic(plain_notes(answer))
                     if result:
                         _save(db, title, page, result, topic)
                         saved += 1
@@ -195,7 +197,7 @@ def run_pages(
                     else ""
                 )
                 notify(
-                    f"Analyse · {i}/{total} bearbeitet"
+                    f"Analyse · {saved} gespeichert · {total - i} ausstehend · {skipped + unavailable} übersprungen"
                     + rate
                     + (f" · {empty} ohne Antwort" if empty else "")
                 )

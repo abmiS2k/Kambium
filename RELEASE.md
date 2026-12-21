@@ -1,7 +1,9 @@
-Kambium 0.16.1 für Apple Silicon ab macOS 15
+Kambium 0.17.0 für Apple Silicon ab macOS 15
 
-Kambium setzt die Analyse fort, wenn ein Modell keine Zusammenfassung oder nur ein Thema liefert. Bestehende Entwürfe bleiben auf diesen Seiten erhalten.
+- Die Suche aktualisiert die Treffer beim Tippen. Die PDF-Vorschau rendert mit höherer Pixeldichte. Mausradbewegungen werden geglättet.
+- Der Fachrechner zeigt Gegeben, Gesucht, Lösungsweg und Ergebnis. Er enthält acht Grundformeln. Gleichungen aus PDFs und lokal eingefügten Screenshots stehen vor den Grundformeln.
+- Wähle für bereits importierte PDFs **Analyse → Gesamte Bibliothek → Aufgaben wählen → Formeln erfassen**. Deaktiviere «Inhalte erschliessen», wenn du nur die lokale Formelsuche möchtest. Prüfe erkannte Formeln und Einheiten am Original.
+- Unter **Bibliothek → Ordner → Modulübersicht auswählen** kannst du ein importiertes PDF als Leitlinie festlegen. Vorschläge berücksichtigen auch den Speicherort.
+- Die Analyse zeigt den Bearbeitungsstand. Über das Stiftsymbol auf der Seite kannst du Vorschläge annehmen, bearbeiten oder ablehnen. KI-Entwürfe werden als Klartext angezeigt.
 
-Der Abschlussbericht nennt die Anzahl der betroffenen Seiten und zeigt bis zu fünf Beispiele mit Dateiname und Seitenzahl. Um fehlende Entwürfe nachzuholen, starte die Analyse erneut und aktiviere «Vorhandene KI-Entwürfe behalten».
-
-**Installation** – Schliesse laufende Aufträge ab, beende Kambium und ersetze die App unter Programme. Die Bibliothek bleibt erhalten. Die App ist nicht von Apple notarisiert. macOS kann beim Öffnen eine Sicherheitswarnung anzeigen.
+**Installation** – Beende laufende Aufträge und Kambium, öffne Kambium.dmg und ersetze die App unter Programme. Die Bibliothek bleibt erhalten. Diese Version ist nicht von Apple notarisiert.
