@@ -40,6 +40,14 @@ def options(parent, selection):
     mode = Picker()
     mode.addItems(["Lokale Kopie in Kambium", "Am Originalort belassen und verknüpfen"])
     layout.addWidget(mode)
+    from pdf_backend import IMAGE_SUFFIXES
+
+    if not isinstance(selection, Path) and any(
+        Path(p).suffix.lower() in IMAGE_SUFFIXES for p in selection
+    ):
+        layout.addWidget(QLabel("Bilder werden als lokale PDF-Seiten gespeichert."))
+        if all(Path(p).suffix.lower() in IMAGE_SUFFIXES for p in selection):
+            mode.setDisabled(True)
     layout.addWidget(QLabel("Prozesse für Text und OCR"))
     speed = Picker()
     speed.addItem(f"Automatisch · bis zu {worker_count()}", worker_count())
@@ -54,7 +62,7 @@ def options(parent, selection):
     )
     hint.setWordWrap(True)
     layout.addWidget(hint)
-    watch = QCheckBox("Regelmässig auf neue und geänderte PDFs prüfen")
+    watch = QCheckBox("Regelmässig auf neue und geänderte Dateien prüfen")
     watch.setChecked(True)
     layout.addWidget(watch)
     if isinstance(selection, Path):
@@ -65,6 +73,28 @@ def options(parent, selection):
             targets.setCurrentIndex(max(0, targets.findData(saved["folder"])))
             mode.setCurrentIndex(int(not saved["keep"]))
             watch.setChecked(bool(saved["enabled"]))
+    from kambium_ui import label
+
+    layout.addWidget(
+        label(
+            "Beschriftungen in Bildern und Grafiken werden automatisch lokal per OCR erfasst."
+        )
+    )
+    visual = QCheckBox("Abbildungen zusätzlich mit lokalem Bildmodell beschreiben")
+    layout.addWidget(visual)
+    if parent.local_provider == "Apple Intelligence":
+        visual.setEnabled(False)
+        layout.addWidget(
+            label(
+                "Für Bildbeschreibungen unter Einstellungen ein lokales Bildmodell wählen. Apple Intelligence unterstützt hier nur Text."
+            )
+        )
+    detail = label(
+        f"{parent.local_provider} · {parent.local_model} · Verarbeitet Seitenbilder für diesen Import. Nur vertrauenswürdige lokale Server ohne Weiterleitung verwenden."
+    )
+    detail.hide()
+    visual.toggled.connect(detail.setVisible)
+    layout.addWidget(detail)
     actions(dialog, layout, "Importieren")
     if dialog.exec():
         return dict(
@@ -72,6 +102,9 @@ def options(parent, selection):
             keep=mode.currentIndex() == 0,
             watch=watch.isChecked(),
             workers=speed.currentData(),
+            vision=(parent.local_provider, parent.local_model)
+            if visual.isChecked()
+            else None,
         )
 
 

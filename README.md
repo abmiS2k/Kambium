@@ -4,6 +4,10 @@ Kambium ist eine lokale PDF-Bibliothek für Unterrichtsunterlagen, Normen und ha
 
 [Mac-Version herunterladen](https://github.com/abmiS2k/Kambium-Downloads/releases/latest) · [Handbuch](docs/Handbuch.md) · [Versionen](https://github.com/abmiS2k/Kambium/releases)
 
+## In Entwicklung
+
+Die Grafik-OCR ergänzt Beschriftungen in Abbildungen auf gemischten PDF-Seiten. PNG und JPEG lassen sich als einzelne Seiten importieren. Ein optionales lokales Bildmodell kann die Abbildungen beschreiben. Für vorhandene Unterlagen steht unter **Analyse → Aufgaben wählen** die Aufgabe **Bilder und Grafiken lesen** bereit.
+
 ## Neu in 0.17.0
 
 - Die Suche aktualisiert die Treffer beim Tippen. Die PDF-Vorschau rendert mit höherer Pixeldichte. Mausradbewegungen werden geglättet.

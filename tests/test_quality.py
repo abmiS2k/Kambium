@@ -109,6 +109,19 @@ class Quality(unittest.TestCase):
         w.navigate(2)
         return w.flow
 
+    def test_graphics_only(self):
+        f = self.flow()
+        f.next.click()
+        f.controls["ai"].click()
+        f.controls["graphics"].click()
+        self.assertFalse(f.controls["describe"].isHidden())
+        f.next.click()
+        self.assertEqual(f.jobs, ["Grafik-OCR"])
+        f.next.click()
+        self.assertTrue(f.w.job.wait(10000))
+        self.app.processEvents()
+        self.assertIn("Grafikanalyse beendet", f.message)
+
     def test_single_review(self):
         with self.db:
             self.db.execute("delete from review")

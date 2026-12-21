@@ -12,6 +12,8 @@ from PySide6.QtWidgets import (
     QTreeView,
 )
 
+from pdf_backend import IMAGE_SUFFIXES
+
 from .forms import Form
 from .primitives import btn, label, named
 
@@ -23,7 +25,9 @@ def dropped_paths(mime):
     paths = [Path(url.toLocalFile()) for url in urls]
     if len(paths) == 1 and paths[0].is_dir():
         return paths[0]
-    if all(p.is_file() and p.suffix.lower() == ".pdf" for p in paths):
+    if all(
+        p.is_file() and p.suffix.lower() in (".pdf", *IMAGE_SUFFIXES) for p in paths
+    ):
         return paths
 
 
@@ -31,7 +35,7 @@ class FilePage(Form):
     def __init__(self, parent, mode):
         titles = {
             "folder": "Hauptordner auswählen",
-            "open": "PDFs auswählen",
+            "open": "PDFs oder Bilder auswählen",
             "save": "Bibliothek exportieren",
             "codex": "Codex auswählen",
         }
@@ -46,7 +50,13 @@ class FilePage(Form):
         self.model.setFilter(flags)
         if mode in ("open", "save"):
             self.model.setNameFilters(
-                ["*.pdf", "*.PDF"] if mode == "open" else ["*.kambium"]
+                [
+                    "*.pdf",
+                    "*.PDF",
+                    *[f"*{x}" for ext in IMAGE_SUFFIXES for x in (ext, ext.upper())],
+                ]
+                if mode == "open"
+                else ["*.kambium"]
             )
             self.model.setNameFilterDisables(False)
         nav = QHBoxLayout()
@@ -105,7 +115,7 @@ class FilePage(Form):
                 "save": "Speichern",
                 "codex": "Auswählen",
                 "folder": "Ordner übernehmen",
-                "open": "PDFs übernehmen",
+                "open": "Dateien übernehmen",
             }[mode],
             self.submit,
             style="primary",
@@ -157,12 +167,13 @@ class FilePage(Form):
             )
         elif self.mode == "open":
             ok = bool(selected) and all(
-                p.suffix.lower() == ".pdf" and p.is_file() for p in selected
+                p.suffix.lower() in (".pdf", *IMAGE_SUFFIXES) and p.is_file()
+                for p in selected
             )
             text = (
-                f"{len(selected)} PDFs ausgewählt"
+                f"{len(selected)} Dateien ausgewählt"
                 if ok
-                else "Mit ⌘ oder Umschalt mehrere PDFs markieren."
+                else "Mit ⌘ oder Umschalt mehrere Dateien markieren."
             )
         elif self.mode == "codex":
             ok = bool(selected) and (

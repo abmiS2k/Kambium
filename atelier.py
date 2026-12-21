@@ -176,7 +176,10 @@ def library_page(w):
     head.addWidget(
         menu_button(
             "Importieren",
-            [("Ordner importieren …", w.folder), ("PDFs importieren …", w.load)],
+            [
+                ("Ordner importieren …", w.folder),
+                ("PDFs oder Bilder importieren …", w.load),
+            ],
             "in",
             True,
         )

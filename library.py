@@ -109,10 +109,17 @@ def ingest(
                 raise plan
             if plan.path != path or plan.signature != before:
                 raise ValueError("Datei während der Vorbereitung geändert")
+        image_data = (
+            pdf.image_page(path) if path.suffix.lower() in pdf.IMAGE_SUFFIXES else None
+        )
         key = (
-            plan.key
-            if plan
-            else (old["doc"] if old and old["stamp"] == before else digest(path))
+            hashlib.sha256(image_data).hexdigest()
+            if image_data
+            else (
+                plan.key
+                if plan
+                else (old["doc"] if old and old["stamp"] == before else digest(path))
+            )
         )
         local = root / "pdf" / (key + ".pdf")
         previous = old["doc"] if old else None
@@ -126,7 +133,9 @@ def ingest(
             if prior and prior["manual"]:
                 target = prior["folder"]
             if not exists:
-                with pdf.open(path) as doc:
+                with (
+                    pdf.open(stream=image_data) if image_data else pdf.open(path)
+                ) as doc:
                     if not len(doc):
                         raise ValueError("PDF leer, ungültig oder passwortgeschützt")
                     db.execute(
@@ -166,9 +175,12 @@ def ingest(
                     "update placement set folder=? where doc=? and manual=0",
                     (target, key),
                 )
-            if keep and not local.exists():
+            if (keep or image_data) and not local.exists():
                 tmp = Path(temp) / "source.pdf"
-                shutil.copyfile(path, tmp)
+                if image_data:
+                    tmp.write_bytes(image_data)
+                else:
+                    shutil.copyfile(path, tmp)
                 if digest(tmp) != key:
                     raise ValueError("Datei während des Imports geändert")
                 tmp.replace(local)

@@ -244,6 +244,10 @@ class Client:
             raise ValueError("Modell hat sich geändert. Bitte neu wählen.")
         inputs = [{"type": "text", "text": "PDF-Seite:\n" + body, "text_elements": []}]
         if image:
+            inputs[0]["text"] = (
+                "Beschreibe auch klar erkennbare Abbildungen, Diagramme, Achsen und Beschriftungen. Keine Werte schätzen.\n"
+                + inputs[0]["text"]
+            )
             inputs.append({"type": "image", "url": "data:image/png;base64," + image})
         params = {"threadId": tid, "input": inputs}
         if not image and model in getattr(self, "low_effort", ()):
