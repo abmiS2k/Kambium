@@ -119,6 +119,7 @@ class Page:
         drawing = False
         paths = 0
         substantial = False
+        strokes = []
         for obj in self.page.get_objects(
             filter=[raw.FPDF_PAGEOBJ_IMAGE, raw.FPDF_PAGEOBJ_PATH]
         ):
@@ -127,6 +128,9 @@ class Page:
                 paths += 1
                 if not substantial and paths < 12:
                     x, y, u, v = self.norm(obj.get_bounds())
+                    # Thin axes and bars may only form a diagram together.
+                    if max(u - x, v - y) > 0.04 and min(u - x, v - y) < 0.04:
+                        strokes.append((x, y, u, v))
                     substantial = (
                         0.012 < (u - x) * (v - y) < 0.92 and min(u - x, v - y) > 0.04
                     )
@@ -141,8 +145,13 @@ class Page:
                 images.append(
                     (area, min(w / (dx * self.width), h / (dy * self.height)) * 72)
                 )
+        if len(strokes) >= 3:
+            left, top, right, bottom = zip(*strokes)
+            substantial |= (
+                max(right) - min(left) > 0.12 and max(bottom) - min(top) > 0.12
+            )
         self._visual = (
-            substantial or paths >= 12 or any(area >= 0.004 for area, _ in images)
+            substantial or paths >= 12 or sum(area for area, _ in images) >= 0.004
         )
         return images, drawing
 

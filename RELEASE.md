@@ -1,9 +1,8 @@
-Kambium 0.17.0 für Apple Silicon ab macOS 15
+Kambium 0.18.0 für Apple Silicon ab macOS 15
 
-- Die Suche aktualisiert die Treffer beim Tippen. Die PDF-Vorschau rendert mit höherer Pixeldichte. Mausradbewegungen werden geglättet.
-- Der Fachrechner zeigt Gegeben, Gesucht, Lösungsweg und Ergebnis. Er enthält acht Grundformeln. Gleichungen aus PDFs und lokal eingefügten Screenshots stehen vor den Grundformeln.
-- Wähle für bereits importierte PDFs **Analyse → Gesamte Bibliothek → Aufgaben wählen → Formeln erfassen**. Deaktiviere «Inhalte erschliessen», wenn du nur die lokale Formelsuche möchtest. Prüfe erkannte Formeln und Einheiten am Original.
-- Unter **Bibliothek → Ordner → Modulübersicht auswählen** kannst du ein importiertes PDF als Leitlinie festlegen. Vorschläge berücksichtigen auch den Speicherort.
-- Die Analyse zeigt den Bearbeitungsstand. Über das Stiftsymbol auf der Seite kannst du Vorschläge annehmen, bearbeiten oder ablehnen. KI-Entwürfe werden als Klartext angezeigt.
+- Kambium liest Beschriftungen in eingebetteten Bildern auch auf PDF-Seiten mit digitalem Text. Für bestehende PDFs wähle **Analyse → Gesamte Bibliothek → Aufgaben wählen → Bilder und Grafiken lesen**. Einzelne PNG- und JPEG-Dateien lassen sich ebenfalls importieren.
+- Optional beschreibt ein lokales Bildmodell Abbildungen und Vektorzeichnungen. Es erhält ein Bild der ganzen Seite. Verwende nur vertrauenswürdige lokale Server. Vergleiche KI-Entwürfe mit dem Original.
+- Im Fachrechner kannst du für jede Eingabe und das Ergebnis passende Einheiten wählen. Bei Formeln aus Unterlagen oder Screenshots gib zuerst die in der Quelle verwendeten Einheiten an.
+- Wähle automatisch oder 0 bis 10 Nachkommastellen. Nur die Ausgabe wird gerundet. Ein gerundetes Ergebnis trägt **≈** und den Hinweis **Gerundet**. Exakte Ergebnisse behalten **=**.
 
 **Installation** – Beende laufende Aufträge und Kambium, öffne Kambium.dmg und ersetze die App unter Programme. Die Bibliothek bleibt erhalten. Diese Version ist nicht von Apple notarisiert.

@@ -1,7 +1,6 @@
 """Single-window technical calculator. Source expressions are never executed."""
 
 import ast
-import math
 import re
 
 from PySide6.QtCore import QBuffer, QByteArray, QIODevice, Qt
@@ -19,7 +18,8 @@ from PySide6.QtWidgets import (
 )
 
 from formulas import STARTERS, calculate, candidates, parse
-from kambium_ui import ImagePane, actions, btn, label, named, page, panel
+from kambium_ui import ImagePane, Picker, actions, btn, label, named, page, panel
+from units import UNITS, convert, display, exact_text, read_number
 
 
 def pretty(expr):
@@ -30,14 +30,11 @@ def pretty(expr):
     ).replace("*", "·")
 
 
-def number(v):
-    return f"{v:.10g}".replace(".", ",")
-
-
 class Calculator(QWidget):
     def __init__(self, w):
         super().__init__()
         self.w = w
+        self.precision_index = 0
         self.setAcceptDrops(True)
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
@@ -130,7 +127,7 @@ class Calculator(QWidget):
             box.addWidget(
                 named(
                     label(
-                        "Mit der Quelle vergleichen. Variablen und Einheiten gemäss Original einsetzen. Keine automatische Umrechnung."
+                        "Wähle unter «Quelle» die Einheit der Formel, dann daneben deine Einheit. Ohne Auswahl rechnet Kambium mit den eingegebenen Zahlen."
                     ),
                     "muted",
                 )
@@ -163,40 +160,100 @@ class Calculator(QWidget):
         form = QFormLayout()
         box.addLayout(form)
         inputs = {}
+        native = {}
+        pickers = {}
+        references = {}
+
+        def unit_row(name, base, row):
+            native[name] = base
+            picker = Picker()
+            picker.setAccessibleName(f"{name} · gewählte Einheit")
+            pickers[name] = picker
+
+            def configure(code):
+                native[name] = code
+                picker.blockSignals(True)
+                picker.clear()
+                picker.addItems(list(UNITS.get(code, {})))
+                picker.setCurrentText(code)
+                picker.setVisible(bool(code))
+                picker.setEnabled(picker.count() > 1)
+                picker.blockSignals(False)
+
+            configure(base)
+            if n:
+                ref = Picker()
+                ref.setAccessibleName(f"{name} · Einheit der Originalformel")
+                ref.addItem("Quelle …", "")
+                for code in UNITS:
+                    ref.addItem(code, code)
+                ref.currentIndexChanged.connect(lambda: configure(ref.currentData()))
+                references[name] = ref
+                row.addWidget(ref)
+            row.addWidget(picker)
+
         for j, name in enumerate(names):
             edit = QLineEdit()
             edit.setPlaceholderText("Wert")
             edit.setAccessibleName(name)
-            form.addRow(name + ("   ·   " + fields[j] if fields else ""), edit)
+            row = QHBoxLayout()
+            row.addWidget(edit, 1)
+            caption, base = "", ""
+            if fields:
+                caption, _, base = fields[j].partition(" (")
+                base = base.rstrip(")") or "Stück"
+            unit_row(name, base, row)
+            form.addRow(name + ("   ·   " + caption if fields else ""), row)
             inputs[name] = edit
-        box.addWidget(
-            named(
-                label("Gesucht    " + lhs + (" in " + unit if unit else "")), "subtitle"
-            )
-        )
+
+        target = QHBoxLayout()
+        target.addWidget(named(label("Gesucht    " + lhs), "subtitle"), 1)
+        unit_row(lhs, unit, target)
+        box.addLayout(target)
+        precision = Picker()
+        precision.setAccessibleName("Nachkommastellen")
+        precision.addItem("Automatisch", None)
+        for places in range(11):
+            precision.addItem(str(places), places)
+        precision.setCurrentIndex(self.precision_index)
+        row = QHBoxLayout()
+        row.addWidget(label("Nachkommastellen"), 1)
+        row.addWidget(precision)
+        box.addLayout(row)
         steps = label("")
         box.addWidget(steps)
         answer = named(label(""), "subTitle")
         box.addWidget(answer)
+        hint = named(label(""), "muted")
+        box.addWidget(hint)
+        hint.hide()
 
         def solve():
+            self.precision_index = precision.currentIndex()
             answer.clear()
+            hint.hide()
             if not all(e.text().strip() for e in inputs.values()):
                 steps.setText("Gib alle Werte ein, um den Lösungsweg zu sehen.")
                 return
             try:
-                values = {
-                    k: float(
-                        e.text().replace(",", ".").replace("’", "").replace("'", "")
-                    )
-                    for k, e in inputs.items()
-                }
-                if not all(math.isfinite(v) for v in values.values()):
-                    raise ValueError
+                values = {}
+                conversions = []
+                for name, edit in inputs.items():
+                    raw = read_number(edit.text())
+                    chosen = pickers[name].currentText()
+                    base = native[name]
+                    values[name] = convert(raw, chosen, base)
+                    if chosen != base:
+                        conversions.append(
+                            f"{name}   {exact_text(raw)} {chosen} = {exact_text(values[name])} {base}"
+                        )
                 if fields and min(values.values()) <= 0:
                     steps.setText(
                         "Für diese Grundformel müssen alle Werte positiv sein."
                     )
+                    return
+                if fields and "z" in values and values["z"].denominator != 1:
+                    steps.setText("Die Zähnezahl muss ganzzahlig sein.")
                     return
                 if unit == "%" and values["m_feucht"] < values["m_darr"]:
                     steps.setText(
@@ -204,23 +261,45 @@ class Calculator(QWidget):
                     )
                     return
                 result = calculate(node, values)
+                chosen = pickers[lhs].currentText()
+                converted = convert(result, native[lhs], chosen)
+                rendered, rounded = display(converted, precision.currentData())
 
                 def replace(m):
-                    key = m[0]
-                    if key not in values:
-                        return key
-                    v = values[key]
-                    return "(" + number(v) + ")" if v < 0 else number(v)
+                    if m[0] not in values:
+                        return m[0]
+                    v = values[m[0]]
+                    return "(" + exact_text(v) + ")" if v < 0 else exact_text(v)
 
                 formula = ast.unparse(node)
                 sub = re.sub(r"\b\w+\b", replace, formula)
-                steps.setText(
-                    "Lösungsweg\n"
-                    + pretty(lhs + " = " + formula)
-                    + "\n"
-                    + pretty(lhs + " = " + sub)
+                lines = [
+                    "Lösungsweg",
+                    *conversions,
+                    pretty(lhs + " = " + formula),
+                    pretty(lhs + " = " + sub),
+                ]
+                if chosen != native[lhs]:
+                    factor = convert(1, native[lhs], chosen)
+                    lines.append(
+                        f"Umrechnung   1 {native[lhs]} = {exact_text(factor)} {chosen}"
+                    )
+                steps.setText("\n".join(lines))
+                answer.setText(
+                    f"{lhs} {'≈' if rounded else '='} {rendered} {chosen}".rstrip()
                 )
-                answer.setText(f"{lhs} = {number(result)} {unit}".rstrip())
+                if rounded:
+                    count = precision.currentData()
+                    hint.setText(
+                        "Gerundet · "
+                        + (
+                            "maximal 10 Nachkommastellen"
+                            if count is None
+                            else f"{count} Nachkommastelle"
+                            + ("n" if count != 1 else "")
+                        )
+                    )
+                    hint.show()
             except ZeroDivisionError:
                 steps.setText("Eine Division durch null ist nicht möglich.")
             except (ArithmeticError, ValueError):
@@ -228,11 +307,18 @@ class Calculator(QWidget):
 
         for edit in inputs.values():
             edit.textChanged.connect(solve)
+        for combo in [*pickers.values(), *references.values(), precision]:
+            combo.currentIndexChanged.connect(solve)
         solve()
         box.addStretch()
         self.area.setWidget(card)
         self.inputs = inputs
         self.answer = answer
+        self.units = pickers
+        self.references = references
+        self.precision = precision
+        self.rounding_hint = hint
+        self.steps = steps
 
     def original(self, key, n):
         w = self.w
