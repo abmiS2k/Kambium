@@ -4,18 +4,24 @@ from pathlib import Path
 
 from PySide6.QtCore import Qt, QThread, QTimer
 from PySide6.QtWidgets import (
-    QCheckBox,
     QComboBox,
-    QLabel,
-    QListWidget,
     QListWidgetItem,
-    QPushButton,
-    QSpinBox,
 )
 
 from dialogs import Notice, confirm_removal, edit_value
 from imports import synchronize
-from kambium_ui import Picker, actions, panel
+from kambium_ui import (
+    Field,
+    Fields,
+    Picker,
+    actions,
+    btn,
+    label,
+    number_input,
+    option,
+    panel,
+    records,
+)
 from library import connect
 from manager import fmt
 from parallel import worker_count
@@ -24,8 +30,10 @@ from structure import assign, change_folder, folders, remove_entries, under
 
 def options(parent, selection):
     dialog, layout = panel(parent, "Import einrichten")
-    layout.addWidget(QLabel("Ziel in Kambium · Unterordner werden übernommen"))
+
     targets = Picker()
+    targets.setSizeAdjustPolicy(Picker.AdjustToMinimumContentsLengthWithIcon)
+    targets.setMinimumContentsLength(15)
     choices = [""] + folders(parent.db)
     for name in choices:
         targets.addItem(name or "Oberste Ebene", name)
@@ -36,19 +44,29 @@ def options(parent, selection):
             targets.addItem(suggested, suggested)
         selected = suggested
     targets.setCurrentIndex(max(0, targets.findData(selected)))
-    layout.addWidget(targets)
+    layout.addLayout(
+        Fields(Field("Ziel in Kambium", targets, "Unterordner werden übernommen."))
+    )
     mode = Picker()
     mode.addItems(["Lokale Kopie in Kambium", "Am Originalort belassen und verknüpfen"])
-    layout.addWidget(mode)
+    layout.addLayout(
+        Fields(
+            Field(
+                "Ablage",
+                mode,
+                "Bei Verknüpfungen muss die Quelle für Vorschau, KI und Export erreichbar sein. Bereits angelegte Kopien bleiben erhalten.",
+            )
+        )
+    )
     from pdf_backend import IMAGE_SUFFIXES
 
     if not isinstance(selection, Path) and any(
         Path(p).suffix.lower() in IMAGE_SUFFIXES for p in selection
     ):
-        layout.addWidget(QLabel("Bilder werden als lokale PDF-Seiten gespeichert."))
+        layout.addWidget(label("Bilder werden als lokale PDF-Seiten gespeichert."))
         if all(Path(p).suffix.lower() in IMAGE_SUFFIXES for p in selection):
             mode.setDisabled(True)
-    layout.addWidget(QLabel("Prozesse für Text und OCR"))
+
     speed = Picker()
     speed.addItem(f"Automatisch · bis zu {worker_count()}", worker_count())
     speed.addItem(
@@ -56,13 +74,8 @@ def options(parent, selection):
     )
     speed.addItem("Reduziert · 2", 2)
     speed.addItem("Einzeln · 1", 1)
-    layout.addWidget(speed)
-    hint = QLabel(
-        "Bei Verknüpfungen muss die Quelle für Vorschau, KI und Export erreichbar sein. Bereits angelegte Kopien bleiben erhalten."
-    )
-    hint.setWordWrap(True)
-    layout.addWidget(hint)
-    watch = QCheckBox("Regelmässig auf neue und geänderte Dateien prüfen")
+    layout.addLayout(Fields(Field("Prozesse für Text und OCR", speed)))
+    watch = option("Regelmässig auf neue und geänderte Dateien prüfen")
     watch.setChecked(True)
     layout.addWidget(watch)
     if isinstance(selection, Path):
@@ -73,14 +86,13 @@ def options(parent, selection):
             targets.setCurrentIndex(max(0, targets.findData(saved["folder"])))
             mode.setCurrentIndex(int(not saved["keep"]))
             watch.setChecked(bool(saved["enabled"]))
-    from kambium_ui import label
 
     layout.addWidget(
         label(
             "Beschriftungen in Bildern und Grafiken werden automatisch lokal per OCR erfasst."
         )
     )
-    visual = QCheckBox("Abbildungen zusätzlich mit lokalem Bildmodell beschreiben")
+    visual = option("Abbildungen zusätzlich mit lokalem Bildmodell beschreiben")
     layout.addWidget(visual)
     if parent.local_provider == "Apple Intelligence":
         visual.setEnabled(False)
@@ -154,9 +166,9 @@ class Organizer:
         dialog, layout = panel(self, "Importquellen")
         dialog.resize(670, 500)
         layout.addWidget(
-            QLabel("Markierte Quellen werden geprüft, solange Kambium geöffnet ist.")
+            label("Markierte Quellen werden geprüft, solange Kambium geöffnet ist.")
         )
-        items = QListWidget()
+        items = records()
         layout.addWidget(items)
         for row in self.db.execute("select * from sources order by path"):
             item = QListWidgetItem(
@@ -169,14 +181,17 @@ class Organizer:
             item.setData(Qt.UserRole, row["path"])
             item.setCheckState(Qt.Checked if row["enabled"] else Qt.Unchecked)
             items.addItem(item)
-        layout.addWidget(QLabel("Prüfintervall für alle aktiven Quellen"))
-        minutes = QSpinBox()
+        minutes = number_input("Prüfintervall")
         minutes.setRange(0, 1440)
         minutes.setSuffix(" Minuten")
         minutes.setSpecialValueText("Nur manuell")
         minutes.setValue(self.db.execute("select minutes from settings").fetchone()[0])
-        layout.addWidget(minutes)
-        remove = QPushButton("Ausgewählte Quelle vergessen · Dokumente behalten")
+        layout.addLayout(
+            Fields(Field("Prüfintervall für alle aktiven Quellen", minutes))
+        )
+        remove = btn(
+            "Ausgewählte Quelle vergessen · Dokumente behalten", style="action"
+        )
         remove.clicked.connect(
             lambda: (
                 items.takeItem(items.currentRow()) if items.currentRow() >= 0 else None

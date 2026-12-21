@@ -20,8 +20,27 @@ class Theme:
     heading: str = '"Georgia","Liberation Serif"'
     body_size: int = 13
     radius: int = 10
+    control_radius: int = 8
+    page_size: int = 32
+    title_size: int = 22
+    focus: str = "#367155"
+    active_hover: str = "#206342"
+    subtle: str = "#f1f5ef"
+    disabled: str = "#68766d"
+    track: str = "#edf0ea"
+    thumb: str = "#b3c3b6"
     gutter: int = 32
     row: int = 44
+    inset: int = 24
+    option_height: int = 26
+    hover: str = "#f2f5ef"
+    excerpt: str = "#344e43"
+    rail_icon: str = "#c6dccd"
+    ivory: str = "#fff8e6"
+    section_gap: int = 14
+    field_gap: int = 6
+    control_height: int = 40
+    warning: str = "#963d2c"
 
 
 DEFAULT = Theme()

@@ -14,21 +14,12 @@ from PySide6.QtCore import QEvent, QSettings, Qt, QThread, QTimer, Signal
 from PySide6.QtGui import QColor, QImage, QPainter, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
-    QCheckBox,
     QComboBox,
     QHBoxLayout,
-    QLabel,
-    QLineEdit,
-    QListWidget,
     QListWidgetItem,
     QMainWindow,
-    QPlainTextEdit,
-    QProgressBar,
-    QPushButton,
-    QScrollArea,
     QSizePolicy,
     QSpinBox,
-    QSplitter,
     QVBoxLayout,
     QWidget,
 )
@@ -37,16 +28,26 @@ from atelier import Workspace, guide
 from brand import symbol
 from dialogs import Notice, local_models
 from imports import import_batch
-from interface import DocumentRow
 from kambium_ui import (
+    DocumentRow,
     ImagePane,
     PageImage,
     Picker,
+    ScrollPage,
     actions,
     btn,
+    caption,
+    editor,
     install,
+    label,
     named,
+    number_input,
+    option,
     panel,
+    progress,
+    records,
+    search_input,
+    split_view,
     stylesheet,
 )
 from kambium_ui.files import files as choose_files
@@ -115,19 +116,13 @@ class Window(Workspace, Organizer, QMainWindow):
         self.setCentralWidget(shell)
         layout = QVBoxLayout(shell)
 
-        def button(text, fn):
-            b = QPushButton(text)
-            b.clicked.connect(lambda: fn())
-            return b
-
         def line(parent, *items):
             box = QHBoxLayout()
             parent.addLayout(box)
             for w in items:
                 box.addWidget(w)
 
-        self.query = QLineEdit()
-        self.query.setPlaceholderText("Bibliothek durchsuchen …")
+        self.query = search_input("Bibliothek durchsuchen …")
         self.query.returnPressed.connect(self.refresh)
         self.live = QTimer(self)
         self.live.setSingleShot(True)
@@ -135,21 +130,17 @@ class Window(Workspace, Organizer, QMainWindow):
         self.query.textChanged.connect(
             lambda text: self.live.start(220) if text.strip() else self.refresh()
         )
-        self.query.setClearButtonEnabled(True)
-        self.query.addAction(symbol("search"), QLineEdit.LeadingPosition)
-
-        self.query.setFixedHeight(45)
-        self.stats = named(QLabel(), "meta")
+        self.stats = named(caption(), "meta")
         self.statusBar().addPermanentWidget(self.stats)
         self.metrics = None
-        self.bar = QProgressBar()
+        self.bar = progress()
         self.bar.setTextVisible(False)
         self.bar.setFixedWidth(150)
-        self.time_left = QLabel()
-        self.report_button = button("Importbericht", self.show_summary)
+        self.time_left = caption()
+        self.report_button = btn("Importbericht", self.show_summary)
         self.report_button.hide()
         self.login_url = ""
-        self.login_button = button("Anmeldelink kopieren", self.copy_login)
+        self.login_button = btn("Anmeldelink kopieren", self.copy_login)
         self.statusBar().addPermanentWidget(self.login_button)
         self.login_button.hide()
         self.login_ready.connect(self.present_login)
@@ -157,10 +148,10 @@ class Window(Workspace, Organizer, QMainWindow):
             self.statusBar().addPermanentWidget(widget)
             widget.hide()
         self.measured.connect(self.display_metrics)
-        self.stop = button("Import abbrechen", self.stop_import)
+        self.stop = btn("Import abbrechen", self.stop_import)
         self.statusBar().addPermanentWidget(self.stop)
         self.stop.hide()
-        split = QSplitter()
+        split = split_view()
         split.setHandleWidth(1)
         split.setChildrenCollapsible(False)
         self.assemble(layout, split)
@@ -173,13 +164,13 @@ class Window(Workspace, Organizer, QMainWindow):
         side.setSpacing(9)
         side.addWidget(named(self.query, "query"))
         side.addSpacing(9)
-        self.result_title = named(QLabel("Dokumente"), "subTitle")
+        self.result_title = named(caption("Dokumente"), "subTitle")
         self.filter_button = btn(
             " Filter", lambda: None, "sliders-horizontal", "action"
         )
         self.filter_button.setCheckable(True)
         line(side, self.result_title, self.filter_button)
-        self.count = named(QLabel(), "meta")
+        self.count = named(caption(), "meta")
         self.scope = Picker(self)
         self.scope.hide()
         self.scope.addItem("PDFs + Analysen", "all")
@@ -213,7 +204,7 @@ class Window(Workspace, Organizer, QMainWindow):
         )
         self.review_filter.currentIndexChanged.connect(self.refresh)
 
-        self.synonyms = QCheckBox("Synonyme")
+        self.synonyms = option("Synonyme")
         self.synonyms.setChecked(True)
         self.synonyms.setToolTip(
             "Auch alternative Fachbegriffe und englische Bezeichnungen finden"
@@ -221,14 +212,14 @@ class Window(Workspace, Organizer, QMainWindow):
         self.synonyms.toggled.connect(self.refresh)
         self.filter_box(side)
         self.groups = [
-            button("Unterlagen", lambda: self.select(0)),
-            button("Normen", lambda: self.select(1)),
+            btn("Unterlagen", lambda: self.select(0)),
+            btn("Normen", lambda: self.select(1)),
         ]
         for group in self.groups:
             group.setCheckable(True)
             named(group, "tab")
         line(side, *self.groups)
-        self.list = named(QListWidget(), "files")
+        self.list = records("files")
         self.list.setUniformItemSizes(True)
         self.list.setItemDelegate(DocumentRow(self.list, self))
         self.list.setMinimumHeight(75)
@@ -245,7 +236,7 @@ class Window(Workspace, Organizer, QMainWindow):
         self.tools = QWidget()
         detail = QVBoxLayout(self.tools)
         detail.setContentsMargins(0, 0, 0, 0)
-        self.notes = named(QPlainTextEdit(), "review")
+        self.notes = named(editor(), "review")
         self.notes.setReadOnly(True)
         self.notes.setMaximumHeight(94)
         detail.addWidget(self.notes)
@@ -260,7 +251,7 @@ class Window(Workspace, Organizer, QMainWindow):
         self.local_model = self.settings.value("local/model", "gemma3:4b")
         side.addWidget(self.tools)
         self.tools.hide()
-        line(side, named(QLabel("●  Offline-Suche"), "meta"), self.count)
+        line(side, named(caption("●  Offline-Suche"), "meta"), self.count)
         self.count.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
         self.tools_toggle.toggled.connect(self.tools.setVisible)
         self.tools_toggle.toggled.connect(
@@ -279,24 +270,24 @@ class Window(Workspace, Organizer, QMainWindow):
         title.setContentsMargins(18, 11, 18, 11)
         title.setSpacing(12)
         main.addLayout(title)
-        self.filename = named(QLabel(), "filename")
+        self.filename = named(caption(), "filename")
         self.filename.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         self.filename.setTextFormat(Qt.PlainText)
         title.addWidget(self.filename, 1)
-        self.source = named(QLabel(), "source")
+        self.source = named(caption(), "source")
         title.addWidget(self.source)
-        self.read_analysis = button("Analyse lesen", self.toggle_analysis)
+        self.read_analysis = btn("Analyse lesen", self.toggle_analysis, style="action")
         self.read_analysis.setCheckable(True)
         self.read_analysis.setToolTip(
             "Gespeicherte Analyse anzeigen · offline, ohne Modellaufruf"
         )
         title.addWidget(self.read_analysis)
-        self.alias_hint = named(QLabel(), "source")
+        self.alias_hint = named(caption(), "source")
         self.alias_hint.setTextFormat(Qt.PlainText)
         self.alias_hint.setWordWrap(True)
         self.alias_hint.setContentsMargins(20, 0, 18, 8)
         main.addWidget(self.alias_hint)
-        self.analysis_text = QPlainTextEdit()
+        self.analysis_text = editor()
         self.analysis_text.setReadOnly(True)
         self.analysis_text.setAccessibleName("Gespeicherte Analyse")
         self.analysis_text.setMaximumHeight(160)
@@ -306,13 +297,13 @@ class Window(Workspace, Organizer, QMainWindow):
         nav = QHBoxLayout(self.navigation)
         nav.setContentsMargins(9, 7, 9, 7)
         nav.setSpacing(5)
-        self.page_number = QSpinBox()
+        self.page_number = number_input("Seite")
         self.page_number.setFixedWidth(56)
         self.page_number.setButtonSymbols(QSpinBox.NoButtons)
         self.page_number.setAlignment(Qt.AlignCenter)
         self.page_number.setKeyboardTracking(False)
         self.page_number.valueChanged.connect(self.goto_page)
-        self.page_total = QLabel()
+        self.page_total = caption()
         self.prev = btn("", self.page_number.stepDown, "chevron-left")
         self.next = btn("", self.page_number.stepUp, "chevron-right")
         self.prev.setToolTip("Vorherige Seite")
@@ -331,7 +322,7 @@ class Window(Workspace, Organizer, QMainWindow):
         ):
             nav.addWidget(widget)
         nav.addStretch()
-        self.highlight = QCheckBox("Treffer")
+        self.highlight = option("Treffer")
         self.highlight.setChecked(True)
         self.highlight.clicked.connect(self.render)
         self.full = btn("", self.expand, "maximize")
@@ -350,7 +341,7 @@ class Window(Workspace, Organizer, QMainWindow):
         self.hit_pages.setSizeAdjustPolicy(Picker.AdjustToMinimumContentsLengthWithIcon)
         self.hit_pages.setMinimumContentsLength(7)
         self.hit_pages.setMinimumWidth(128)
-        self.view = named(QScrollArea(), "canvas")
+        self.view = ScrollPage("canvas")
         self.image = PageImage()
         self.comment_pin = btn("", self.edit_review, "notebook-pen", "primary")
         self.comment_pin.setAccessibleName("Hinweis prüfen")
@@ -733,21 +724,20 @@ class Window(Workspace, Organizer, QMainWindow):
 
                 QTimer.singleShot(30, locate)
         except (OSError, RuntimeError, ValueError, IndexError):
-            unavailable = QLabel(
+            unavailable = caption(
                 "Original nicht verfügbar. Bitte die Importquelle prüfen."
             )
             unavailable.setWordWrap(True)
             row.addWidget(unavailable, 5)
         fields = QVBoxLayout()
         row.addLayout(fields, 4)
-        from kambium_ui import label
 
         reason = (
             " · ".join(filter(None, [r["kind"], r["warning"]])) or "Ergänzung zur Seite"
         )
         fields.addWidget(named(label(reason), "flowTitle"))
-        fields.addWidget(named(QLabel("Erfasster Text"), "subtitle"))
-        body = QPlainTextEdit()
+        fields.addWidget(named(caption("Erfasster Text"), "subtitle"))
+        body = editor()
         body.setReadOnly(True)
         body.setPlainText(
             self.db.execute(
@@ -759,7 +749,7 @@ class Window(Workspace, Organizer, QMainWindow):
         fields.addWidget(body, 1)
         fields.addWidget(
             named(
-                QLabel(
+                caption(
                     "Vorschlag · direkt bearbeitbar"
                     if r["draft"]
                     else "Eigene Ergänzung"
@@ -767,13 +757,13 @@ class Window(Workspace, Organizer, QMainWindow):
                 "subtitle",
             )
         )
-        edit = QPlainTextEdit()
+        edit = editor()
         edit.setPlainText(r["draft"] or r["confirmed"])
         edit.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Ignored)
         edit.setMinimumHeight(78)
         fields.addWidget(edit, 1)
         hint = named(
-            QLabel(
+            caption(
                 "Nur bestätigte Ergänzungen werden durchsuchbar. Eine leere Bestätigung entfernt die bisherige Ergänzung."
             ),
             "muted",
@@ -1007,6 +997,8 @@ class Window(Workspace, Organizer, QMainWindow):
             return
         self.timer.stop()
         self.fit_timer.stop()
+        self.live.stop()
+        self.calculator.preview_timer.stop()
         self.view.viewport().removeEventFilter(self)
         self.db.close()
         e.accept()
@@ -1042,17 +1034,17 @@ class Window(Workspace, Organizer, QMainWindow):
         if self.forms or self.job and self.job.isRunning():
             return
         dlg, layout = panel(self, "Importbericht", 850)
-        text = QPlainTextEdit(self.last_report)
+        text = editor(self.last_report)
         text.setReadOnly(True)
         layout.addWidget(text)
-        copy = QPushButton("Bericht kopieren")
-        copy.clicked.connect(
-            lambda: QApplication.clipboard().setText(text.toPlainText())
+        layout.addWidget(
+            btn(
+                "Bericht kopieren",
+                lambda: QApplication.clipboard().setText(text.toPlainText()),
+                style="action",
+            )
         )
-        layout.addWidget(copy)
-        close = QPushButton("Schliessen")
-        close.clicked.connect(dlg.reject)
-        layout.addWidget(close)
+        actions(dlg, layout, "Schliessen", cancel=False)
         dlg.push()
 
     def begin_import(self, selection, **choice):
@@ -1285,7 +1277,7 @@ class Window(Workspace, Organizer, QMainWindow):
             name, _ = self.job.result
 
             dlg, box = panel(self, "ChatGPT")
-            box.addWidget(QLabel("Verbunden · " + name))
+            box.addWidget(caption("Verbunden · " + name))
             actions(dlg, box, "Konto trennen", destructive=True)
             if dlg.exec():
                 self.cloud(action="logout")

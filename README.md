@@ -4,6 +4,14 @@ Kambium ist eine lokale PDF-Bibliothek für Unterrichtsunterlagen, Normen und ha
 
 [Mac-Version herunterladen](https://github.com/abmiS2k/Kambium-Downloads/releases/latest) · [Handbuch](docs/Handbuch.md) · [Versionen](https://github.com/abmiS2k/Kambium/releases)
 
+[Design und Komponenten](docs/Komponenten.md) · [Entwicklung und Freigabe](CONTRIBUTING.md)
+
+## Neu in 0.22.0
+
+- Alle sieben Hauptansichten verwenden die gemeinsame Kambium-Oberfläche. Suche, Tabellen, Formulare und Auswahllisten folgen denselben Gestaltungsregeln.
+- Bei Hermes zuerst die Verbindung prüfen, danach Modell und Freigaben auswählen. Die Zugangsdaten bleiben auf die Sitzung beschränkt.
+- Beim Import bleiben mehrzeilige Hinweise unter dem zugehörigen Feld. Im Fachrechner stehen Wert und Einheit nebeneinander. Ausstehende Vorschauen werden beim Beenden gestoppt.
+
 ## Neu in 0.21.0
 
 - Unter **Einstellungen → Lokales Modell → Hermes** kannst du ein lokales Hermes-Agent-Gateway verbinden und das Modell aus der Liste wählen. Die Bildanalyse ist optional.

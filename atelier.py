@@ -1,19 +1,13 @@
 """Kambium workspace navigation, task pages and first-run guide."""
 
 from collections import Counter
-from math import cos, sin
 
-from PySide6.QtCore import QPointF, Qt
-from PySide6.QtGui import QColor, QKeySequence, QPainter, QPainterPath, QShortcut
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QButtonGroup,
-    QFrame,
     QHBoxLayout,
-    QLabel,
-    QLineEdit,
-    QListWidget,
     QListWidgetItem,
-    QScrollArea,
     QStackedWidget,
     QVBoxLayout,
     QWidget,
@@ -21,60 +15,25 @@ from PySide6.QtWidgets import (
 
 from brand import logo, symbol
 from course_plan import choose_guide
-from kambium_ui import Form, btn, label, menu_button, named, page, task
+from kambium_ui import (
+    DEFAULT,
+    Banner,
+    Form,
+    ScrollPage,
+    btn,
+    caption,
+    card_body,
+    label,
+    menu_button,
+    named,
+    page,
+    records,
+    search_input,
+    surface,
+    task,
+)
 from manager import Manager
 from updates import VERSION
-
-
-def ring(p, x, y, color, scale=1):
-    p.save()
-    p.setRenderHint(QPainter.Antialiasing)
-    p.setPen(QColor(color))
-    for i in range(1, 40):
-        r = i * 6.6 * scale
-        curve = QPainterPath()
-        for j in range(161):
-            a = j * 0.03927
-            k = r * (
-                1
-                + 0.06 * sin(5 * a + r * 0.013)
-                + 0.072 * cos(3 * a)
-                + 0.025 * sin(9 * a + 0.6)
-                + 0.02 * cos(7 * a + r * 0.019)
-            )
-            pos = QPointF(x + k * cos(a) * 1.08, y + k * sin(a))
-            (curve.lineTo if j else curve.moveTo)(pos)
-        p.drawPath(curve)
-    p.restore()
-
-
-class Banner(QWidget):
-    def __init__(self, hero=False):
-        super().__init__()
-        self.hero = hero
-        self.step = 0
-        self.setFixedHeight(184 if hero else 112)
-
-    def paintEvent(self, event):
-        p = QPainter(self)
-        w = self.width()
-        if self.hero:
-            p.fillRect(self.rect(), QColor("#f6f0e3"))
-            ring(p, -35, 143, "#46a78d57")
-            ring(p, w + 50, 38, "#46a78d57")
-            p.setRenderHint(QPainter.Antialiasing)
-            p.setPen(QColor("#ded4bd"))
-            p.setBrush(QColor("#fffcf4"))
-            p.drawRoundedRect(w // 2 - 50, 42, 100, 100, 24, 24)
-            if not self.step:
-                p.drawPixmap(w // 2 - 34, 58, logo(68))
-            else:
-                symbol(["", "book-search", "folders"][self.step], size=62).paint(
-                    p, w // 2 - 30, 62, 60, 60
-                )
-        else:
-            ring(p, -23, 114, "#2589b695", 0.74)
-        p.end()
 
 
 def guide(w, first=False):
@@ -191,8 +150,8 @@ def library_page(w):
 def action_page(w, settings=False):
     view, layout, head = page("Einstellungen" if settings else "Analyse")
     if settings:
-        head.addWidget(named(QLabel("Kambium " + VERSION), "meta"))
-        layout.addWidget(named(QLabel("Modelle und Konto"), "subTitle"))
+        head.addWidget(named(caption("Kambium " + VERSION), "meta"))
+        layout.addWidget(named(caption("Modelle und Konto"), "subTitle"))
         task(
             layout,
             "server",
@@ -209,7 +168,7 @@ def action_page(w, settings=False):
             "Einrichten",
             w.account_settings,
         )
-        layout.addWidget(named(QLabel("Anwendung"), "subTitle"))
+        layout.addWidget(named(caption("Anwendung"), "subTitle"))
         task(
             layout,
             "download",
@@ -227,7 +186,7 @@ def action_page(w, settings=False):
             w.save,
         )
         layout.addStretch()
-    scroll = named(QScrollArea(), "desk")
+    scroll = ScrollPage()
     scroll.setWidgetResizable(True)
     scroll.setWidget(view)
     scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
@@ -269,10 +228,10 @@ class Workspace:
         box.setContentsMargins(14, 24, 14, 14)
         box.setSpacing(5)
         brand = QHBoxLayout()
-        mark = QLabel()
-        mark.setPixmap(logo(36, "#fff8e6"))
+        mark = caption()
+        mark.setPixmap(logo(36, DEFAULT.ivory))
         brand.addWidget(mark)
-        brand.addWidget(named(QLabel("Kambium"), "brand"))
+        brand.addWidget(named(caption("Kambium"), "brand"))
         brand.addStretch()
         box.addLayout(brand)
         box.addSpacing(22)
@@ -294,8 +253,8 @@ class Workspace:
         self.links.insert(-1, self.links.pop())
         self.links[0].setChecked(True)
         box.addSpacing(15)
-        box.addWidget(named(QLabel("KURSMODULE"), "caption"))
-        self.modules = QListWidget()
+        box.addWidget(named(caption("KURSMODULE"), "caption"))
+        self.modules = records("modules")
         self.modules.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.modules.setMinimumHeight(78)
         self.modules.setUniformItemSizes(True)
@@ -418,7 +377,7 @@ class Workspace:
             if "/" not in self.directory.itemData(i)
         ]:
             item = QListWidgetItem(
-                symbol("folder", "#c6dccd"), "  " + (path or "Alle Ordner")
+                symbol("folder", DEFAULT.rail_icon), "  " + (path or "Alle Ordner")
             )
             item.setData(Qt.UserRole, path)
             item.setToolTip(
@@ -456,7 +415,7 @@ class Workspace:
             self.cloud(action="settings")
 
     def filter_box(self, side):
-        self.filters = named(QFrame(), "filters")
+        self.filters = surface("filters")
         layout = QVBoxLayout(self.filters)
         layout.setSpacing(4)
         self.scope_group = QButtonGroup(self.filters)
@@ -501,30 +460,24 @@ class Directory:
         self.db = window.db
         self.short = short
         self.view, box, head = page("Abkürzungen" if short else "Fachbegriffe")
-        self.term_count = named(QLabel(), "muted")
+        self.term_count = named(caption(), "muted")
         head.addWidget(self.term_count)
-        self.term_query = named(QLineEdit(), "query")
-        self.term_query.setPlaceholderText(
+        self.term_query = search_input(
             "Kürzel oder Langform suchen …"
             if short
             else "Begriff, Synonym oder Abkürzung suchen …"
         )
-        self.term_query.setClearButtonEnabled(True)
-        self.term_query.addAction(symbol("search"), QLineEdit.LeadingPosition)
         box.addWidget(self.term_query)
         row = QHBoxLayout()
         row.setSpacing(20)
         box.addLayout(row, 1)
-        self.terms = named(QListWidget(), "records")
+        self.terms = records("records")
         self.terms.setUniformItemSizes(True)
         self.terms.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.terms.setTextElideMode(Qt.ElideRight)
         row.addWidget(self.terms, 4)
-        card = named(QFrame(), "card")
+        card, detail = card_body()
         row.addWidget(card, 5)
-        detail = QVBoxLayout(card)
-        detail.setContentsMargins(26, 26, 26, 26)
-        detail.setSpacing(14)
         self.term_source = named(label(""), "eyebrow")
         self.term_title = named(label(""), "subTitle")
         self.term_alias = label("")
