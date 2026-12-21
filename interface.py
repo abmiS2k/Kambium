@@ -2,6 +2,7 @@ from PySide6.QtCore import QRect, QSize, Qt
 from PySide6.QtGui import (
     QColor,
     QFont,
+    QFontMetrics,
     QTextDocument,
 )
 from PySide6.QtWidgets import (
@@ -87,4 +88,52 @@ class DocumentRow(QStyledItemDelegate):
         p.drawText(
             x + 43, y + 44, p.fontMetrics().elidedText(detail, Qt.ElideRight, width)
         )
+        p.restore()
+
+
+class FormulaRow(QStyledItemDelegate):
+    """Keep the equation readable when the list is narrowed."""
+
+    def lines(self, opt, index):
+        title, _, formula = index.data().partition("\n")
+        font = QFont(opt.font)
+        font.setPixelSize(14)
+        font.setWeight(QFont.DemiBold)
+        yield title, font, DEFAULT.ink
+        font = QFont(opt.font)
+        font.setPixelSize(13)
+        yield formula, font, DEFAULT.muted
+
+    def layout(self, opt, index, width):
+        y = 10
+        for text, font, color in self.lines(opt, index):
+            flags = Qt.TextWordWrap | Qt.TextWrapAnywhere | Qt.AlignLeft
+            height = (
+                QFontMetrics(font)
+                .boundingRect(QRect(0, 0, width, 10000), flags, text)
+                .height()
+            )
+            yield QRect(14, y, width, height), flags, text, font, color
+            y += height + 4
+
+    def sizeHint(self, opt, index):
+        width = max(60, self.parent().viewport().width() - 32)
+        rows = list(self.layout(opt, index, width))
+        return QSize(100, rows[-1][0].bottom() + 12)
+
+    def paint(self, p, opt, index):
+        p.save()
+        p.translate(opt.rect.topLeft())
+        rect = QRect(0, 2, opt.rect.width() - 3, opt.rect.height() - 4)
+        selected = bool(opt.state & QStyle.State_Selected)
+        if selected or opt.state & QStyle.State_MouseOver:
+            p.setPen(Qt.NoPen)
+            p.setBrush(QColor(DEFAULT.tint if selected else DEFAULT.canvas))
+            p.drawRoundedRect(rect, 8, 8)
+        for area, flags, text, font, color in self.layout(
+            opt, index, max(60, opt.rect.width() - 32)
+        ):
+            p.setFont(font)
+            p.setPen(QColor(color))
+            p.drawText(area, flags, text)
         p.restore()
