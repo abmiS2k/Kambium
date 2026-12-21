@@ -1,5 +1,6 @@
 """Multiplicative units. Ratios stay exact until the final display step."""
 
+import ast
 import re
 from fractions import Fraction
 
@@ -22,8 +23,6 @@ UNITS = {name: group for group in GROUPS for name in group}
 
 
 def convert(value, source, target):
-    if source == target:
-        return value
     if source not in UNITS or target not in UNITS[source]:
         raise ValueError("Einheiten passen nicht zusammen")
     group = UNITS[source]
@@ -57,3 +56,74 @@ def display(value, places=None):
 def exact_text(value):
     text, rounded = display(value)
     return f"({value.numerator}/{value.denominator})" if rounded else text
+
+
+# SI basis for imported expressions. Exponents represent length, mass, time
+# and count. A percentage is a fraction, not an extra physical dimension.
+DIMENSIONS = {
+    "m": (1, 0, 0, 0),
+    "m²": (2, 0, 0, 0),
+    "m³": (3, 0, 0, 0),
+    "kg": (0, 1, 0, 0),
+    "kg/m³": (-3, 1, 0, 0),
+    "m/s": (1, 0, -1, 0),
+    "1/s": (0, 0, -1, 0),
+    "Anteil": (0, 0, 0, 0),
+    "s": (0, 0, 1, 0),
+    "N": (1, 1, -2, 0),
+    "Pa": (-1, 1, -2, 0),
+    "W": (2, 1, -3, 0),
+    "Stück": (0, 0, 0, 1),
+}
+BASE = {unit: base for base in DIMENSIONS for unit in UNITS[base]}
+
+
+class UnitError(ValueError):
+    pass
+
+
+def calculation_units(lhs, node, selected):
+    """Return compatible calculation units for a validated source expression."""
+    if any(code not in BASE for code in selected.values()):
+        raise UnitError("Wähle für alle Eingaben und das Ergebnis eine Einheit.")
+    native = {name: BASE[code] for name, code in selected.items()}
+
+    def dimension(n):
+        if isinstance(n, ast.Constant) or isinstance(n, ast.Name) and n.id == "pi":
+            return DIMENSIONS["Anteil"]
+        if isinstance(n, ast.Name):
+            return DIMENSIONS[native[n.id]]
+        if isinstance(n, ast.UnaryOp):
+            return dimension(n.operand)
+        if isinstance(n, ast.Call):
+            return tuple(Fraction(d, 2) for d in dimension(n.args[0]))
+        left = dimension(n.left)
+        if isinstance(n.op, ast.Pow):
+            return tuple(d * int(n.right.value) for d in left)
+        right = dimension(n.right)
+        if isinstance(n.op, (ast.Add, ast.Sub)):
+            if left != right:
+                raise UnitError(
+                    "Für Plus und Minus müssen die Einheiten zur gleichen Grösse gehören."
+                )
+            return left
+        sign = -1 if isinstance(n.op, ast.Div) else 1
+        return tuple(a + sign * b for a, b in zip(left, right, strict=True))
+
+    if dimension(node) != DIMENSIONS[native[lhs]]:
+        raise UnitError(
+            "Die Ergebniseinheit passt nicht zur Formel. Prüfe die Einheiten."
+        )
+    # With plain sums show the calculation directly in the requested unit.
+    if all(
+        isinstance(n, (ast.Add, ast.Sub))
+        for n in ast.walk(node)
+        if isinstance(n, ast.operator)
+    ) and not any(
+        isinstance(n, (ast.Call, ast.Constant))
+        or isinstance(n, ast.Name)
+        and n.id == "pi"
+        for n in ast.walk(node)
+    ):
+        return dict.fromkeys(selected, selected[lhs])
+    return native

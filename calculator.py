@@ -2,8 +2,9 @@
 
 import ast
 import re
+from pathlib import Path
 
-from PySide6.QtCore import QBuffer, QByteArray, QIODevice, Qt
+from PySide6.QtCore import QBuffer, QByteArray, QIODevice, Qt, QTimer
 from PySide6.QtGui import QImage, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
@@ -13,13 +14,24 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QListWidget,
     QScrollArea,
+    QSizePolicy,
     QVBoxLayout,
     QWidget,
 )
 
+from formula_preview import excerpt
 from formulas import STARTERS, calculate, candidates, parse
+from interface import FormulaRow
 from kambium_ui import ImagePane, Picker, actions, btn, label, named, page, panel
-from units import UNITS, convert, display, exact_text, read_number
+from units import (
+    UNITS,
+    UnitError,
+    calculation_units,
+    convert,
+    display,
+    exact_text,
+    read_number,
+)
 
 
 def pretty(expr):
@@ -28,6 +40,41 @@ def pretty(expr):
         "π",
         re.sub(r"\*\*\s*([23])", lambda m: "²" if m[1] == "2" else "³", expr),
     ).replace("*", "·")
+
+
+KNOWN = {expr: (name, unit, fields) for name, expr, unit, fields in STARTERS}
+SCHEDULE = {
+    "GP": "Gesamtpuffer",
+    "FAZ": "Frühester Anfangszeitpunkt",
+    "FEZ": "Frühester Endzeitpunkt",
+    "SAZ": "Spätester Anfangszeitpunkt",
+    "SEZ": "Spätester Endzeitpunkt",
+    "D": "Dauer",
+}
+
+
+def title_for(expr):
+    if expr in KNOWN:
+        return KNOWN[expr][0]
+    name = expr.partition("=")[0].strip()
+    if name in SCHEDULE and name != "D":
+        return SCHEDULE[name]
+    if len(name) > 3 and not name.isupper():
+        return name[0].upper() + name[1:].replace("_", " ")
+    try:
+        _, node, _ = parse(expr)
+    except ValueError:
+        return f"{name} berechnen"
+    if isinstance(node, ast.BinOp):
+        operation = {
+            ast.Add: "Summe",
+            ast.Sub: "Differenz",
+            ast.Mult: "Produkt",
+            ast.Div: "Quotient",
+            ast.Pow: "Potenz",
+        }[type(node.op)]
+        return f"{operation} für {name}"
+    return f"{name} berechnen"
 
 
 class Calculator(QWidget):
@@ -53,6 +100,8 @@ class Calculator(QWidget):
         self.items = named(QListWidget(), "records")
         self.items.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.items.setWordWrap(True)
+        self.items.setResizeMode(QListWidget.Adjust)
+        self.items.setItemDelegate(FormulaRow(self.items))
         left.addWidget(self.items, 1)
         left.addWidget(
             named(
@@ -62,12 +111,22 @@ class Calculator(QWidget):
                 "muted",
             )
         )
-        self.area = QScrollArea()
+        panel_frame = named(QFrame(), "card")
+        container = QVBoxLayout(panel_frame)
+        container.setContentsMargins(6, 8, 6, 8)
+        self.area = named(QScrollArea(), "calculation")
+        self.area.setFrameShape(QFrame.NoFrame)
+        self.area.viewport().setAutoFillBackground(False)
+        container.addWidget(self.area)
+        self.preview_timer = QTimer(self)
+        self.preview_timer.setSingleShot(True)
+        self.preview_timer.timeout.connect(self.show_excerpt)
         self.area.setWidgetResizable(True)
-        row.addWidget(self.area, 3)
+        row.addWidget(panel_frame, 3)
         self.items.currentRowChanged.connect(self.select)
         self.query.textChanged.connect(self.filter)
         self.records = []
+        self.catalog = []
 
     def load(self):
         db = self.w.db
@@ -92,19 +151,60 @@ class Calculator(QWidget):
             (title, expr, None, None, unit, fields)
             for title, expr, unit, fields in STARTERS
         )
+        self.catalog = [(title_for(r[1]), pretty(r[1])) for r in self.records]
         self.filter()
 
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if getattr(self, "source_pixmap", None) is not None:
+            self.fit_excerpt()
+
+    def fit_excerpt(self):
+        width = max(1, self.area.viewport().width() - 40)
+        pix = self.source_pixmap.scaled(
+            min(1200, width * 2), 160, Qt.KeepAspectRatio, Qt.SmoothTransformation
+        )
+        pix.setDevicePixelRatio(2)
+        self.snippet.setPixmap(pix)
+
+    def show_excerpt(self):
+        key, n, expr = self.preview_source
+        try:
+            image = excerpt(self.w.root, self.w.db, key, n, expr)
+            if image is not None and min(image.size) > 0:
+                pix = QPixmap.fromImage(
+                    QImage(
+                        image.tobytes(),
+                        image.width,
+                        image.height,
+                        image.width * 3,
+                        QImage.Format_RGB888,
+                    ).copy()
+                )
+                self.source_pixmap = pix
+                self.fit_excerpt()
+                return
+        except (OSError, ValueError, RuntimeError, TypeError, IndexError):
+            pass
+        self.snippet.setText(
+            "Kein eindeutiger Ausschnitt verfügbar. Prüfe die Originalseite."
+        )
+
     def filter(self):
+        self.source_pixmap = None
+        self.preview_timer.stop()
         word = self.query.text().casefold().strip()
-        self.shown = [r for r in self.records if word in (r[0] + " " + r[1]).casefold()]
+        self.shown = []
+        labels = []
+        for r, (title, formula) in zip(self.records, self.catalog, strict=True):
+            if word in " ".join((r[0], r[1], title, formula)).casefold():
+                self.shown.append(r)
+                labels.append(title + "\n" + formula)
         self.items.blockSignals(True)
         self.items.clear()
-        self.items.addItems(
-            [
-                ("Grundformel · " if not n else "") + title + "\n" + pretty(expr)
-                for title, expr, _, n, *rest in self.shown
-            ]
-        )
+        self.items.addItems(labels)
+        for index, record in enumerate(self.shown):
+            self.items.item(index).setToolTip(record[0])
         self.items.blockSignals(False)
         if self.shown:
             self.items.setCurrentRow(0)
@@ -117,23 +217,36 @@ class Calculator(QWidget):
         if i < 0:
             return
         title, expr, key, n, unit, fields = self.shown[i]
-        card = named(QFrame(), "card")
+        self.source_pixmap = None
+        self.preview_timer.stop()
+        lhs, node, names = parse(expr)
+        if expr in KNOWN:
+            _, unit, fields = KNOWN[expr]
+        timed = all(
+            name in SCHEDULE or name.casefold().endswith(("zeit", "dauer"))
+            for name in [lhs, *names]
+        )
+        card = QWidget()
         box = QVBoxLayout(card)
-        box.setContentsMargins(24, 22, 24, 22)
-        box.setSpacing(14)
-        box.addWidget(named(label(title), "flowTitle"))
+        box.setContentsMargins(16, 10, 16, 10)
+        box.setSpacing(10)
+        box.addWidget(named(label(title_for(expr)), "flowTitle"))
         box.addWidget(named(label(pretty(expr)), "subTitle"))
+        self.snippet = None
         if n:
-            box.addWidget(
-                named(
-                    label(
-                        "Wähle unter «Quelle» die Einheit der Formel, dann daneben deine Einheit. Ohne Auswahl rechnet Kambium mit den eingegebenen Zahlen."
-                    ),
-                    "muted",
-                )
-            )
             actions_row = QHBoxLayout()
             if key:
+                source, _, path = title.partition(" · ")
+                caption = named(label(source + " · " + Path(path).name), "muted")
+                caption.setToolTip(title)
+                box.addWidget(caption)
+                self.snippet = named(label("Ausschnitt wird geladen …"), "muted")
+                self.snippet.setAlignment(Qt.AlignCenter)
+                self.snippet.setMinimumHeight(40)
+                self.snippet.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+                box.addWidget(self.snippet)
+                self.preview_source = key, n, expr
+                self.preview_timer.start(90)
                 actions_row.addWidget(
                     btn(
                         "Originalseite öffnen",
@@ -155,41 +268,37 @@ class Calculator(QWidget):
                     btn("Entfernen", lambda: self.remove(n), style="action")
                 )
             box.addLayout(actions_row)
-        lhs, node, names = parse(expr)
-        box.addWidget(named(label("Gegeben"), "subtitle"))
+        if not fields and not timed:
+            box.addWidget(
+                named(
+                    label(
+                        "Einheiten für alle Grössen wählen. Die Rechnung verwendet SI-Basiseinheiten. Prüfe fest eingebaute Faktoren im Original."
+                    ),
+                    "muted",
+                )
+            )
+        box.addWidget(named(label("Gegeben"), "flowTitle"))
         form = QFormLayout()
         box.addLayout(form)
         inputs = {}
         native = {}
         pickers = {}
-        references = {}
 
         def unit_row(name, base, row):
+            if timed and not fields:
+                base = "min"
             native[name] = base
             picker = Picker()
-            picker.setAccessibleName(f"{name} · gewählte Einheit")
+            picker.setAccessibleName(f"{name} · Einheit")
+            if base:
+                picker.addItems(list(UNITS[base]))
+                picker.setCurrentText(base)
+            else:
+                picker.addItem("Einheit …")
+                picker.addItems(list(UNITS))
+            picker.setEnabled(picker.count() > 1)
+            picker.setMinimumWidth(112)
             pickers[name] = picker
-
-            def configure(code):
-                native[name] = code
-                picker.blockSignals(True)
-                picker.clear()
-                picker.addItems(list(UNITS.get(code, {})))
-                picker.setCurrentText(code)
-                picker.setVisible(bool(code))
-                picker.setEnabled(picker.count() > 1)
-                picker.blockSignals(False)
-
-            configure(base)
-            if n:
-                ref = Picker()
-                ref.setAccessibleName(f"{name} · Einheit der Originalformel")
-                ref.addItem("Quelle …", "")
-                for code in UNITS:
-                    ref.addItem(code, code)
-                ref.currentIndexChanged.connect(lambda: configure(ref.currentData()))
-                references[name] = ref
-                row.addWidget(ref)
             row.addWidget(picker)
 
         for j, name in enumerate(names):
@@ -198,7 +307,7 @@ class Calculator(QWidget):
             edit.setAccessibleName(name)
             row = QHBoxLayout()
             row.addWidget(edit, 1)
-            caption, base = "", ""
+            caption, base = SCHEDULE.get(name, "") if timed else "", ""
             if fields:
                 caption, _, base = fields[j].partition(" (")
                 base = base.rstrip(")") or "Stück"
@@ -207,7 +316,7 @@ class Calculator(QWidget):
             inputs[name] = edit
 
         target = QHBoxLayout()
-        target.addWidget(named(label("Gesucht    " + lhs), "subtitle"), 1)
+        target.addWidget(named(label("Gesucht    " + lhs), "flowTitle"), 1)
         unit_row(lhs, unit, target)
         box.addLayout(target)
         precision = Picker()
@@ -232,6 +341,12 @@ class Calculator(QWidget):
             self.precision_index = precision.currentIndex()
             answer.clear()
             hint.hide()
+            selected = {name: p.currentText() for name, p in pickers.items()}
+            try:
+                bases = native if fields else calculation_units(lhs, node, selected)
+            except UnitError as exc:
+                steps.setText(str(exc))
+                return
             if not all(e.text().strip() for e in inputs.values()):
                 steps.setText("Gib alle Werte ein, um den Lösungsweg zu sehen.")
                 return
@@ -241,7 +356,7 @@ class Calculator(QWidget):
                 for name, edit in inputs.items():
                     raw = read_number(edit.text())
                     chosen = pickers[name].currentText()
-                    base = native[name]
+                    base = bases[name]
                     values[name] = convert(raw, chosen, base)
                     if chosen != base:
                         conversions.append(
@@ -255,34 +370,34 @@ class Calculator(QWidget):
                 if fields and "z" in values and values["z"].denominator != 1:
                     steps.setText("Die Zähnezahl muss ganzzahlig sein.")
                     return
-                if unit == "%" and values["m_feucht"] < values["m_darr"]:
+                if fields and unit == "%" and values["m_feucht"] < values["m_darr"]:
                     steps.setText(
                         "Die Feuchtmasse muss mindestens der Darrmasse entsprechen."
                     )
                     return
                 result = calculate(node, values)
                 chosen = pickers[lhs].currentText()
-                converted = convert(result, native[lhs], chosen)
+                converted = convert(result, bases[lhs], chosen)
                 rendered, rounded = display(converted, precision.currentData())
 
                 def replace(m):
                     if m[0] not in values:
                         return m[0]
                     v = values[m[0]]
-                    return "(" + exact_text(v) + ")" if v < 0 else exact_text(v)
+                    shown = exact_text(v) + " " + bases[m[0]]
+                    return "(" + shown + ")" if v < 0 or "**" in formula else shown
 
                 formula = ast.unparse(node)
                 sub = re.sub(r"\b\w+\b", replace, formula)
                 lines = [
                     "Lösungsweg",
                     *conversions,
-                    pretty(lhs + " = " + formula),
                     pretty(lhs + " = " + sub),
                 ]
-                if chosen != native[lhs]:
-                    factor = convert(1, native[lhs], chosen)
+                if chosen != bases[lhs]:
+                    factor = convert(1, bases[lhs], chosen)
                     lines.append(
-                        f"Umrechnung   1 {native[lhs]} = {exact_text(factor)} {chosen}"
+                        f"Umrechnung   1 {bases[lhs]} = {exact_text(factor)} {chosen}"
                     )
                 steps.setText("\n".join(lines))
                 answer.setText(
@@ -307,15 +422,15 @@ class Calculator(QWidget):
 
         for edit in inputs.values():
             edit.textChanged.connect(solve)
-        for combo in [*pickers.values(), *references.values(), precision]:
+        for combo in [*pickers.values(), precision]:
             combo.currentIndexChanged.connect(solve)
         solve()
         box.addStretch()
         self.area.setWidget(card)
+        card.setAutoFillBackground(False)
         self.inputs = inputs
         self.answer = answer
         self.units = pickers
-        self.references = references
         self.precision = precision
         self.rounding_hint = hint
         self.steps = steps

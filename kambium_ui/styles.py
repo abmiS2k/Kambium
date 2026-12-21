@@ -76,6 +76,7 @@ QPushButton#plain:checked{background:@{tint};color:@{accent}}
 QWidget#toolbar{background:#f8faf8;border-top:1px solid #e6eae5;border-bottom:1px solid #dde2db}
 QScrollArea#canvas{background:#e9ebe8}
 QScrollArea#desk{border:0}
+QScrollArea#calculation{background:transparent;border:none}
 QComboBox{background:@{paper};border-radius:8px;padding:7px 26px 7px 10px}
 #guide QLabel#kicker{color:#48735c;font-size:11px;letter-spacing:1.7px;font-weight:600}
 #guide QLabel#body{color:#536258;font-size:15px}

@@ -203,7 +203,11 @@ Die automatische Erkennung prüft Formelzeichen, Kürzel und bekannte Grössen w
 
 Geeignet sind einzeilige Gleichungen wie `V = l * b * h` mit einer Zielgrösse links und bis zu acht Eingabegrössen rechts. Unterstützt werden die vier Grundrechenarten, Klammern, Quadrat, Kubik, pi und sqrt(). Für Brüche braucht es einen Schrägstrich und bei zusammengesetzten Nennern Klammern. Mehrzeilige Brüche, Tabellen und komplex gesetzte Formeln können fehlen. Bei Abweichungen gilt das Original.
 
-Bei Grundformeln sind die Formeleinheiten vorgegeben. Bei erkannten Formeln stelle sie pro Grösse gemäss Original ein. Beachte dabei fest eingebaute Umrechnungsfaktoren. Lässt du die Einheit leer, rechnet Kambium für diese Grösse direkt mit dem Zahlenwert. Eine automatische Prüfung der Dimensionen einer Quellenformel findet nicht statt.
+Links stehen Titel und Grundformel. Auch nach dem Dateinamen kannst du suchen. Bei PDF-Formeln zeigt Kambium über «Originalseite öffnen» den Ausschnitt der Fundstelle, sofern der Ausdruck den erfassten Textpositionen zugeordnet werden kann.
+
+Jede Eingabe und das Ergebnis haben genau eine Einheitenauswahl. Grundformeln und bekannte Zeitformeln bieten passende Einheiten an. Für die Vorgabezeit ergeben 60 s Rüstzeit und 120 min Ausführungszeit zusammen 121 min. Bei anderen Quellenformeln musst du alle Einheiten wählen. Fehlende oder unvereinbare Einheiten sperren die Ausgabe.
+
+Unbekannte Formeln werden mit SI-Einheiten ausgewertet. Kambium behandelt reine Zahlen in diesen Formeln als dimensionslose Faktoren. Prüfe vor der Verwendung, ob die Originalformel eigene Umrechnungsfaktoren für bestimmte Einheiten enthält. Solche Faktoren können das Ergebnis verfälschen.
 
 Wähle die Einheiten deiner Messwerte und die gewünschte Ergebniseinheit. Für die Plattenfläche ergeben 1250 mm mal 60 cm genau 0,75 m² oder 7500 cm². Wählst du eine Nachkommastelle und m², erscheint **≈ 0,8 m²** mit dem Hinweis **Gerundet**. Beim Wechsel zu cm² erscheint **= 7500,0 cm²**. Kambium rundet erst nach der Umrechnung, bei halben Werten weg von null. Automatisch zeigt bis zu zehn Nachkommastellen an.
 

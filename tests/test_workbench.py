@@ -137,7 +137,7 @@ class Workbench(unittest.TestCase):
         self.assertEqual(c.shown[0][2], self.key)
         c.inputs["l"].setText("2,5")
         c.inputs["b"].setText("3")
-        self.assertEqual(c.answer.text(), "A = 7,5")
+        self.assertEqual(c.answer.text(), "A = 7,5 m²")
         c.original(self.key, 2)
         self.assertEqual(w.row["number"], 2)
         self.assertGreaterEqual(w.image.pixmap().devicePixelRatio(), 2)
@@ -225,8 +225,7 @@ class Workbench(unittest.TestCase):
         w = self.window()
         w.navigate(5)
         c = w.calculator
-        for name, ref, unit in [("l", "m", "mm"), ("b", "m", "cm"), ("A", "m²", "cm²")]:
-            c.references[name].setCurrentText(ref)
+        for name, unit in [("l", "mm"), ("b", "cm"), ("A", "cm²")]:
             c.units[name].setCurrentText(unit)
         c.inputs["l"].setText("1200")
         c.inputs["b"].setText("50")
@@ -266,3 +265,78 @@ class Workbench(unittest.TestCase):
         w.flow.choices.button(1).click()
         self.assertEqual(w.flow.summary[2].text(), "1")
         self.assertIn("1 offen", w.flow.summary[0].text())
+
+    def test_schedule_and_excerpt(self):
+        from kambium_ui import Picker
+
+        self.add(
+            "L07_Skript.pdf",
+            ["GP = SAZ - FAZ", "Vorgabezeit = Rüstzeit + Ausführungszeit"],
+        )
+        w = self.window()
+        w.navigate(5)
+        c = w.calculator
+        c.query.setText("Gesamtpuffer")
+        self.assertEqual(c.items.item(0).text(), "Gesamtpuffer\nGP = SAZ - FAZ")
+        c.query.setText("Vorgabezeit")
+        self.assertNotIn("pdf", c.items.item(0).text())
+        self.assertEqual(len(c.area.widget().findChildren(Picker)), 4)
+        c.inputs["Rüstzeit"].setText("60")
+        c.units["Rüstzeit"].setCurrentText("s")
+        c.inputs["Ausführungszeit"].setText("120")
+        self.assertEqual(c.answer.text(), "Vorgabezeit = 121 min")
+        self.assertIn("60 s = 1 min", c.steps.text())
+        c.units["Vorgabezeit"].setCurrentText("s")
+        self.assertEqual(c.answer.text(), "Vorgabezeit = 7260 s")
+        c.units["Vorgabezeit"].setCurrentText("h")
+        c.precision.setCurrentText("2")
+        self.assertEqual(c.answer.text(), "Vorgabezeit ≈ 2,02 h")
+        QTest.qWait(250)
+        self.assertFalse(c.snippet.pixmap().isNull())
+        self.assertGreater(c.snippet.pixmap().width(), c.snippet.pixmap().height())
+
+    def test_unknown_units_required(self):
+        self.add("Addition.pdf", ["X = a + b"])
+        w = self.window()
+        w.navigate(5)
+        c = w.calculator
+        c.query.setText("Addition.pdf")
+        c.inputs["a"].setText("60")
+        c.inputs["b"].setText("120")
+        self.assertEqual(c.answer.text(), "")
+        c.units["a"].setCurrentText("s")
+        c.units["b"].setCurrentText("min")
+        self.assertEqual(c.answer.text(), "")
+        c.units["X"].setCurrentText("min")
+        self.assertEqual(c.answer.text(), "X = 121 min")
+        c.units["b"].setCurrentText("m")
+        self.assertEqual(c.answer.text(), "")
+        c.units["b"].setCurrentText("s")
+        c.units["X"].setCurrentText("kg")
+        self.assertEqual(c.answer.text(), "")
+        c.units["X"].setCurrentText("s")
+        c.units["a"].setCurrentIndex(0)
+        self.assertEqual(c.answer.text(), "")
+
+    def test_derived_units(self):
+        from units import UnitError, calculation_units, convert
+
+        with self.assertRaises(ValueError):
+            convert(60, "", "")
+        for formula, values, result, expected in [
+            ("v = l / t", [(1200, "mm"), (2, "s")], "m/min", 36),
+            ("F = p * A", [(2, "N/mm²"), (3, "cm²")], "N", 600),
+            ("d = sqrt(x**2 + y**2)", [(3, "m"), (400, "cm")], "mm", 5000),
+            ("Q = a * b", [(1200, "mm"), (50, "cm")], "cm²", 6000),
+        ]:
+            lhs, node, names = parse(formula)
+            selected = {k: unit for k, (_, unit) in zip(names, values)}
+            bases = calculation_units(lhs, node, {**selected, lhs: result})
+            inputs = {
+                name: convert(v, u, bases[name]) for name, (v, u) in zip(names, values)
+            }
+            self.assertEqual(
+                convert(calculate(node, inputs), bases[lhs], result), expected
+            )
+            with self.assertRaises(UnitError):
+                calculation_units(lhs, node, {**selected, lhs: "kg"})
