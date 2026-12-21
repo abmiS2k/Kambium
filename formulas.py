@@ -148,6 +148,53 @@ def calculate(node, values):
     return run(node)
 
 
+# Automatic extraction is stricter than the calculator's expression parser.
+QUANTITIES = frozenset(
+    """
+    länge breite dicke höhe tiefe radius durchmesser umfang fläche volumen
+    masse gewicht dichte rohdichte holzfeuchte kraft druck leistung arbeit
+    zeit dauer geschwindigkeit drehzahl vorschub preis kosten menge anzahl
+    lohn ertrag gewinn umsatz rabatt material verschnitt zuschlag faktor
+    length width height thickness area volume density mass time speed cost
+    pi rho phi alpha beta gamma delta sigma tau omega
+""".split()
+)
+
+
+def symbol(name):
+    word = name.casefold()
+    if word in QUANTITIES or word.endswith(
+        (
+            "zeit",
+            "kosten",
+            "preis",
+            "fläche",
+            "volumen",
+            "länge",
+            "breite",
+            "höhe",
+            "masse",
+            "geschwindigkeit",
+        )
+    ):
+        return True
+    return bool(
+        re.fullmatch(r"(?:[^\W\d_]|[A-Z]{2,4})(?:[0-9]{1,3}|_[^_]{1,8})?", name)
+    )
+
+
+def mathematical(line):
+    lhs, node, names = parse(line)
+    if not isinstance(node, (ast.BinOp, ast.Call)) or not all(
+        map(symbol, [lhs, *names])
+    ):
+        raise ValueError
+    # A unit description such as U = W / m²K is not an equation to solve.
+    if ast.unparse(node) in {"m / s", "N / m ** 2", "W / m ** 2", "J / s", "N / m"}:
+        raise ValueError
+    return lhs, node, names
+
+
 def candidates(text):
     found = set()
     for line in text.splitlines():
@@ -155,10 +202,8 @@ def candidates(text):
             continue
         line = line.rsplit(":", 1)[-1].strip()
         try:
-            lhs, node, names = parse(line)
+            lhs, node, names = mathematical(line)
         except ValueError:
-            continue
-        if isinstance(node, ast.Name):
             continue
         formula = lhs + " = " + ast.unparse(node)
         if len(formula) <= 180 and formula not in found:
@@ -172,8 +217,23 @@ def install(db):
     db.executescript("""
     create table if not exists equations(doc text,number integer,formula text,origin text,primary key(doc,number,formula));
     create trigger if not exists clear_equations after delete on documents begin delete from equations where doc=old.id; end;
+    create table if not exists formula_migrations(version integer primary key);
     create table if not exists captures(id integer primary key, formula text, image blob);
     """)
+
+    # Only the derived PDF/AI index is disposable. Keep confirmed screenshots.
+    if not db.execute("select 1 from formula_migrations where version=1").fetchone():
+        with db:
+            if db.execute(
+                "insert or ignore into formula_migrations values(1)"
+            ).rowcount:
+                invalid = []
+                for rowid, expr in db.execute("select rowid,formula from equations"):
+                    try:
+                        mathematical(expr)
+                    except ValueError:
+                        invalid.append((rowid,))
+                db.executemany("delete from equations where rowid=?", invalid)
 
 
 def index_page(db, key, n, body, notes=""):
