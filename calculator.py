@@ -8,12 +8,8 @@ from PySide6.QtCore import QBuffer, QByteArray, QIODevice, Qt, QTimer
 from PySide6.QtGui import QImage, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
-    QFormLayout,
-    QFrame,
     QHBoxLayout,
-    QLineEdit,
     QListWidget,
-    QScrollArea,
     QSizePolicy,
     QVBoxLayout,
     QWidget,
@@ -21,8 +17,24 @@ from PySide6.QtWidgets import (
 
 from formula_preview import excerpt
 from formulas import STARTERS, calculate, candidates, parse
-from interface import FormulaRow
-from kambium_ui import ImagePane, Picker, actions, btn, label, named, page, panel
+from kambium_ui import (
+    Field,
+    Fields,
+    FormulaRow,
+    ImagePane,
+    Picker,
+    ScrollPage,
+    actions,
+    btn,
+    card_body,
+    label,
+    named,
+    page,
+    panel,
+    records,
+    search_input,
+    text_input,
+)
 from units import (
     UNITS,
     UnitError,
@@ -93,11 +105,9 @@ class Calculator(QWidget):
         box.addLayout(row, 1)
         left = QVBoxLayout()
         row.addLayout(left, 2)
-        self.query = QLineEdit()
-        self.query.setClearButtonEnabled(True)
-        self.query.setPlaceholderText("Formel oder Quelle suchen …")
+        self.query = search_input("Formel oder Quelle suchen …", compact=True)
         left.addWidget(self.query)
-        self.items = named(QListWidget(), "records")
+        self.items = records("records")
         self.items.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.items.setWordWrap(True)
         self.items.setResizeMode(QListWidget.Adjust)
@@ -111,11 +121,8 @@ class Calculator(QWidget):
                 "muted",
             )
         )
-        panel_frame = named(QFrame(), "card")
-        container = QVBoxLayout(panel_frame)
-        container.setContentsMargins(6, 8, 6, 8)
-        self.area = named(QScrollArea(), "calculation")
-        self.area.setFrameShape(QFrame.NoFrame)
+        panel_frame, container = card_body(compact=True)
+        self.area = ScrollPage("calculation")
         self.area.viewport().setAutoFillBackground(False)
         container.addWidget(self.area)
         self.preview_timer = QTimer(self)
@@ -278,13 +285,11 @@ class Calculator(QWidget):
                 )
             )
         box.addWidget(named(label("Gegeben"), "flowTitle"))
-        form = QFormLayout()
-        box.addLayout(form)
         inputs = {}
         native = {}
         pickers = {}
 
-        def unit_row(name, base, row):
+        def unit_picker(name, base):
             if timed and not fields:
                 base = "min"
             native[name] = base
@@ -299,25 +304,24 @@ class Calculator(QWidget):
             picker.setEnabled(picker.count() > 1)
             picker.setMinimumWidth(112)
             pickers[name] = picker
-            row.addWidget(picker)
+            return picker
 
         for j, name in enumerate(names):
-            edit = QLineEdit()
-            edit.setPlaceholderText("Wert")
+            edit = text_input(hint="Wert")
             edit.setAccessibleName(name)
-            row = QHBoxLayout()
-            row.addWidget(edit, 1)
             caption, base = SCHEDULE.get(name, "") if timed else "", ""
             if fields:
                 caption, _, base = fields[j].partition(" (")
                 base = base.rstrip(")") or "Stück"
-            unit_row(name, base, row)
-            form.addRow(name + ("   ·   " + caption if fields else ""), row)
+            value = Field(name + ("   ·   " + caption if caption else ""), edit)
+            unit_field = Field("Einheit", unit_picker(name, base))
+            unit_field.control.setAccessibleName(f"{name} · Einheit")
+            box.addLayout(Fields(value, unit_field))
             inputs[name] = edit
 
         target = QHBoxLayout()
         target.addWidget(named(label("Gesucht    " + lhs), "flowTitle"), 1)
-        unit_row(lhs, unit, target)
+        target.addWidget(unit_picker(lhs, unit))
         box.addLayout(target)
         precision = Picker()
         precision.setAccessibleName("Nachkommastellen")
@@ -514,8 +518,7 @@ class Calculator(QWidget):
                 "Vergleiche die Erkennung mit dem Bild. Eine Formel pro Screenshot, z. B. A = l * b. Bild und Formel bleiben lokal."
             )
         )
-        edit = QLineEdit()
-        edit.setPlaceholderText("Formel eingeben · +  −  *  /  ^2  ^3  sqrt()  pi")
+        edit = text_input(hint="Formel eingeben · +  −  *  /  ^2  ^3  sqrt()  pi")
         box.addWidget(edit)
         tip = named(label(""), "muted")
         box.addWidget(tip)

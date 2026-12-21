@@ -19,6 +19,12 @@ def named(widget, name):
     return widget
 
 
+def caption(text=""):
+    box = QLabel(text)
+    box.setTextFormat(Qt.PlainText)
+    return box
+
+
 def label(text):
     box = QLabel()
     box.setTextFormat(Qt.PlainText)
@@ -27,22 +33,24 @@ def label(text):
     return box
 
 
-def btn(text, fn, ic=None, style="plain"):
+def btn(text, fn=None, ic=None, style="plain"):
     b = named(QPushButton(text), style)
     b.setAutoDefault(False)
+    b.setCursor(Qt.PointingHandCursor)
     if ic:
         b.setIcon(
             symbol(
                 ic,
                 DEFAULT.paper
                 if style == "primary"
-                else "#c7dccf"
+                else DEFAULT.rail_icon
                 if style == "railButton"
                 else DEFAULT.ink,
             )
         )
         b.setIconSize(QSize(18, 18))
-    b.clicked.connect(lambda: fn())
+    if fn is not None:
+        b.clicked.connect(lambda: fn())
     return b
 
 

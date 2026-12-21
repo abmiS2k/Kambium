@@ -7,14 +7,19 @@ from PySide6.QtWidgets import (
     QAbstractItemView,
     QHBoxLayout,
     QHeaderView,
-    QLineEdit,
-    QPushButton,
-    QTableView,
 )
 
 from course_plan import normalize
 from dialogs import Notice
-from kambium_ui import actions, label, panel
+from kambium_ui import (
+    actions,
+    btn,
+    data_table,
+    label,
+    panel,
+    search_input,
+    text_input,
+)
 
 
 class Review(QAbstractTableModel):
@@ -99,21 +104,18 @@ def review(parent, plan):
     proxy.setSourceModel(model)
     proxy.setFilterCaseSensitivity(Qt.CaseInsensitive)
     proxy.setFilterKeyColumn(-1)
-    table = QTableView()
-    table.setModel(proxy)
+    table = data_table(proxy)
     table.setSelectionBehavior(QAbstractItemView.SelectRows)
     table.setSelectionMode(QAbstractItemView.ExtendedSelection)
     table.setSortingEnabled(True)
     table.sortByColumn(1, Qt.AscendingOrder)
-    table.verticalHeader().hide()
-    table.setShowGrid(False)
     table.setAlternatingRowColors(True)
     table.horizontalHeader().setSectionResizeMode(0, QHeaderView.Stretch)
     for col, width in enumerate((220, 155, 205), 1):
         table.setColumnWidth(col, width)
-    search = QLineEdit()
-    search.setPlaceholderText("Nach Modul, Thema, Dateiname oder Grundlage filtern …")
-    search.setClearButtonEnabled(True)
+    search = search_input(
+        "Nach Modul, Thema, Dateiname oder Grundlage filtern …", compact=True
+    )
     search.textChanged.connect(proxy.setFilterFixedString)
     layout.addWidget(search)
     layout.addWidget(table, 1)
@@ -124,15 +126,14 @@ def review(parent, plan):
     )
     edit = QHBoxLayout()
     layout.addLayout(edit)
-    target = QLineEdit()
-    target.setPlaceholderText("Modul/Thema, z. B. Q08/Qualitätssicherung")
+    target = text_input(hint="Modul/Thema, z. B. Q08/Qualitätssicherung")
     edit.addWidget(target, 1)
-    change = QPushButton("Ziel setzen")
+    change = btn("Ziel setzen", style="action")
     change.setAutoDefault(False)
     edit.addWidget(change)
-    clear = QPushButton("Alle abwählen")
+    clear = btn("Alle abwählen", style="action")
     edit.addWidget(clear)
-    suggest = QPushButton("Empfohlene auswählen")
+    suggest = btn("Empfohlene auswählen", style="action")
     edit.addWidget(suggest)
     state = label("")
     layout.addWidget(state)

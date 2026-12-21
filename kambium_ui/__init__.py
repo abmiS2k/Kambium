@@ -1,12 +1,46 @@
 """Kambium UI. Import components from this module, never from a feature screen."""
 
+from .banner import Banner
 from .choices import Picker, menu_button, segments
+from .controls import (
+    ScrollPage,
+    card_body,
+    data_table,
+    editor,
+    folders_tree,
+    number_input,
+    option,
+    progress,
+    records,
+    search_input,
+    split_view,
+    surface,
+    text_input,
+)
 from .fields import Field, Fields, Steps, port_input, secret_input
 from .forms import Form, actions, panel
-from .primitives import ImagePane, PageImage, btn, label, named, page, task
+from .primitives import ImagePane, PageImage, btn, caption, label, named, page, task
+from .rows import DocumentRow, FormulaRow
 from .theme import DEFAULT, Theme, install, stylesheet
 
 __all__ = [
+    "card_body",
+    "data_table",
+    "editor",
+    "folders_tree",
+    "number_input",
+    "option",
+    "progress",
+    "records",
+    "ScrollPage",
+    "search_input",
+    "split_view",
+    "surface",
+    "text_input",
+    "caption",
+    "Banner",
+    "DocumentRow",
+    "FormulaRow",
     "ImagePane",
     "PageImage",
     "DEFAULT",

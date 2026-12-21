@@ -11,20 +11,28 @@ from PySide6.QtCore import QAbstractTableModel, Qt
 from PySide6.QtGui import QColor, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
-    QCheckBox,
     QHBoxLayout,
     QHeaderView,
-    QLineEdit,
-    QPushButton,
-    QSplitter,
     QTableView,
-    QTreeWidget,
     QTreeWidgetItem,
 )
 
 from brand import symbol
 from dialogs import confirm_removal, edit_value
-from kambium_ui import DEFAULT, Picker, label, named, panel, segments
+from kambium_ui import (
+    DEFAULT,
+    Picker,
+    btn,
+    data_table,
+    folders_tree,
+    label,
+    named,
+    option,
+    panel,
+    search_input,
+    segments,
+    split_view,
+)
 from structure import folders, under
 
 
@@ -153,9 +161,7 @@ class Manager:
         self.pages = 0
         self.filters = QHBoxLayout()
         layout.addLayout(self.filters)
-        self.query = QLineEdit()
-        self.query.setPlaceholderText("Datei, Ordner oder Pfad suchen …")
-        self.query.setClearButtonEnabled(True)
+        self.query = search_input("Datei oder Pfad suchen …", compact=True)
         self.filters.addWidget(self.query, 2)
         self.source = Picker()
         self.source.setMinimumContentsLength(15)
@@ -174,21 +180,20 @@ class Manager:
         self.kind.addItem("Normen", "Norm")
         self.type_options = segments(self.kind)
         self.filters.addWidget(self.type_options)
-        self.only = QCheckBox("Nur Auswahl")
+        self.only = option("Nur Auswahl")
         self.filters.addWidget(self.only)
 
-        split = QSplitter()
+        split = split_view()
         split.setChildrenCollapsible(False)
         layout.addWidget(split, 1)
-        self.tree = QTreeWidget()
-        self.tree.setObjectName("folders")
+        self.tree = folders_tree()
         self.tree.setColumnCount(2)
         self.tree.setHeaderLabels(["Ordner", "PDFs"])
         self.tree.header().setStretchLastSection(False)
         self.tree.header().setSectionResizeMode(0, QHeaderView.Stretch)
         self.tree.header().setSectionResizeMode(1, QHeaderView.Fixed)
         self.tree.setColumnWidth(1, 58)
-        self.tree.setMinimumWidth(180)
+        self.tree.setMinimumWidth(218)
         self.tree.setTextElideMode(Qt.ElideMiddle)
         self.tree.setUniformRowHeights(True)
         self.tree.setIndentation(14)
@@ -233,14 +238,8 @@ class Manager:
             self.nodes.get(parent.directory.currentData() or "", root)
         )
         self.tree.scrollToItem(self.tree.currentItem())
-        self.table = QTableView()
-        self.table.setModel(self.model)
+        self.table = data_table(self.model)
         self.table.setSelectionMode(QTableView.NoSelection)
-        self.table.setShowGrid(False)
-        self.table.setWordWrap(False)
-        self.table.setTextElideMode(Qt.ElideMiddle)
-        self.table.verticalHeader().hide()
-        self.table.verticalHeader().setDefaultSectionSize(DEFAULT.row)
         header = self.table.horizontalHeader()
         header.setSectionResizeMode(0, QHeaderView.Stretch)
         header.setMinimumSectionSize(68)
@@ -253,9 +252,7 @@ class Manager:
         split.setSizes([236, 830])
 
         def button(line, text, callback):
-            b = QPushButton(text)
-            b.setAutoDefault(False)
-            b.clicked.connect(callback)
+            b = btn(text, callback, style="action")
             line.addWidget(b)
             return b
 

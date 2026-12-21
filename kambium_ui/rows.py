@@ -11,7 +11,8 @@ from PySide6.QtWidgets import (
 )
 
 from brand import SCALE, draw
-from kambium_ui import DEFAULT
+
+from .theme import DEFAULT
 
 
 class DocumentRow(QStyledItemDelegate):
@@ -29,7 +30,7 @@ class DocumentRow(QStyledItemDelegate):
         selected = bool(opt.state & QStyle.State_Selected)
         if selected or opt.state & QStyle.State_MouseOver:
             p.setPen(Qt.NoPen)
-            p.setBrush(QColor(DEFAULT.tint if selected else "#f2f5ef"))
+            p.setBrush(QColor(DEFAULT.tint if selected else DEFAULT.hover))
             p.drawRoundedRect(rect, 8, 8)
         x, y = rect.x(), rect.y()
         if self.window.has_hits:
@@ -59,7 +60,7 @@ class DocumentRow(QStyledItemDelegate):
             doc.setDefaultFont(font)
             doc.setDocumentMargin(0)
             doc.setHtml(
-                '<span style="color:#344e43">'
+                f'<span style="color:{DEFAULT.excerpt}">'
                 + self.window.excerpt(index.row())
                 + "</span>"
             )
