@@ -3,6 +3,7 @@
 import http.client
 import json
 import platform
+import re
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -72,7 +73,9 @@ def call(provider, path, data=None, *, token=None, port=None):
             )
         response = conn.getresponse()
         if provider == HERMES and response.status in (401, 403):
-            raise ValueError("Hermes · API_SERVER_KEY prüfen.")
+            raise ValueError(
+                f"Hermes · HTTP {response.status}. Nur den Wert von API_SERVER_KEY aus der .env des laufenden Profils eingeben. Nach Änderungen Gateway neu starten."
+            )
         if response.status != 200:
             raise ValueError(
                 f"{provider} · HTTP {response.status} · Modell und Server prüfen."
@@ -97,6 +100,24 @@ def local_name(name):
     )
 
 
+class ActiveTools(ValueError):
+    def __init__(self, items):
+        groups = [item.get("name") for item in items if item["enabled"]]
+        self.groups = tuple(
+            g
+            for g in groups
+            if isinstance(g, str) and re.fullmatch(r"[A-Za-z0-9_.-]{1,100}", g)
+        )
+        if len(self.groups) != len(groups):
+            self.groups = ()
+        display = ", ".join(self.groups[:8]) or "unbekannte Gruppen"
+        if len(self.groups) > 8:
+            display += f" und {len(groups) - 8} weitere"
+        super().__init__(
+            f"Hermes · aktive Werkzeuge ({len(groups)}) · {display}. Analyse gesperrt. Prüfe das Profil am gewählten Port."
+        )
+
+
 def hermes_tools(port, token):
     reply = call(HERMES, "/v1/toolsets", port=port, token=token)
     items = reply.get("data") if isinstance(reply, dict) else None
@@ -107,11 +128,8 @@ def hermes_tools(port, token):
         raise ValueError(
             "Hermes · Werkzeugstatus unter /v1/toolsets unklar. Hermes-Version und aktives Profil prüfen. Die Analyse bleibt gesperrt."
         )
-    count = sum(item["enabled"] for item in items)
-    if count:
-        raise ValueError(
-            f"Hermes · Werkzeuge aktiv · Anzahl Gruppen {count}. Im aktiven Profil in config.yaml unter platform_toolsets den Eintrag api_server: [] setzen und das Gateway neu starten."
-        )
+    if any(item["enabled"] for item in items):
+        raise ActiveTools(items)
 
 
 def hermes_models(port, token):

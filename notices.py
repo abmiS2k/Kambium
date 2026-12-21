@@ -9,7 +9,7 @@ from sysconfig import get_path
 def collect(destination):
     copytree("licenses", destination)
     copyfile(Path(get_path("stdlib")) / "LICENSE.txt", destination / "Python.txt")
-    for name in ("pypdfium2", "pillow", "tesserocr", "certifi"):
+    for name in ("pypdfium2", "pillow", "tesserocr", "certifi", "PyYAML"):
         dist = distribution(name)
         files = []
         for path in dist.files:
