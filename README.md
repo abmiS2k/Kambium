@@ -4,9 +4,12 @@ Kambium ist eine lokale PDF-Bibliothek für Unterrichtsunterlagen, Normen und ha
 
 [Mac-Version herunterladen](https://github.com/abmiS2k/Kambium-Downloads/releases/latest) · [Handbuch](docs/Handbuch.md) · [Versionen](https://github.com/abmiS2k/Kambium/releases)
 
-## In Entwicklung
+## Neu in 0.18.0
 
-Die Grafik-OCR ergänzt Beschriftungen in Abbildungen auf gemischten PDF-Seiten. PNG und JPEG lassen sich als einzelne Seiten importieren. Ein optionales lokales Bildmodell kann die Abbildungen beschreiben. Für vorhandene Unterlagen steht unter **Analyse → Aufgaben wählen** die Aufgabe **Bilder und Grafiken lesen** bereit.
+- Kambium liest Beschriftungen in eingebetteten Bildern auch auf PDF-Seiten mit digitalem Text. Für bestehende PDFs wähle **Analyse → Gesamte Bibliothek → Aufgaben wählen → Bilder und Grafiken lesen**. Einzelne PNG- und JPEG-Dateien lassen sich ebenfalls importieren.
+- Optional beschreibt ein lokales Bildmodell Abbildungen und Vektorzeichnungen. Es erhält ein Bild der ganzen Seite. Verwende nur vertrauenswürdige lokale Server. Vergleiche KI-Entwürfe mit dem Original.
+- Im Fachrechner kannst du für jede Eingabe und das Ergebnis passende Einheiten wählen. Bei Formeln aus Unterlagen oder Screenshots gib zuerst die in der Quelle verwendeten Einheiten an.
+- Wähle automatisch oder 0 bis 10 Nachkommastellen. Nur die Ausgabe wird gerundet. Ein gerundetes Ergebnis trägt **≈** und den Hinweis **Gerundet**. Exakte Ergebnisse behalten **=**.
 
 ## Neu in 0.17.0
 

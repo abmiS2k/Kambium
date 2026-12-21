@@ -181,3 +181,42 @@ class Workbench(unittest.TestCase):
         self.assertTrue(hasattr(bar, "_glide"))
         QTest.qWait(200)
         self.assertGreater(bar.value(), 0)
+
+    def test_units_rounding(self):
+        w = self.window()
+        w.navigate(5)
+        c = w.calculator
+        c.query.setText("Plattenfläche")
+        c.units["l"].setCurrentText("mm")
+        c.units["b"].setCurrentText("cm")
+        c.inputs["l"].setText("1’250")
+        c.inputs["b"].setText("60")
+        c.precision.setCurrentText("1")
+        self.assertEqual(c.answer.text(), "A ≈ 0,8 m²")
+        self.assertFalse(c.rounding_hint.isHidden())
+        c.precision.setCurrentText("2")
+        self.assertEqual(c.answer.text(), "A = 0,75 m²")
+        self.assertTrue(c.rounding_hint.isHidden())
+        c.units["A"].setCurrentText("cm²")
+        self.assertEqual(c.answer.text(), "A = 7500,00 cm²")
+
+    def test_pdf_units(self):
+        w = self.window()
+        w.navigate(5)
+        c = w.calculator
+        for name, ref, unit in [("l", "m", "mm"), ("b", "m", "cm"), ("A", "m²", "cm²")]:
+            c.references[name].setCurrentText(ref)
+            c.units[name].setCurrentText(unit)
+        c.inputs["l"].setText("1200")
+        c.inputs["b"].setText("50")
+        self.assertEqual(c.answer.text(), "A = 6000 cm²")
+
+    def test_precision(self):
+        from units import convert, display, read_number
+
+        self.assertEqual(display(read_number("-1,005"), 2), ("-1,01", True))
+        self.assertEqual(display(read_number("2,5"), 0), ("3", True))
+        self.assertEqual(display(convert(1, "Zoll", "mm"), 2), ("25,40", False))
+        self.assertEqual(convert(1, "m³", "l"), 1000)
+        with self.assertRaises(ValueError):
+            convert(1, "cm", "cm²")

@@ -5,6 +5,8 @@ import math
 import operator
 import re
 from contextlib import closing
+from decimal import Decimal, localcontext
+from fractions import Fraction
 
 STARTERS = [
     ("Plattenfläche", "A = l * b", "m²", ["Länge (m)", "Breite (m)"]),
@@ -113,21 +115,37 @@ def parse(line):
 
 
 def calculate(node, values):
+    """Evaluate the validated expression with exact unit conversions and bounded powers."""
+
     def run(n):
         if isinstance(n, ast.Constant):
-            return float(n.value)
-        if isinstance(n, ast.Name):
-            return math.pi if n.id == "pi" else float(values[n.id])
-        if isinstance(n, ast.Call):
-            return math.sqrt(run(n.args[0]))
-        if isinstance(n, ast.UnaryOp):
-            return (-1 if isinstance(n.op, ast.USub) else 1) * run(n.operand)
-        return OPS[type(n.op)](run(n.left), run(n.right))
+            result = Fraction(str(n.value))
+        elif isinstance(n, ast.Name):
+            result = (
+                Fraction("3.1415926535897932384626433832795028841971693993751")
+                if n.id == "pi"
+                else Fraction(values[n.id])
+            )
+        elif isinstance(n, ast.Call):
+            arg = run(n.args[0])
+            a, b = math.isqrt(arg.numerator), math.isqrt(arg.denominator)
+            if a * a == arg.numerator and b * b == arg.denominator:
+                result = Fraction(a, b)
+            else:
+                with localcontext() as ctx:
+                    ctx.prec = 55
+                    result = Fraction(
+                        (Decimal(arg.numerator) / Decimal(arg.denominator)).sqrt()
+                    )
+        elif isinstance(n, ast.UnaryOp):
+            result = (-1 if isinstance(n.op, ast.USub) else 1) * run(n.operand)
+        else:
+            result = OPS[type(n.op)](run(n.left), run(n.right))
+        if max(result.numerator.bit_length(), result.denominator.bit_length()) > 2048:
+            raise ValueError
+        return result
 
-    result = run(node)
-    if not math.isfinite(result):
-        raise ValueError
-    return result
+    return run(node)
 
 
 def candidates(text):

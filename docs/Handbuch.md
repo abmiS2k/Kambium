@@ -113,7 +113,7 @@ Gespeicherte Entwürfe lassen sich offline ohne weitere KI durchsuchen. Die Orig
 
 PDFium extrahiert Text und Wortpositionen. Bei grossen Bildflächen, fehlendem Text mit Grafikinhalt oder auffälligen Steuerzeichen nutzt die App eingebettete Tesseract-OCR auf Deutsch und Englisch. Kleine eingebettete Bilder, mehrspaltige Tabellen, getrennte Wörter und Handschrift können unvollständig sein. Bei einem lokalen Bildmodell wird die Seite einschliesslich Anmerkungen als Bild mitgegeben. Bei Ollama ist PDF-Text auf 10 000 Zeichen pro KI-Aufruf begrenzt. Modellantworten können Fehler enthalten. Zahlen und Normziffern am Original prüfen.
 
-Der Ollama-Adapter verwendet 127.0.0.1:11434. Alternativ stehen Apple Intelligence, LM Studio und llama.cpp zur Verfügung. Die lokale Analyse lehnt erkannte Cloud-Modelle ab. Eine externe Analyse wird ausschliesslich über den gesonderten Cloud-Dialog gestartet. Für strikt lokalen Betrieb in Ollama Cloud-Funktionen deaktivieren und das Gerät nach dem Download vom Netz trennen. Kein API-Schlüssel erforderlich. Die Suche nutzt SQLite FTS5 und Wortanfänge. Sie findet auch KI-Entwürfe, die getrennt vom Original angezeigt werden. Semantische Suche, Fachrechner und automatische Überprüfung der Antworten sind noch offen.
+Der Ollama-Adapter verwendet 127.0.0.1:11434. Alternativ stehen Apple Intelligence, LM Studio und llama.cpp zur Verfügung. Die lokale Analyse lehnt erkannte Cloud-Modelle ab. Eine externe Analyse wird ausschliesslich über den gesonderten Cloud-Dialog gestartet. Für strikt lokalen Betrieb in Ollama Cloud-Funktionen deaktivieren und das Gerät nach dem Download vom Netz trennen. Kein API-Schlüssel erforderlich. Die Suche nutzt SQLite FTS5 und Wortanfänge. Sie findet auch KI-Entwürfe, die getrennt vom Original angezeigt werden. Semantische Suche und automatische Überprüfung der Antworten sind noch offen.
 
 ## Datenaustausch v1
 
@@ -193,7 +193,11 @@ Neue PDF-Importe und KI-Entwürfe werden nach Gleichungen durchsucht. Wähle fü
 
 Ziehe ein PNG oder JPEG in den Rechner oder kopiere ein Bild und wähle «Screenshot einfügen». Vergleiche die lokale Texterkennung mit dem Bild, berichtige die Formel und speichere sie. Pro Screenshot wird eine Gleichung gespeichert. Über «Entfernen» löschst du Bild und Formel gemeinsam.
 
-Geeignet sind einzeilige Gleichungen wie `V = l * b * h` mit einer Zielgrösse links und bis zu acht Eingabegrössen rechts. Unterstützt werden die vier Grundrechenarten, Klammern, Quadrat, Kubik, pi und sqrt(). Für Brüche braucht es einen Schrägstrich und bei zusammengesetzten Nennern Klammern. Mehrzeilige Brüche, Tabellen und komplex gesetzte Formeln können fehlen. Kambium rechnet Quellenformeln ohne automatische Einheitenumrechnung. Bei Abweichungen gilt das Original. Die Grundformeln geben Einheiten vor.
+Geeignet sind einzeilige Gleichungen wie `V = l * b * h` mit einer Zielgrösse links und bis zu acht Eingabegrössen rechts. Unterstützt werden die vier Grundrechenarten, Klammern, Quadrat, Kubik, pi und sqrt(). Für Brüche braucht es einen Schrägstrich und bei zusammengesetzten Nennern Klammern. Mehrzeilige Brüche, Tabellen und komplex gesetzte Formeln können fehlen. Bei Abweichungen gilt das Original.
+
+Bei Grundformeln sind die Formeleinheiten vorgegeben. Bei erkannten Formeln stelle sie pro Grösse gemäss Original ein. Beachte dabei fest eingebaute Umrechnungsfaktoren. Lässt du die Einheit leer, rechnet Kambium für diese Grösse direkt mit dem Zahlenwert. Eine automatische Prüfung der Dimensionen einer Quellenformel findet nicht statt.
+
+Wähle die Einheiten deiner Messwerte und die gewünschte Ergebniseinheit. Für die Plattenfläche ergeben 1250 mm mal 60 cm genau 0,75 m² oder 7500 cm². Wählst du eine Nachkommastelle und m², erscheint **≈ 0,8 m²** mit dem Hinweis **Gerundet**. Beim Wechsel zu cm² erscheint **= 7500,0 cm²**. Kambium rundet erst nach der Umrechnung, bei halben Werten weg von null. Automatisch zeigt bis zu zehn Nachkommastellen an.
 
 ## Struktur und Prüfung
 

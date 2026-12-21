@@ -1,3 +1,4 @@
+import base64
 import io
 import json
 import tempfile
@@ -6,6 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pypdfium2 as engine
+import tesserocr
 from PIL import Image, ImageDraw, ImageFont
 
 import pdf_backend as pdf
@@ -105,7 +107,19 @@ class TestGraphics(unittest.TestCase):
             self.root, [self.path], quiet, workers=1, vision=("Ollama", "test")
         )
         self.assertEqual(req.call_count, 2)
-        self.assertTrue(req.call_args.args[1]["images"])
+        # Verify the actual model input contains the readable embedded graphic.
+        data = base64.b64decode(req.call_args.args[1]["images"][0])
+        with (
+            Image.open(io.BytesIO(data)) as page,
+            tesserocr.PyTessBaseAPI(
+                path=str(pdf.DATA), lang="deu+eng", psm=tesserocr.PSM.SPARSE_TEXT
+            ) as api,
+        ):
+            w, h = page.size
+            api.SetImage(
+                page.crop((int(0.12 * w), int(0.36 * h), int(0.66 * w), int(0.47 * h)))
+            )
+            self.assertIn("Schnittbreite 240 mm", api.GetUTF8Text())
         self.assertTrue(search(self.db, "Kreissäge", scope="notes")[2])
         req.side_effect = [{}, {"response": "Zusammenfassung"}]
         analyze(self.root, self.key, "text", number=1, missing=True)
@@ -163,3 +177,13 @@ class TestGraphics(unittest.TestCase):
             self.assertEqual(
                 search(self.db, "Testzeichnung")[2][0]["doc"], digest(drawing)
             )
+
+    def test_line_graph(self):
+        with Sample() as doc:
+            page = doc.new_page()
+            page.content.append(
+                "90 300 m 90 550 l S 90 300 m 430 300 l S 120 300 m 120 420 l S"
+            )
+            doc.save(self.path)
+        with pdf.open(self.path) as doc:
+            self.assertTrue(pdf.Page(doc.get_page(0)).visual)
