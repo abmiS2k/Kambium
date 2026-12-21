@@ -1,9 +1,6 @@
 """In-window settings and confirmations. Keep paths and imported strings as plain text."""
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import (
-    QLineEdit,
-)
 
 from kambium_ui import (
     Field,
@@ -14,9 +11,11 @@ from kambium_ui import (
     btn,
     label,
     named,
+    option,
     panel,
     port_input,
     secret_input,
+    text_input,
 )
 from kambium_ui.files import files
 
@@ -47,7 +46,7 @@ def edit_value(parent, title, hint, text="", choices=None):
         box = Picker()
         box.addItems(choices)
     else:
-        box = QLineEdit(text)
+        box = text_input(text)
         box.selectAll()
     layout.addLayout(Fields(Field(hint, box)))
     ok = actions(dialog, layout, "Speichern")
@@ -85,7 +84,7 @@ def local_models(parent):
     from concurrent.futures import ThreadPoolExecutor
 
     from PySide6.QtCore import QTimer
-    from PySide6.QtWidgets import QCheckBox, QHBoxLayout
+    from PySide6.QtWidgets import QHBoxLayout
 
     from models import (
         APPLE,
@@ -133,8 +132,8 @@ def local_models(parent):
     model.setMinimumContentsLength(18)
     model_field = Field("Modell", model)
     layout.addLayout(Fields(model_field))
-    trust = QCheckBox("Das Modell arbeitet lokal ohne Weiterleitung oder Werkzeuge.")
-    vision = QCheckBox("Seitenbilder an das Bildmodell senden")
+    trust = option("Das Modell arbeitet lokal ohne Weiterleitung oder Werkzeuge.")
+    vision = option("Seitenbilder an das Bildmodell senden")
     names = []
     active = None
     timer = QTimer(dlg)
@@ -315,7 +314,6 @@ def local_models(parent):
 
 
 def codex_setup(parent):
-    from PySide6.QtWidgets import QPushButton
 
     from account import find_cli
 
@@ -328,8 +326,8 @@ def codex_setup(parent):
     location = label("")
     location.setTextInteractionFlags(Qt.TextSelectableByMouse)
     layout.addWidget(location)
-    choose = QPushButton("Installation auswählen …")
-    reset = QPushButton("Automatisch suchen")
+    choose = btn("Installation auswählen …", style="action")
+    reset = btn("Automatisch suchen", style="action")
     layout.addWidget(choose)
     layout.addWidget(reset)
     layout.addWidget(

@@ -6,13 +6,8 @@ from pathlib import Path
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QButtonGroup,
-    QCheckBox,
-    QFrame,
     QGridLayout,
     QHBoxLayout,
-    QLabel,
-    QListWidget,
-    QScrollArea,
     QVBoxLayout,
     QWidget,
 )
@@ -20,8 +15,20 @@ from PySide6.QtWidgets import (
 from analysis_cloud import analyze_cloud
 from analysis_local import analyze
 from batch import rebuild
-from dialogs import label
-from kambium_ui import Picker, Steps, btn, named, page
+from kambium_ui import (
+    Picker,
+    ScrollPage,
+    Steps,
+    btn,
+    caption,
+    card_body,
+    label,
+    named,
+    option,
+    page,
+    records,
+    surface,
+)
 from quality import backfill, transcribe
 
 
@@ -116,7 +123,7 @@ def fmt(n):
     return f"{n:,}".replace(",", "’")
 
 
-class Analysis(QScrollArea):
+class Analysis(ScrollPage):
     def __init__(self, w):
         super().__init__()
         self.w = w
@@ -126,7 +133,7 @@ class Analysis(QScrollArea):
         self.step = 0
         self.scope = 0
         self.revision = None
-        self.w.history = QListWidget()
+        self.w.history = records()
         self.w.history.setWordWrap(True)
         self.w.history.setObjectName("records")
         self.w.history.setParent(self)
@@ -213,10 +220,7 @@ class Analysis(QScrollArea):
         self.box.addLayout(row)
 
     def card(self):
-        frame = named(QFrame(), "card")
-        layout = QVBoxLayout(frame)
-        layout.setContentsMargins(22, 17, 22, 17)
-        layout.setSpacing(11)
+        frame, layout = card_body()
         self.box.addWidget(frame)
         return layout
 
@@ -257,7 +261,7 @@ class Analysis(QScrollArea):
         for row, title in enumerate(
             ("KI-Entwürfe", "Seitenprüfung", "Formelfundstellen")
         ):
-            grid.addWidget(named(QLabel(title), "flowTitle"), row, 0, Qt.AlignTop)
+            grid.addWidget(named(caption(title), "flowTitle"), row, 0, Qt.AlignTop)
             value = label("")
             grid.addWidget(value, row, 1, Qt.AlignTop)
             self.summary.append(value)
@@ -281,7 +285,7 @@ class Analysis(QScrollArea):
         )
         self.choices = QButtonGroup(self.widget_parent)
         for i, ic in enumerate(["file-search", "file-text", "library-big"]):
-            frame = named(QFrame(), "option")
+            frame = surface("option")
             line = QHBoxLayout(frame)
             line.setContentsMargins(8, 9, 18, 9)
             b = btn(
@@ -310,7 +314,7 @@ class Analysis(QScrollArea):
             text.setAttribute(Qt.WA_TransparentForMouseEvents)
             info.addWidget(text)
             line.addLayout(info, 1)
-            mark = QLabel()
+            mark = caption()
             line.addWidget(mark)
             frame.setCursor(Qt.PointingHandCursor)
             frame.mouseReleaseEvent = lambda e, b=b: (
@@ -342,7 +346,7 @@ class Analysis(QScrollArea):
             f.layout().itemAt(2).widget().setText("✓" if selected else "")
 
     def option(self, box, key, text, tip):
-        item = QCheckBox(text)
+        item = option(text)
         item.setChecked(getattr(self, key))
         item.setObjectName("job")
         box.addWidget(item)
@@ -558,20 +562,16 @@ class Analysis(QScrollArea):
             if suggested >= 0:
                 self.picker.setCurrentIndex(suggested)
             box.addWidget(self.picker)
-            self.images = QCheckBox(
-                "Seitenbilder inklusive sichtbarer Notizen mitsenden"
-            )
+            self.images = option("Seitenbilder inklusive sichtbarer Notizen mitsenden")
             box.addWidget(self.images)
-            self.parallel = QCheckBox("Bis zu drei Seiten gleichzeitig analysieren")
+            self.parallel = option("Bis zu drei Seiten gleichzeitig analysieren")
             self.parallel.setChecked(amount > 1)
             self.parallel.setVisible(amount > 1)
             self.parallel.toggled.connect(self.reset_consent)
             box.addWidget(self.parallel)
             self.disclosure = label("")
             box.addWidget(self.disclosure)
-            self.consent = QCheckBox(
-                "Ich darf diese Inhalte übermitteln und stimme zu."
-            )
+            self.consent = option("Ich darf diese Inhalte übermitteln und stimme zu.")
             box.addWidget(self.consent)
             self.picker.currentIndexChanged.connect(self.reset_consent)
             self.images.toggled.connect(self.reset_consent)

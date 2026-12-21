@@ -1,7 +1,8 @@
 """Form building blocks. Layouts propagate height directly to the scrolling page."""
 
-from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QLineEdit, QSpinBox
+from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QLineEdit, QSpinBox, QVBoxLayout
 
+from .controls import number_input, text_input
 from .primitives import label, named
 from .theme import DEFAULT
 
@@ -23,30 +24,34 @@ class Field:
                 part.setVisible(visible)
 
 
-class Fields(QGridLayout):
+class Fields(QVBoxLayout):
     """One flexible field, optionally followed by compact companion fields."""
 
     def __init__(self, *fields):
         super().__init__()
-        self.setHorizontalSpacing(DEFAULT.section_gap)
-        self.setVerticalSpacing(DEFAULT.field_gap)
-        self.setColumnStretch(0, 1)
+        # Qt can shrink a grid row below its styled minimum when the next
+        # row wraps. Keep help text in the outer vertical layout.
+        self.setSpacing(DEFAULT.field_gap)
+        grid = QGridLayout()
+        grid.setHorizontalSpacing(DEFAULT.section_gap)
+        grid.setVerticalSpacing(DEFAULT.field_gap)
+        grid.setColumnStretch(0, 1)
+        self.addLayout(grid)
         for column, field in enumerate(fields):
-            self.addWidget(field.caption, 0, column)
-            self.addWidget(field.control, 1, column)
+            grid.addWidget(field.caption, 0, column)
+            grid.addWidget(field.control, 1, column)
             if field.hint is not None:
-                self.addWidget(field.hint, 2, column)
+                self.addWidget(field.hint)
 
 
 def secret_input(placeholder):
-    control = QLineEdit()
-    control.setPlaceholderText(placeholder)
+    control = text_input(hint=placeholder)
     control.setEchoMode(QLineEdit.Password)
     return control
 
 
 def port_input(value):
-    control = named(QSpinBox(), "portInput")
+    control = named(number_input("Port"), "portInput")
     control.setButtonSymbols(QSpinBox.NoButtons)
     control.setRange(1, 65535)
     control.setValue(value)

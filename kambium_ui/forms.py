@@ -1,6 +1,6 @@
 """Nested forms replace the content of the active workspace, never the OS window."""
 
-from PySide6.QtCore import QEventLoop, Qt
+from PySide6.QtCore import QEvent, QEventLoop, Qt
 from PySide6.QtWidgets import (
     QApplication,
     QFrame,
@@ -14,6 +14,21 @@ from .primitives import btn, label, named
 from .theme import DEFAULT
 
 
+class FormCard(QFrame):
+    """Reserve wrapped text at the actual card width before the page scrolls."""
+
+    def event(self, event):
+        result = super().event(event)
+        if (
+            event.type() in (QEvent.LayoutRequest, QEvent.Resize, QEvent.Show)
+            and self.layout()
+        ):
+            target = self.layout().totalHeightForWidth(self.width())
+            if target > 0 and target != self.minimumHeight():
+                self.setMinimumHeight(target)
+        return result
+
+
 class Form(QScrollArea):
     def __init__(self, parent, title, width=560, *, guide=False):
         super().__init__(parent)
@@ -24,11 +39,13 @@ class Form(QScrollArea):
         sheet = QWidget()
         outer = QVBoxLayout(sheet)
         outer.setContentsMargins(DEFAULT.gutter, 16, DEFAULT.gutter, 16)
-        card = named(QFrame(), "guide" if guide else "form")
+        card = named(
+            FormCard() if width < 800 else QFrame(), "guide" if guide else "form"
+        )
         card.setMaximumWidth(max(640, width + 80) if width < 800 else 1600)
         self.body = QVBoxLayout(card)
-        self.body.setContentsMargins(*((0, 0, 0, 0) if guide else (26, 24, 26, 24)))
-        self.body.setSpacing(12)
+        self.body.setContentsMargins(*((0, 0, 0, 0) if guide else (DEFAULT.inset,) * 4))
+        self.body.setSpacing(DEFAULT.section_gap)
         if not guide:
             self.body.addWidget(named(label(title), "subTitle"))
         outer.addWidget(card, 1 if width >= 800 else 0)

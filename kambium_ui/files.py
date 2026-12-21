@@ -8,13 +8,14 @@ from PySide6.QtWidgets import (
     QFileSystemModel,
     QHBoxLayout,
     QHeaderView,
-    QLineEdit,
     QTreeView,
 )
 
 from pdf_backend import IMAGE_SUFFIXES
 
-from .forms import Form
+from .controls import text_input
+from .fields import Field, Fields
+from .forms import Form, actions
 from .primitives import btn, label, named
 
 
@@ -77,7 +78,7 @@ class FilePage(Form):
         pathbar.addWidget(
             btn("Höher", lambda: self.visit(self.folder.parent), "chevron-up")
         )
-        self.location = QLineEdit()
+        self.location = text_input()
         self.location.setAccessibleName("Ordnerpfad")
         self.location.returnPressed.connect(
             lambda: self.visit(Path(self.location.text()).expanduser())
@@ -100,27 +101,23 @@ class FilePage(Form):
         self.tree.setMinimumHeight(210)
         self.tree.activated.connect(self.open_item)
         self.body.addWidget(self.tree, 1)
-        self.filename = QLineEdit("Bibliothek.kambium")
-        self.filename.setAccessibleName("Dateiname")
-        self.body.addWidget(self.filename)
-        self.filename.setVisible(mode == "save")
+        self.filename = text_input("Bibliothek.kambium")
+        filename_field = Field("Dateiname", self.filename)
+        self.body.addLayout(Fields(filename_field))
+        filename_field.setVisible(mode == "save")
         self.info = named(label(""), "muted")
         self.body.addWidget(self.info)
-        row = QHBoxLayout()
-        self.body.addLayout(row)
-        row.addStretch()
-        row.addWidget(btn("Abbrechen", self.reject))
-        self.go = btn(
+        self.go = actions(
+            self,
+            self.body,
             {
                 "save": "Speichern",
                 "codex": "Auswählen",
                 "folder": "Ordner übernehmen",
                 "open": "Dateien übernehmen",
             }[mode],
-            self.submit,
-            style="primary",
+            submit=self.submit,
         )
-        row.addWidget(self.go)
         self.tree.selectionModel().selectionChanged.connect(self.update_selection)
         initial = (
             Path("/Applications")
