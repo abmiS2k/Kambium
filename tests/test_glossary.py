@@ -171,3 +171,32 @@ class Glossary(unittest.TestCase):
         self.assertEqual(w.query.text(), "MDF")
         remove_entries(self.db, [self.key])
         self.assertFalse([g for g, _ in abbreviations(self.db) if g[0] == "ZP"])
+
+    def test_startup_with_hyphenated_definitions(self):
+        from retrieval import extract_abbreviations
+
+        for sep in (" - ", "- ", " -", "--", "  -  ", " - - "):
+            full = f"Holz{sep}Werkstoff"
+            self.assertEqual(
+                extract_abbreviations(f"{full} (HW)"), {(" ".join(full.split()), "HW")}
+            )
+        # Simulate an existing library before its first abbreviation scan.
+        with self.db:
+            self.db.execute("drop index term_abbreviations")
+            self.db.execute(
+                "update pages set body='Holz - Werkstoff (HW)' where number=1"
+            )
+        for _ in range(2):
+            db = connect(self.root)
+            try:
+                self.assertEqual(
+                    db.execute(
+                        "select count(*) from term_pairs where alias='HW'"
+                    ).fetchone()[0],
+                    1,
+                )
+                self.assertEqual(
+                    db.execute("select count(*) from pages").fetchone()[0], 8
+                )
+            finally:
+                db.close()

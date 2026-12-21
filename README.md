@@ -4,6 +4,12 @@ Kambium ist eine lokale PDF-Bibliothek für Unterrichtsunterlagen, Normen und ha
 
 [Mac-Version herunterladen](https://github.com/abmiS2k/Kambium-Downloads/releases/latest) · [Handbuch](docs/Handbuch.md) · [Versionen](https://github.com/abmiS2k/Kambium/releases)
 
+## Neu in 0.19.1
+
+Behebt den Startabbruch von 0.19.0 beim Einlesen von Abkürzungen mit Bindestrichen und Leerzeichen. Die abgebrochene Indexierung wird beim nächsten Start automatisch wiederholt.
+
+Wenn Kambium sofort wieder schliesst, lade **Kambium.dmg** direkt herunter und ersetze nur die App in «Programme». Die Bibliothek bleibt erhalten. Ein erneuter Import ist nicht nötig.
+
 ## Neu in 0.19.0
 
 - **Abkürzungen** steht neben den Fachbegriffen. Suche nach Kürzel oder Langform. Kambium zeigt die Herkunft an und öffnet die Fundstelle im PDF. Mehrere Bedeutungen bleiben getrennt sichtbar.
