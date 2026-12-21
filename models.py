@@ -12,6 +12,10 @@ OLLAMA = "Ollama"
 APPLE = "Apple Intelligence"
 LM = "LM Studio"
 LLAMA = "llama.cpp"
+HERMES = "Hermes"
+PROVIDERS = (APPLE, LM, LLAMA, OLLAMA, HERMES)
+# Only set by the in-window connection form. Never persisted to settings.
+_hermes_session = None
 PORTS = {LM: 1234, LLAMA: 8080, OLLAMA: 11434}
 SYSTEM = Path(getattr(sys, "_MEIPASS", Path(__file__).parent)) / "KambiumSystemModel"
 
@@ -45,23 +49,41 @@ def apple(prompt=None, topic=False):
     return text
 
 
-def call(provider, path, data=None):
+def call(provider, path, data=None, *, token=None, port=None):
+    headers = {}
+    if provider == HERMES:
+        if not token or not token.isascii() or not token.isprintable():
+            raise ValueError("Hermes · gültigen API_SERVER_KEY eingeben.")
+        headers["Authorization"] = "Bearer " + token
+    else:
+        port = PORTS[provider]
     conn = http.client.HTTPConnection(
-        "127.0.0.1", PORTS[provider], timeout=2 if data is None else 240
+        "127.0.0.1", port, timeout=2 if data is None else 240
     )
     try:
         if data is None:
-            conn.request("GET", path)
+            conn.request("GET", path, headers=headers)
         else:
             conn.request(
-                "POST", path, json.dumps(data), {"Content-Type": "application/json"}
+                "POST",
+                path,
+                json.dumps(data),
+                {"Content-Type": "application/json", **headers},
             )
         response = conn.getresponse()
+        if provider == HERMES and response.status in (401, 403):
+            raise ValueError("Hermes · API_SERVER_KEY prüfen.")
         if response.status != 200:
             raise ValueError(
                 f"{provider} · HTTP {response.status} · Modell und Server prüfen."
             )
         return json.loads(response.read())
+    except (OSError, http.client.HTTPException):
+        if provider == HERMES:
+            raise ValueError(
+                f"Hermes auf 127.0.0.1:{port} nicht erreichbar. Gateway und Port prüfen."
+            ) from None
+        raise
     finally:
         conn.close()
 
@@ -75,7 +97,63 @@ def local_name(name):
     )
 
 
+def hermes_tools(port, token):
+    reply = call(HERMES, "/v1/toolsets", port=port, token=token)
+    items = reply.get("data") if isinstance(reply, dict) else None
+    if not isinstance(items, list) or any(
+        not isinstance(item, dict) or item.get("enabled") is not False for item in items
+    ):
+        raise ValueError(
+            "Hermes meldet aktive oder unbekannte Werkzeuge. Im Analyseprofil platform_toolsets.api_server auf [] setzen und das Gateway neu starten."
+        )
+
+
+def hermes_models(port, token):
+    if not 1 <= port <= 65535:
+        raise ValueError("Hermes · Port von 1 bis 65535 eingeben.")
+    reply = call(HERMES, "/v1/models", port=port, token=token)
+    items = reply.get("data") if isinstance(reply, dict) else None
+    if not isinstance(items, list):
+        raise ValueError("Hermes · ungültige Modellliste.")
+    names = [
+        x["id"]
+        for x in items
+        if isinstance(x, dict)
+        and local_name(x.get("id"))
+        and local_name(x.get("root", x["id"]))
+        and not x.get("remote_host")
+        and not x.get("remote_model")
+    ]
+    if not names:
+        raise ValueError("Hermes · kein lokales Modell gefunden.")
+    hermes_tools(port, token)
+    return names
+
+
+def use_hermes(port, token, model, vision):
+    global _hermes_session
+    _hermes_session = (port, token, model, vision)
+
+
+def disconnect_hermes():
+    global _hermes_session
+    _hermes_session = None
+
+
+def hermes_connection(model):
+    if not _hermes_session or model != _hermes_session[2]:
+        raise ValueError(
+            "Hermes unter Einstellungen → Lokale Modelle für diese Sitzung verbinden."
+        )
+    return _hermes_session
+
+
 def available(provider):
+    if provider == HERMES:
+        if not _hermes_session:
+            return {}
+        port, token, model, vision = _hermes_session
+        return {model: vision} if model in hermes_models(port, token) else {}
     if provider == APPLE:
         apple()
         return {"Systemmodell": False}
@@ -130,6 +208,8 @@ def discover():
 def capabilities(provider, model, request):
     if not local_name(model):
         raise ValueError("Lokales Modell wählen")
+    if provider == HERMES:
+        hermes_connection(model)
     if provider == OLLAMA:
         info = request("show", {"model": model})
         if info.get("remote_host") or info.get("remote_model"):
@@ -165,6 +245,13 @@ def generate(provider, data, request):
     messages.append(
         {"role": "user", "content": content if data.get("images") else data["prompt"]}
     )
+    auth = {}
+    if provider == HERMES:
+        port, token, _, vision = hermes_connection(data["model"])
+        if data.get("images") and not vision:
+            raise ValueError("Hermes · Bildanalyse für dieses Modell nicht aktiviert.")
+        hermes_tools(port, token)
+        auth = dict(port=port, token=token)
     result = call(
         provider,
         "/v1/chat/completions",
@@ -175,5 +262,12 @@ def generate(provider, data, request):
             "max_tokens": data["options"]["num_predict"],
             "stream": False,
         },
+        **auth,
     )
-    return result["choices"][0]["message"]["content"].strip()
+    try:
+        answer = result["choices"][0]["message"]["content"]
+    except (IndexError, TypeError, KeyError):
+        answer = None
+    if not isinstance(answer, str) or not answer.strip():
+        raise ValueError(f"{provider} · keine Textantwort erhalten.")
+    return answer.strip()

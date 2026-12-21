@@ -5,7 +5,7 @@ from PySide6.QtWidgets import (
     QLineEdit,
 )
 
-from kambium_ui import Picker, actions, label, named, panel, segments
+from kambium_ui import Picker, actions, btn, label, named, panel
 from kambium_ui.files import files
 
 
@@ -71,7 +71,22 @@ def confirm_removal(parent, detail, folder=None):
 
 
 def local_models(parent):
-    from models import APPLE, LLAMA, LM, OLLAMA, local_name
+    from concurrent.futures import ThreadPoolExecutor
+
+    from PySide6.QtCore import QTimer
+    from PySide6.QtWidgets import QCheckBox, QHBoxLayout, QSpinBox, QVBoxLayout, QWidget
+
+    from models import (
+        APPLE,
+        HERMES,
+        LLAMA,
+        LM,
+        OLLAMA,
+        PROVIDERS,
+        hermes_models,
+        local_name,
+        use_hermes,
+    )
 
     dlg, layout = panel(parent, "Lokale Modelle", 545)
     layout.addWidget(
@@ -80,17 +95,47 @@ def local_models(parent):
         )
     )
     provider = Picker()
-    provider.addItems([APPLE, LM, LLAMA, OLLAMA])
+    provider.addItems(PROVIDERS)
     model = Picker()
     model.setSizeAdjustPolicy(Picker.AdjustToMinimumContentsLengthWithIcon)
     model.setMinimumContentsLength(18)
     status = label("")
     details = label("")
     layout.addWidget(named(label("Anbieter"), "subtitle"))
-    layout.addWidget(segments(provider))
+    layout.addWidget(provider)
+    gateway = QWidget()
+    options = QVBoxLayout(gateway)
+    options.setContentsMargins(0, 0, 0, 0)
+    options.addWidget(
+        label("Hermes Agent · 127.0.0.1 · Schlüssel nur für diese Sitzung")
+    )
+    line = QHBoxLayout()
+    port = QSpinBox()
+    port.setRange(1, 65535)
+    port.setValue(int(parent.settings.value("hermes/port", 8642)))
+    port.setAccessibleName("Hermes Port")
+    key = QLineEdit()
+    key.setPlaceholderText("API_SERVER_KEY")
+    key.setEchoMode(QLineEdit.Password)
+    key.setAccessibleName("Hermes API_SERVER_KEY")
+    check = btn("Verbinden", lambda: connect_hermes(), style="action")
+    line.addWidget(port)
+    line.addWidget(key, 1)
+    line.addWidget(check)
+    options.addLayout(line)
+    layout.addWidget(gateway)
+    trust = QCheckBox("Lokales Modell ohne Cloud-Weiterleitung und Werkzeuge")
+    vision = QCheckBox("Bildmodell · auch Seitenbilder übergeben")
+    names = []
+    active = None
+    timer = QTimer(dlg)
+    timer.setInterval(80)
+    pool = ThreadPoolExecutor(max_workers=1)
     layout.addWidget(named(label("Modell"), "subtitle"))
     layout.addWidget(model)
-    layout.addWidget(named(status, "subtitle"))
+    layout.addWidget(trust)
+    layout.addWidget(vision)
+    layout.addWidget(named(status, "muted"))
     layout.addWidget(named(details, "muted"))
     layout.addWidget(
         label(
@@ -99,9 +144,53 @@ def local_models(parent):
     )
     select = actions(dlg, layout, "Modell verwenden")
 
+    def invalidate():
+        names.clear()
+        trust.setChecked(False)
+        vision.setChecked(False)
+        if provider.currentText() == HERMES:
+            model.clear()
+            state()
+
+    def connect_hermes():
+        nonlocal active
+        invalidate()
+        gateway.setEnabled(False)
+        provider.setEnabled(False)
+        status.setText("Hermes wird geprüft …")
+        active = pool.submit(hermes_models, port.value(), key.text().strip())
+        timer.start()
+
+    def ready():
+        nonlocal active
+        if not active.done():
+            return
+        timer.stop()
+        gateway.setEnabled(True)
+        provider.setEnabled(True)
+        try:
+            names.extend(active.result())
+        except ValueError as exc:
+            status.setText(str(exc))
+        else:
+            model.addItems(names)
+            if parent.local_provider == HERMES and parent.local_model in names:
+                model.setCurrentText(parent.local_model)
+            state()
+        finally:
+            active = None
+
     def state():
         name = model.currentText()
         host = provider.currentText()
+        if host == HERMES:
+            select.setEnabled(name in names and trust.isChecked())
+            status.setText(
+                "Verbunden · Hermes kann Sitzungen speichern."
+                if name in names
+                else "Gib den lokalen Schlüssel ein und klicke auf «Verbinden»."
+            )
+            return
         known = parent.available_models.get(host, {})
         select.setEnabled(local_name(name) and (name in known or host == OLLAMA))
         if name in known:
@@ -122,6 +211,9 @@ def local_models(parent):
             )
 
     def change(host):
+        for widget in (gateway, trust, vision):
+            widget.setVisible(host == HERMES)
+        invalidate()
         model.clear()
         model.setEditable(host == OLLAMA)
         model.addItems(sorted(parent.available_models.get(host, {})))
@@ -131,6 +223,7 @@ def local_models(parent):
             model.setCurrentText(parent.local_model)
         details.setText(
             {
+                HERMES: "Nur den Schlüssel des eigenen Hermes-Gateways eingeben. Kambium kann das Ziel hinter dem Gateway nicht selbst prüfen.",
                 APPLE: "Ab macOS 26 mit aktivierter Apple Intelligence und verfügbarem Systemmodell.",
                 LM: "In LM Studio unter Developer den lokalen Server auf Port 1234 starten. Bereits installierte Modelle können bei Auswahl geladen werden.",
                 LLAMA: "llama-server mit einem lokalen Modell auf Port 8080 starten.",
@@ -139,16 +232,38 @@ def local_models(parent):
         )
         state()
 
-    model.currentTextChanged.connect(state)
+    timer.timeout.connect(ready)
+    key.textChanged.connect(invalidate)
+    port.valueChanged.connect(invalidate)
+    trust.toggled.connect(state)
+
+    def model_changed():
+        trust.setChecked(False)
+        vision.setChecked(False)
+        state()
+
+    model.currentTextChanged.connect(model_changed)
     provider.currentTextChanged.connect(change)
     initial = (
         parent.local_provider
-        if parent.available_models.get(parent.local_provider)
+        if parent.local_provider == HERMES
+        or parent.available_models.get(parent.local_provider)
         else next((p for p, m in parent.available_models.items() if m), APPLE)
     )
     provider.setCurrentText(initial)
     change(initial)
-    if dlg.exec() and select.isEnabled():
+    accepted = dlg.exec()
+    timer.stop()
+    pool.shutdown(wait=False, cancel_futures=True)
+    if accepted and select.isEnabled():
+        if provider.currentText() == HERMES:
+            use_hermes(
+                port.value(),
+                key.text().strip(),
+                model.currentText(),
+                vision.isChecked(),
+            )
+            parent.settings.setValue("hermes/port", port.value())
         return provider.currentText(), model.currentText().strip()
 
 
