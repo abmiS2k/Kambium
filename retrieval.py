@@ -143,7 +143,7 @@ def extract_abbreviations(text):
                     continue
                 parts = [
                     p
-                    for p in re.split(r"[ -]", full)
+                    for p in re.split(r"[ -]+", full)
                     if p.lower() not in {"für", "und", "der", "des", "of", "and", "for"}
                 ]
                 if not parts or parts[0] != words[start].split("-")[0]:
