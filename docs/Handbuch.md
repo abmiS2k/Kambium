@@ -193,6 +193,8 @@ Neue PDF-Importe und KI-Entwürfe werden nach Gleichungen durchsucht. Wähle fü
 
 Ziehe ein PNG oder JPEG in den Rechner oder kopiere ein Bild und wähle «Screenshot einfügen». Vergleiche die lokale Texterkennung mit dem Bild, berichtige die Formel und speichere sie. Pro Screenshot wird eine Gleichung gespeichert. Über «Entfernen» löschst du Bild und Formel gemeinsam.
 
+Die automatische Erkennung prüft Formelzeichen, Kürzel und bekannte Grössen wie Länge, Zeit und Masse. Wortlisten wie «A = Attraktiv / Akzeptabel / Aktiv» werden beim Öffnen auch aus dem alten Formelindex entfernt. PDFs, Analysen und bestätigte Screenshots bleiben erhalten. Ungewöhnliche Variablennamen können fehlen.
+
 Geeignet sind einzeilige Gleichungen wie `V = l * b * h` mit einer Zielgrösse links und bis zu acht Eingabegrössen rechts. Unterstützt werden die vier Grundrechenarten, Klammern, Quadrat, Kubik, pi und sqrt(). Für Brüche braucht es einen Schrägstrich und bei zusammengesetzten Nennern Klammern. Mehrzeilige Brüche, Tabellen und komplex gesetzte Formeln können fehlen. Bei Abweichungen gilt das Original.
 
 Bei Grundformeln sind die Formeleinheiten vorgegeben. Bei erkannten Formeln stelle sie pro Grösse gemäss Original ein. Beachte dabei fest eingebaute Umrechnungsfaktoren. Lässt du die Einheit leer, rechnet Kambium für diese Grösse direkt mit dem Zahlenwert. Eine automatische Prüfung der Dimensionen einer Quellenformel findet nicht statt.

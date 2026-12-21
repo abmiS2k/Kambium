@@ -49,6 +49,27 @@ class Math(unittest.TestCase):
         with self.assertRaises(ZeroDivisionError):
             calculate(parse("d = l/b")[1], dict(l=1, b=0))
 
+    def test_mathematical_candidates(self):
+        for line in (
+            "A = Attraktiv / Akzeptabel / Aktiv",
+            "A = Akzeptiert / Attraktiv / Aktiv",
+            "y = llx + Ay",
+            "Um = W / m2K",
+            "v = m / s",
+            "A = Aktiv",
+            "Name = Vorname + Nachname",
+            "A = -abc",
+        ):
+            self.assertEqual(list(candidates(line)), [], line)
+        for line in [row[1] for row in STARTERS] + [
+            "GP = SAZ - FAZ",
+            "Vorgabezeit = Rüstzeit + Ausführungszeit",
+            "F = m * a",
+            "A = π * r²",
+            "F = x1 + x2",
+        ]:
+            self.assertTrue(list(candidates(line)), line)
+
     def test_notes(self):
         self.assertEqual(
             plain_notes("## **Holz**\n* *Text*\nA = l * b * h\n**Thema:** Holz"),
@@ -220,3 +241,28 @@ class Workbench(unittest.TestCase):
         self.assertEqual(convert(1, "m³", "l"), 1000)
         with self.assertRaises(ValueError):
             convert(1, "cm", "cm²")
+
+    def test_old_index_and_scope(self):
+        with self.db:
+            self.db.execute("drop table formula_migrations")
+            self.db.execute(
+                "insert into equations values(?,1,'A = Attraktiv / Akzeptabel / Aktiv','PDF')",
+                (self.key,),
+            )
+            self.db.execute(
+                "insert into equations values(?,1,'A = Akzeptiert / Attraktiv / Aktiv','KI-Vorschlag')",
+                (self.key,),
+            )
+            self.db.execute("update pages set notes='Test',model='test' where number=1")
+        w = self.window()
+        self.assertEqual(
+            [r[0] for r in w.db.execute("select formula from equations")], ["A = l * b"]
+        )
+        self.assertTrue(w.read_analysis.isVisible())
+        self.assertGreaterEqual(w.read_analysis.x() - w.source.geometry().right(), 12)
+        w.navigate(2)
+        w.flow.choices.button(0).click()
+        self.assertEqual(w.flow.summary[2].text(), "0")
+        w.flow.choices.button(1).click()
+        self.assertEqual(w.flow.summary[2].text(), "1")
+        self.assertIn("1 offen", w.flow.summary[0].text())

@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (
     QButtonGroup,
     QCheckBox,
     QFrame,
+    QGridLayout,
     QHBoxLayout,
     QLabel,
     QListWidget,
@@ -250,9 +251,29 @@ class Analysis(QScrollArea):
             (key, number),
         ).fetchone()[0]
         return (
-            f"KI-Entwürfe   {fmt(ready)} vorhanden · {fmt(total - ready)} offen     /     Formelfundstellen   {fmt(formulas)}\n"
-            f"Seitenprüfung   {fmt(checked)} quittiert · {fmt(open_count)} mit offenem Hinweis · {fmt(inspected - checked - open_count)} unauffällig · {fmt(total - inspected)} ausstehend"
+            f"{fmt(ready)} vorhanden  ·  {fmt(total - ready)} offen",
+            f"{fmt(checked)} quittiert  ·  {fmt(open_count)} mit Hinweis  ·  {fmt(inspected - checked - open_count)} unauffällig  ·  {fmt(total - inspected)} ausstehend",
+            fmt(formulas),
         )
+
+    def status_grid(self, box):
+        grid = QGridLayout()
+        grid.setHorizontalSpacing(24)
+        grid.setVerticalSpacing(8)
+        grid.setColumnStretch(1, 1)
+        self.summary = []
+        for row, title in enumerate(
+            ("KI-Entwürfe", "Seitenprüfung", "Formelfundstellen")
+        ):
+            grid.addWidget(named(QLabel(title), "flowTitle"), row, 0, Qt.AlignTop)
+            value = label("")
+            grid.addWidget(value, row, 1, Qt.AlignTop)
+            self.summary.append(value)
+        box.addLayout(grid)
+
+    def update_summary(self, key, number):
+        for field, value in zip(self.summary, self.overview(key, number), strict=True):
+            field.setText(value)
 
     def extent(self):
         if not self.pages:
@@ -266,8 +287,6 @@ class Analysis(QScrollArea):
             "Was möchtest du bearbeiten?",
             "Die Suche funktioniert bereits ohne Analyse. Hier kannst du Inhalte ergänzen oder prüfen.",
         )
-        self.summary = named(label(""), "flowTitle")
-        self.card().addWidget(self.summary)
         self.choices = QButtonGroup(self.widget_parent)
         for i, ic in enumerate(["file-search", "file-text", "library-big"]):
             frame = named(QFrame(), "option")
@@ -306,6 +325,7 @@ class Analysis(QScrollArea):
                 b.click() if e.button() == Qt.LeftButton else None
             )
             self.box.addWidget(frame)
+        self.status_grid(self.card())
         self.choose(self.scope)
         self.footer("Aufgaben wählen   →", lambda: self.show_step(1))
 
@@ -317,11 +337,9 @@ class Analysis(QScrollArea):
         if i != self.scope:
             self.setup()
         self.scope = i
-        self.summary.setText(
-            self.overview(
-                self.current["doc"] if i != 2 else None,
-                self.current["number"] if i == 0 else None,
-            )
+        self.update_summary(
+            self.current["doc"] if i != 2 else None,
+            self.current["number"] if i == 0 else None,
         )
         for b in self.choices.buttons():
             f = b.parentWidget()
@@ -649,7 +667,8 @@ class Analysis(QScrollArea):
     def result(self):
         self.heading("Ergebnis", self.details[self.scope])
         box = self.card()
-        box.addWidget(named(label(self.overview(self.key, self.number)), "flowTitle"))
+        self.status_grid(box)
+        self.update_summary(self.key, self.number)
         box.addWidget(label(self.message))
         if self.scope == 2:
             box.addWidget(
