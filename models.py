@@ -101,10 +101,16 @@ def hermes_tools(port, token):
     reply = call(HERMES, "/v1/toolsets", port=port, token=token)
     items = reply.get("data") if isinstance(reply, dict) else None
     if not isinstance(items, list) or any(
-        not isinstance(item, dict) or item.get("enabled") is not False for item in items
+        not isinstance(item, dict) or type(item.get("enabled")) is not bool
+        for item in items
     ):
         raise ValueError(
-            "Hermes meldet aktive oder unbekannte Werkzeuge. Im Analyseprofil platform_toolsets.api_server auf [] setzen und das Gateway neu starten."
+            "Hermes · Werkzeugstatus unter /v1/toolsets unklar. Hermes-Version und aktives Profil prüfen. Die Analyse bleibt gesperrt."
+        )
+    count = sum(item["enabled"] for item in items)
+    if count:
+        raise ValueError(
+            f"Hermes · Werkzeuge aktiv · Anzahl Gruppen {count}. Im aktiven Profil in config.yaml unter platform_toolsets den Eintrag api_server: [] setzen und das Gateway neu starten."
         )
 
 

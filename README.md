@@ -6,6 +6,10 @@ Kambium ist eine lokale PDF-Bibliothek für Unterrichtsunterlagen, Normen und ha
 
 [Design und Komponenten](docs/Komponenten.md) · [Entwicklung und Freigabe](CONTRIBUTING.md)
 
+## In Entwicklung
+
+Hermes kann den lokalen Schlüssel auf Wunsch pro Port im macOS-Schlüsselbund speichern. [Einrichtung und Entfernen](docs/Handbuch.md#hermes-einrichten)
+
 ## Neu in 0.22.0
 
 - Alle sieben Hauptansichten verwenden die gemeinsame Kambium-Oberfläche. Suche, Tabellen, Formulare und Auswahllisten folgen denselben Gestaltungsregeln.

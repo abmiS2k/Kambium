@@ -86,6 +86,7 @@ def local_models(parent):
     from PySide6.QtCore import QTimer
     from PySide6.QtWidgets import QHBoxLayout
 
+    import hermes_keychain as vault
     from models import (
         APPLE,
         HERMES,
@@ -117,7 +118,7 @@ def local_models(parent):
     credentials = Field(
         "Lokaler Schlüssel",
         key,
-        "Nur für diese Sitzung. Kambium verbindet sich mit 127.0.0.1 auf diesem Mac.",
+        "Kambium verbindet sich mit 127.0.0.1 auf diesem Mac.",
     )
     layout.addLayout(Fields(credentials))
     connected = named(label(""), "flowTitle")
@@ -134,6 +135,31 @@ def local_models(parent):
     layout.addLayout(Fields(model_field))
     trust = option("Das Modell arbeitet lokal ohne Weiterleitung oder Werkzeuge.")
     vision = option("Seitenbilder an das Bildmodell senden")
+    remember = option("Schlüssel im macOS-Schlüsselbund speichern")
+    forget = btn(
+        "Gespeicherten Schlüssel entfernen", lambda: forget_key(), style="action"
+    )
+    layout.addWidget(forget)
+    token = None
+
+    def marker():
+        return f"hermes/keychain/{port.value()}"
+
+    def saved():
+        return vault.available() and parent.settings.value(marker(), "") == "yes"
+
+    def forget_key():
+        try:
+            vault.delete(port.value())
+        except ValueError as exc:
+            error.setText(str(exc))
+            error.show()
+            return
+        parent.settings.remove(marker())
+        key.clear()
+        remember.setChecked(False)
+        invalidate()
+
     names = []
     active = None
     timer = QTimer(dlg)
@@ -142,7 +168,7 @@ def local_models(parent):
     status = named(label(""), "muted")
     details = named(label(""), "muted")
     error = named(label(""), "formError")
-    for widget in (trust, vision, status, details, error):
+    for widget in (trust, vision, remember, status, details, error):
         layout.addWidget(widget)
     select = actions(dlg, layout, "Modell verwenden", submit=lambda: submit())
 
@@ -152,6 +178,21 @@ def local_models(parent):
         if provider.currentText() == HERMES and not names:
             connect_hermes()
         else:
+            if (
+                provider.currentText() == HERMES
+                and remember.isChecked()
+                and key.text().strip()
+            ):
+                try:
+                    vault.save(port.value(), token)
+                except ValueError as exc:
+                    error.setText(
+                        str(exc)
+                        + " Zum Fortfahren ohne Speichern das Häkchen entfernen."
+                    )
+                    error.show()
+                    return
+                parent.settings.setValue(marker(), "yes")
             dlg.accept()
 
     def edit_connection():
@@ -166,6 +207,21 @@ def local_models(parent):
         intro.setVisible(not hermes)
         port_field.setVisible(first)
         credentials.setVisible(first)
+        stored = first and saved()
+        forget.setVisible(stored)
+        key.setPlaceholderText(
+            "Aus Schlüsselbund · zum Ersetzen neu eingeben"
+            if stored
+            else "API_SERVER_KEY"
+        )
+        remember.setVisible(
+            hermes and not first and vault.available() and bool(key.text().strip())
+        )
+        remember.setText(
+            "Gespeicherten Schlüssel ersetzen"
+            if hermes and saved()
+            else "Schlüssel im macOS-Schlüsselbund speichern"
+        )
         for widget in (connected, edit, trust, vision):
             widget.setVisible(hermes and not first)
         model_field.setVisible(not first)
@@ -175,6 +231,9 @@ def local_models(parent):
         select.setText("Verbinden" if first else "Modell verwenden")
 
     def invalidate():
+        nonlocal token
+        token = None
+        remember.setChecked(False)
         names.clear()
         trust.setChecked(False)
         vision.setChecked(False)
@@ -183,15 +242,23 @@ def local_models(parent):
             state()
 
     def connect_hermes():
-        nonlocal active
+        nonlocal active, token
         invalidate()
+        try:
+            token = key.text().strip() or vault.read(port.value())
+        except ValueError as exc:
+            error.setText(str(exc))
+            error.show()
+            key.setFocus()
+            return
+        forget.setEnabled(False)
         select.setEnabled(False)
         select.setText("Verbindung wird geprüft …")
         port.setEnabled(False)
         key.setEnabled(False)
         provider.setEnabled(False)
         status.hide()
-        active = pool.submit(hermes_models, port.value(), key.text().strip())
+        active = pool.submit(hermes_models, port.value(), token)
         timer.start()
 
     def ready():
@@ -199,6 +266,7 @@ def local_models(parent):
         if not active.done():
             return
         timer.stop()
+        forget.setEnabled(True)
         port.setEnabled(True)
         key.setEnabled(True)
         provider.setEnabled(True)
@@ -226,7 +294,7 @@ def local_models(parent):
             select.setEnabled(
                 (name in names and trust.isChecked())
                 if names
-                else bool(key.text().strip())
+                else (bool(key.text().strip()) or saved())
             )
             return
         known = parent.available_models.get(host, {})
@@ -305,7 +373,7 @@ def local_models(parent):
         if provider.currentText() == HERMES:
             use_hermes(
                 port.value(),
-                key.text().strip(),
+                token,
                 model.currentText(),
                 vision.isChecked(),
             )
