@@ -3,6 +3,7 @@
 import http.client
 import json
 import platform
+import re
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -72,7 +73,9 @@ def call(provider, path, data=None, *, token=None, port=None):
             )
         response = conn.getresponse()
         if provider == HERMES and response.status in (401, 403):
-            raise ValueError("Hermes · API_SERVER_KEY prüfen.")
+            raise ValueError(
+                f"Hermes · HTTP {response.status}. Nur den Wert von API_SERVER_KEY aus der .env des laufenden Profils eingeben. Nach Änderungen Gateway neu starten."
+            )
         if response.status != 200:
             raise ValueError(
                 f"{provider} · HTTP {response.status} · Modell und Server prüfen."
@@ -97,15 +100,36 @@ def local_name(name):
     )
 
 
+class ActiveTools(ValueError):
+    def __init__(self, items):
+        groups = [item.get("name") for item in items if item["enabled"]]
+        self.groups = tuple(
+            g
+            for g in groups
+            if isinstance(g, str) and re.fullmatch(r"[A-Za-z0-9_.-]{1,100}", g)
+        )
+        if len(self.groups) != len(groups):
+            self.groups = ()
+        display = ", ".join(self.groups[:8]) or "unbekannte Gruppen"
+        if len(self.groups) > 8:
+            display += f" und {len(groups) - 8} weitere"
+        super().__init__(
+            f"Hermes · aktive Werkzeuge ({len(groups)}) · {display}. Analyse gesperrt. Prüfe das Profil am gewählten Port."
+        )
+
+
 def hermes_tools(port, token):
     reply = call(HERMES, "/v1/toolsets", port=port, token=token)
     items = reply.get("data") if isinstance(reply, dict) else None
     if not isinstance(items, list) or any(
-        not isinstance(item, dict) or item.get("enabled") is not False for item in items
+        not isinstance(item, dict) or type(item.get("enabled")) is not bool
+        for item in items
     ):
         raise ValueError(
-            "Hermes meldet aktive oder unbekannte Werkzeuge. Im Analyseprofil platform_toolsets.api_server auf [] setzen und das Gateway neu starten."
+            "Hermes · Werkzeugstatus unter /v1/toolsets unklar. Hermes-Version und aktives Profil prüfen. Die Analyse bleibt gesperrt."
         )
+    if any(item["enabled"] for item in items):
+        raise ActiveTools(items)
 
 
 def hermes_models(port, token):

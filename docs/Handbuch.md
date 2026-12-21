@@ -231,6 +231,23 @@ Beim Import sucht Kambium auch auf Seiten mit digitalem Text nach Beschriftungen
 
 1. Stelle im Hermes-Analyseprofil ein lokales Modell ohne Cloud-Fallback ein. Deaktiviere auch MCP-Server und externe Erweiterungen. Ergänze in der vorhandenen `config.yaml` unter `platform_toolsets` den Eintrag `api_server: []`. Andere Einträge kannst du belassen.
 2. Aktiviere im selben Profil in `.env` die Option `API_SERVER_ENABLED=true` und setze einen eigenen starken `API_SERVER_KEY`. Belasse die Bindung auf `127.0.0.1`. Starte das Gateway mit `hermes gateway` oder starte den laufenden Dienst neu.
-3. Wähle in Kambium **Einstellungen → Lokales Modell → Hermes**, gib den lokalen Schlüssel ein und klicke auf **Verbinden**. Wähle das Modell, bestätige die lokale Verarbeitung und aktiviere die Bildoption nur für ein Bildmodell. Nach einem Neustart erneut verbinden.
+3. Wähle in Kambium **Einstellungen → Lokales Modell → Hermes**, gib den lokalen Schlüssel ein und klicke auf **Verbinden**. Wähle das Modell, bestätige die lokale Verarbeitung und aktiviere die Bildoption nur für ein Bildmodell. Aktiviere bei Bedarf **Schlüssel im macOS-Schlüsselbund speichern** und bestätige mit **Modell verwenden**. Ohne Häkchen gilt die Eingabe nur für die Sitzung.
+
+Nach dem Neustart bei demselben Port das Feld leer lassen und **Verbinden** wählen. macOS kann die Freigabe des Schlüsselbunds anfordern. Die Modell- und Werkzeugprüfung bleibt aktiv. Zum Wechseln den neuen Schlüssel eingeben und nach erfolgreicher Prüfung **Gespeicherten Schlüssel ersetzen** auswählen. **Gespeicherten Schlüssel entfernen** löscht den Eintrag für diesen Port sofort. Eine bereits verbundene Sitzung bleibt bis zum Beenden oder Anbieterwechsel aktiv.
+
+#### Wenn Hermes trotz leerer Werkzeugliste mobile_device meldet
+
+Das Mobile-Plugin kann auf der API aktiv sein, bis Hermes es als bereits angeboten kennt. Bei genau dieser Gruppe erscheint **Mobile-Plugin für die API deaktivieren …**. Wähle diese Aktion nur für das Standardprofil unter `~/.hermes/config.yaml`. Nach Bestätigung legt Kambium dort eine private Sicherung `config.kambium-….bak` an und ergänzt `mobile_device` in der Liste `known_plugin_toolsets.api_server`. Bereits vorhandene Einträge bleiben bestehen. Die Datei kann Zugangsdaten enthalten. Bewahre die Sicherung privat auf. Zum Rückgängigmachen bei gestopptem Gateway die Sicherung anstelle von config.yaml verwenden, sofern keine späteren Änderungen verloren gehen.
+
+Bei einem anderen Profil den folgenden Eintrag dort von Hand ergänzen. Bestehende Abschnitte zusammenführen. Die übrigen Plattformen beibehalten.
+
+```yaml
+platform_toolsets:
+  api_server: []
+known_plugin_toolsets:
+  api_server: [mobile_device]
+```
+
+Danach das laufende Gateway neu starten und in Kambium **Verbinden** wählen. Bei einem Dienst `hermes gateway restart` verwenden, bei manuellem Start im Terminal mit Ctrl+C beenden und `hermes gateway` erneut starten. HTTP 401 bedeutet, dass der Zugriff abgewiesen wurde. Im Schlüsselfeld nur den Wert nach dem Gleichheitszeichen aus der aktiven .env einfügen.
 
 Kambium fragt die Modellliste und die Werkzeugkonfiguration ab. Die Hermes-Version muss `/v1/models`, `/v1/toolsets` und `/v1/chat/completions` unterstützen. Bei gemeldeten aktiven Werkzeugen blockiert Kambium die Analyse. Die Modellliste kann einen Agentennamen wie `hermes-agent` enthalten. Kambium kann den tatsächlichen Anbieter hinter einem solchen Namen nicht überprüfen. [Hermes-Dokumentation](https://github.com/NousResearch/hermes-agent/blob/main/apps/docs/content/en/user-guide/features/api-server.md)
