@@ -126,3 +126,48 @@ class Glossary(unittest.TestCase):
         self.assertIn("schubkasten", w.mark_words)
         w.synonyms.setChecked(False)
         self.assertEqual(w.matches[self.key], [2, 5])
+
+    def test_abbreviations(self):
+        from retrieval import abbreviations, extract_abbreviations
+
+        self.assertEqual(
+            extract_abbreviations(
+                "FAZ = Frühester Anfangszeitpunkt\nGesamtpuffer (GP)\nDie persönliche Schutzausrüstung (PS)\nBSH (Brettschichtholz)\nGP = SAZ - FAZ\nA = Attraktiv / Aktiv\nOberfläche (PDF)"
+            ),
+            {
+                ("Frühester Anfangszeitpunkt", "FAZ"),
+                ("Gesamtpuffer", "GP"),
+                ("persönliche Schutzausrüstung", "PS"),
+                ("Brettschichtholz", "BSH"),
+            },
+        )
+        with self.db:
+            self.db.execute("update pages set body='ZP = Zeitpuffer' where number=6")
+            self.db.execute(
+                "update pages set body='ZP = Zwischenprüfung' where number=7"
+            )
+            self.db.execute("drop index term_abbreviations")
+        legacy = connect(self.root)
+        legacy.close()
+        self.assertEqual(len([g for g, _ in abbreviations(self.db) if g[0] == "ZP"]), 2)
+        self.assertEqual(self.numbers("ZP"), [6, 7])
+        self.assertFalse(self.numbers("SIA"))
+        app = QApplication.instance() or QApplication([])
+        w = Window(self.root)
+        self.addCleanup(w.close)
+        w.show()
+        w.links[6].click()
+        app.processEvents()
+        d = w.abbreviations
+        d.term_query.setText("zeitpuffer")
+        self.assertEqual(d.term_title.text(), "ZP")
+        self.assertIn("Technik.pdf · S. 6", d.citations[0].text())
+        d.citations[0].click()
+        self.assertEqual(w.row["number"], 6)
+        w.navigate(6)
+        d.term_query.setText("mdf")
+        self.assertIn("Mitteldichte Faserplatte", d.term_alias.text())
+        d.term_go.click()
+        self.assertEqual(w.query.text(), "MDF")
+        remove_entries(self.db, [self.key])
+        self.assertFalse([g for g, _ in abbreviations(self.db) if g[0] == "ZP"])

@@ -277,6 +277,7 @@ class Window(Workspace, Organizer, QMainWindow):
         main.setSpacing(0)
         title = QHBoxLayout()
         title.setContentsMargins(18, 11, 18, 11)
+        title.setSpacing(12)
         main.addLayout(title)
         self.filename = named(QLabel(), "filename")
         self.filename.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
@@ -395,7 +396,9 @@ class Window(Workspace, Organizer, QMainWindow):
         ).fetchone()
         self.count.setText(f"{docs:,} PDFs".replace(",", "’"))
         self.stats.setText(
-            f"{pages:,} Seiten    ·    Kambium {VERSION}    ".replace(",", "’")
+            f"{pages:,} {'Seite' if pages == 1 else 'Seiten'}    ·    Kambium {VERSION}    ".replace(
+                ",", "’"
+            )
         )
         old = self.docs.currentData()
         self.docs.blockSignals(True)

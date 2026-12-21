@@ -187,11 +187,19 @@ Mit **⌘F** springst du ins Suchfeld. Die Suche aktualisiert sich beim Tippen. 
 
 Links kannst du die Bibliothek filtern und zwischen Unterlagen und Normen umschalten. Über **Filter** grenzt du die Seiten nach Prüfstatus ein. Unter **Hinweise zur Seite** vergleichst du eine Ergänzung mit dem Original. **Vollansicht** blendet die Seitenleiste aus. Mit **Esc** kehrst du zurück.
 
+## Abkürzungen
+
+Wähle **Abkürzungen** und tippe ein Kürzel wie MDF oder einen Teil der Langform wie Faserplatte. Rechts siehst du die Bedeutung und die Anzahl der Seiten mit dem Kürzel oder einer Bezeichnung. Bei mehrdeutigen Kürzeln kann die Zahl auch andere Bedeutungen einschliessen. **In Unterlagen suchen** behält die aktuellen Filter bei.
+
+Der Grundwortschatz umfasst unter anderem Holzwerkstoffe, Arbeitssicherheit und Terminplanung. Kambium übernimmt zusätzlich ausdrückliche Definitionen wie «FAZ = Frühester Anfangszeitpunkt» oder «Gesamtpuffer (GP)» aus dem PDF-Text und der OCR. Die Erkennung kann Einträge übersehen oder falsch zuordnen. Prüfe die automatisch erkannten Einträge anhand der bis zu drei verlinkten Fundstellen pro Bedeutung. Ein Klick setzt die Suchfilter zurück und öffnet die Originalseite. Beim Entfernen eines PDFs verschwinden die zugehörigen Nachweise.
+
 ## Fachrechner
 
 Neue PDF-Importe und KI-Entwürfe werden nach Gleichungen durchsucht. Wähle für ältere Bestände **Analyse → Gesamte Bibliothek → Aufgaben wählen → Formeln erfassen**. Für die rein lokale Erfassung schaltest du «Inhalte erschliessen» aus. Bei schlecht lesbaren Seiten kann ein Bildmodell helfen. Der Rechner sortiert PDF-Fundstellen und Screenshots vor KI-Vorschlägen und Grundformeln. Über «Originalseite öffnen» kannst du Schreibweise und Einheiten prüfen.
 
 Ziehe ein PNG oder JPEG in den Rechner oder kopiere ein Bild und wähle «Screenshot einfügen». Vergleiche die lokale Texterkennung mit dem Bild, berichtige die Formel und speichere sie. Pro Screenshot wird eine Gleichung gespeichert. Über «Entfernen» löschst du Bild und Formel gemeinsam.
+
+Die automatische Erkennung prüft Formelzeichen, Kürzel und bekannte Grössen wie Länge, Zeit und Masse. Wortlisten wie «A = Attraktiv / Akzeptabel / Aktiv» werden beim Öffnen auch aus dem alten Formelindex entfernt. PDFs, Analysen und bestätigte Screenshots bleiben erhalten. Ungewöhnliche Variablennamen können fehlen.
 
 Geeignet sind einzeilige Gleichungen wie `V = l * b * h` mit einer Zielgrösse links und bis zu acht Eingabegrössen rechts. Unterstützt werden die vier Grundrechenarten, Klammern, Quadrat, Kubik, pi und sqrt(). Für Brüche braucht es einen Schrägstrich und bei zusammengesetzten Nennern Klammern. Mehrzeilige Brüche, Tabellen und komplex gesetzte Formeln können fehlen. Bei Abweichungen gilt das Original.
 
