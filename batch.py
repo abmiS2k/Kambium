@@ -81,7 +81,9 @@ def _pages(db, root, key, rows, title, images, missing, cancelled):
             ).fetchone()
             if (
                 row is None
-                or (missing is True and row["notes"])
+                or (
+                    missing is True and row["notes"] and row["model"] != "Grafikanalyse"
+                )
                 or (missing == "same" and row["model"] == title)
             ):
                 yield None, False
@@ -104,6 +106,11 @@ def _pages(db, root, key, rows, title, images, missing, cancelled):
 def _save(db, title, page, result, topic):
     pid, ident, n = page.pid, page.doc, page.number
     with db:
+        visual = db.execute(
+            "select description from graphic_notes where doc=? and number=?", (ident, n)
+        ).fetchone()
+        if visual:
+            result += "\n\n" + visual[0]
         changed = db.execute(
             "update pages set notes=?,model=? where rowid=? and doc=? and number=? and body=? and notes is ?",
             (result, title, pid, ident, n, page.body, page.notes),
@@ -153,7 +160,7 @@ def run_pages(
         conditions.append("number=?")
         args.append(number)
     if missing is True:
-        conditions.append("coalesce(notes,'')=''")
+        conditions.append("(coalesce(notes,'')='' or model='Grafikanalyse')")
     where = " where " + " and ".join(conditions) if conditions else ""
     saved = skipped = unavailable = empty = 0
     examples = []

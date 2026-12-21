@@ -52,6 +52,7 @@ def import_batch(
     automatic=False,
     workers=None,
     metrics=None,
+    vision=None,
 ):
     start = monotonic()
     workers = worker_count() if workers is None else max(1, min(workers, 12))
@@ -61,6 +62,8 @@ def import_batch(
     aborted = False
     errors = []
     added = duplicates = 0
+    visual_keys = set()
+    visual_report = ""
 
     def check():
         if cancelled():
@@ -128,16 +131,21 @@ def import_batch(
                         "select 1 from originals where path=? and stamp=?",
                         (str(path), stamp(path)),
                     ).fetchone()
-                    if not known:
+                    if not known and path.suffix.lower() not in pdf.IMAGE_SUFFIXES:
                         with pdf.open(path) as d:
                             weight = max(1, len(d))
                 except Exception:
                     pass  # ingest reports the specific file error
                 weights.append(weight)
             metrics.begin(weights, workers, keep)
-        if workers > 1 and paths:
+        parallel_paths = [
+            entry
+            for entry in paths
+            if entry[0].suffix.lower() not in pdf.IMAGE_SUFFIXES
+        ]
+        if workers > 1 and parallel_paths:
             progress(f"Import vorbereiten · bis zu {workers} Prozesse")
-            prepared = plans(db, paths, workers, check)
+            prepared = plans(db, parallel_paths, workers, check)
         for idx, (path, label, source, target) in enumerate(paths, 1):
             if metrics:
                 metrics.start_file(weights[idx - 1])
@@ -150,7 +158,11 @@ def import_batch(
             report(label)
             committed = False
             try:
-                batch = next(prepared) if prepared else None
+                batch = (
+                    next(prepared)
+                    if prepared and path.suffix.lower() not in pdf.IMAGE_SUFFIXES
+                    else None
+                )
                 if ingest(
                     root,
                     path,
@@ -168,6 +180,12 @@ def import_batch(
                     added += 1
                 else:
                     duplicates += 1
+                if vision and not automatic:
+                    row = db.execute(
+                        "select doc from originals where path=?", (str(path),)
+                    ).fetchone()
+                    if row:
+                        visual_keys.add(row[0])
             except Cancelled:
                 raise
             except BrokenProcessPool:
@@ -181,6 +199,28 @@ def import_batch(
                 errors.append(f"{label} · {exc}")
             if metrics:
                 metrics.finish_file(weights[idx - 1], committed)
+        if prepared:
+            prepared.close()
+            prepared = None
+        if visual_keys and not cancelled():
+            from graphics_analysis import scan_graphics
+
+            try:
+                visual_report = scan_graphics(
+                    root,
+                    notify,
+                    cancelled,
+                    metrics.emit if metrics else lambda *a: None,
+                    keys=visual_keys,
+                    ocr=False,
+                    vision=vision,
+                )
+            except Exception as exc:
+                visual_report = (
+                    f"Bildbeschreibung gestoppt · {exc} · Import bleibt erhalten"
+                )
+            if cancelled():
+                aborted = True
         status = (
             ("Quellen geprüft" if automatic else "Import beendet")
             if paths or automatic
@@ -202,6 +242,10 @@ def import_batch(
     summary = f"{status} · {added} neu · {duplicates} Duplikate · {len(errors)} Fehler · {monotonic() - start:.1f} s"
     if metrics:
         metrics.finish(status, added, duplicates, len(errors), aborted)
+    if visual_report:
+        summary += "\n" + visual_report
+        if metrics:
+            metrics.report += "\n\n" + visual_report
     if errors:
         raise ValueError(
             summary

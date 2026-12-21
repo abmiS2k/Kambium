@@ -126,7 +126,11 @@ class Metrics:
             "",
             "Extraktionszeiten pro Seite",
         ]
-        for code, name in [("PDF", "Digital"), ("OCR", "OCR")]:
+        for code, name in [
+            ("PDF", "Digital"),
+            ("OCR", "OCR"),
+            ("PDF + OCR", "Digital mit Grafik-OCR"),
+        ]:
             times = sorted(t for m, t in self.samples if m == code)
             line = f"{name}   {len(times)} Seiten"
             if times:

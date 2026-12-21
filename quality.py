@@ -10,6 +10,9 @@ import pdf_backend as pdf
 
 def install(db):
     db.executescript("""
+    CREATE TABLE IF NOT EXISTS graphic_notes(doc TEXT, number INTEGER,description TEXT,PRIMARY KEY(doc,number));
+    CREATE TRIGGER IF NOT EXISTS clear_graphic_notes AFTER DELETE ON documents
+      BEGIN DELETE FROM graphic_notes WHERE doc=old.id; END;
     CREATE TABLE IF NOT EXISTS excluded(path TEXT PRIMARY KEY);
     CREATE TABLE IF NOT EXISTS review(
       doc TEXT, number INTEGER, warning TEXT, kind TEXT, draft TEXT,
@@ -90,9 +93,8 @@ def confirm(db, key, number, text):
             body = body.removesuffix("\n" + row["confirmed"])
         if text:
             body += "\n" + text
-        from retrieval import update_pairs
-
         from formulas import index_page
+        from retrieval import update_pairs
 
         index_page(db, key, number, body, row["notes"])
         update_pairs(db, key, number, body, replace=True)

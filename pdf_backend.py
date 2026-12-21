@@ -2,6 +2,7 @@
 
 import io
 import sys
+from contextlib import nullcontext
 from dataclasses import dataclass
 from functools import cached_property
 from pathlib import Path
@@ -9,7 +10,7 @@ from pathlib import Path
 import pypdfium2 as engine
 import pypdfium2.raw as raw
 import tesserocr
-from PIL import Image, ImageChops
+from PIL import Image, ImageChops, ImageDraw
 
 DATA = Path(getattr(sys, "_MEIPASS", Path(__file__).parent)) / "tessdata"
 
@@ -116,11 +117,23 @@ class Page:
     def graphics(self):
         images = []
         drawing = False
+        paths = 0
+        substantial = False
+        strokes = []
         for obj in self.page.get_objects(
             filter=[raw.FPDF_PAGEOBJ_IMAGE, raw.FPDF_PAGEOBJ_PATH]
         ):
             if obj.type == raw.FPDF_PAGEOBJ_PATH:
                 drawing = True
+                paths += 1
+                if not substantial and paths < 12:
+                    x, y, u, v = self.norm(obj.get_bounds())
+                    # Thin axes and bars may only form a diagram together.
+                    if max(u - x, v - y) > 0.04 and min(u - x, v - y) < 0.04:
+                        strokes.append((x, y, u, v))
+                    substantial = (
+                        0.012 < (u - x) * (v - y) < 0.92 and min(u - x, v - y) > 0.04
+                    )
                 continue
             l, b, r, t = self.norm(obj.get_bounds())
             w, h = obj.get_px_size()
@@ -132,7 +145,75 @@ class Page:
                 images.append(
                     (area, min(w / (dx * self.width), h / (dy * self.height)) * 72)
                 )
+        if len(strokes) >= 3:
+            left, top, right, bottom = zip(*strokes)
+            substantial |= (
+                max(right) - min(left) > 0.12 and max(bottom) - min(top) > 0.12
+            )
+        self._visual = (
+            substantial or paths >= 12 or sum(area for area, _ in images) >= 0.004
+        )
         return images, drawing
+
+    @property
+    def visual(self):
+        self.graphics
+        return self._visual
+
+    def graphic_words(self, boxes, image=None, engine_api=None):
+        """Read isolated labels on the visible page, excluding known text and annotations."""
+        if image is None:
+            image = self.render(230 / 72, annotations=False)
+        w, h = image.size
+        gray = image.convert("L")
+        pen = ImageDraw.Draw(gray)
+        for _, x, y, u, v in boxes:
+            if x < u and y < v:
+                pen.rectangle(
+                    (int(x * w) - 2, int(y * h) - 2, int(u * w) + 2, int(v * h) + 2),
+                    fill=255,
+                )
+        # Tighten the OCR pass around remaining ink, not the whole white page.
+        bounds = gray.point([255] * 221 + [0] * 35).getbbox()
+        if not bounds:
+            return "", []
+        left, top, right, bottom = bounds
+        left, top = max(0, left - 15), max(0, top - 15)
+        if (right - left) * (bottom - top) < w * h * 0.7:
+            gray = gray.crop((left, top, min(w, right + 15), min(h, bottom + 15)))
+        else:
+            left = top = 0
+        lines = {}
+        extra = []
+        with (
+            nullcontext(engine_api)
+            if engine_api is not None
+            else tesserocr.PyTessBaseAPI(path=str(DATA), lang="deu+eng")
+        ) as api:
+            api.SetPageSegMode(tesserocr.PSM.SPARSE_TEXT)
+            api.SetImage(gray)
+            api.SetSourceResolution(max(70, round(72 * w / self.width)))
+            for line in api.GetTSVText(0).splitlines():
+                fields = line.split("\t", 11)
+                if len(fields) != 12 or fields[0] != "5" or float(fields[10]) < 60:
+                    continue
+                word = fields[11].strip()
+                if not word:
+                    continue
+                x, y, dx, dy = map(int, fields[6:10])
+                x += left
+                y += top
+                key = tuple(fields[2:5])
+                lines.setdefault(key, []).append(
+                    [word, x / w, y / h, (x + dx) / w, (y + dy) / h]
+                )
+        text = []
+        for words in lines.values():
+            content = " ".join(row[0] for row in words)
+            if sum(c.isalnum() for c in content) >= 2:
+                text.append(content)
+                extra.extend(words)
+        return "\n".join(text), extra
 
     def marks(self):
         kinds = {raw.FPDF_ANNOT_INK: "Ink", raw.FPDF_ANNOT_STAMP: "Stamp"}
@@ -190,13 +271,13 @@ class Page:
             sum(ord(c) < 32 and c not in "\r\t\n" or c == "�" for c in text)
             > len(text) * 0.02
         )
-        if not (
-            force
-            or broken
-            or any(area > 0.38 for area, _ in images)
-            or (len(text.strip()) < 35 and (images or drawing))
-        ):
-            return "PDF", text, self.words()
+        if not (force or broken or (len(text.strip()) < 35 and (images or drawing))):
+            boxes = self.words()
+            if self.visual:
+                labels, extra = self.graphic_words(boxes)
+                if extra:
+                    return "PDF + OCR", text.rstrip() + "\n" + labels, boxes + extra
+            return "PDF", text, boxes
         image = self.render(190 / 72)
         w, h = image.size
         boxes = []
@@ -212,4 +293,63 @@ class Page:
                     continue
                 x, y, dx, dy = map(int, fields[6:10])
                 boxes.append([fields[11], x / w, y / h, (x + dx) / w, (y + dy) / h])
+            if self.visual:
+                labels, extra = self.graphic_words(boxes, image, api)
+                if extra:
+                    text = (text.rstrip() + "\n" + labels).strip()
+                    boxes.extend(extra)
         return "OCR", text, boxes
+
+
+IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg")
+
+
+def image_page(path):
+    """Deterministic single-page PDF. Embed pixels losslessly, never modify the source."""
+    import zlib
+
+    from PIL import ImageOps
+
+    with Image.open(path, formats=["PNG", "JPEG"]) as source:
+        if (
+            source.width * source.height > 40_000_000
+            or getattr(source, "n_frames", 1) != 1
+        ):
+            raise ValueError("Bitte ein Einzelbild mit höchstens 40 Megapixeln wählen.")
+        image = ImageOps.exif_transpose(source)
+        if "A" in image.getbands() or "transparency" in image.info:
+            rgba = image.convert("RGBA")
+            image = Image.new("RGB", rgba.size, "white")
+            image.paste(rgba, mask=rgba.getchannel("A"))
+        else:
+            image = image.convert("RGB")
+        w, h = image.size
+        pixels = zlib.compress(image.tobytes(), 3)
+    scale = min(1, 1600 / max(w, h))
+    size = f"{w * scale:.4f} {h * scale:.4f}"
+    commands = f"q {w * scale:.4f} 0 0 {h * scale:.4f} 0 0 cm /Pic Do Q".encode()
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {size}] /Resources << /XObject << /Pic 4 0 R >> >> /Contents 5 0 R >>".encode(),
+        f"<< /Type /XObject /Subtype /Image /Width {w} /Height {h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode /Length {len(pixels)} >>\nstream\n".encode()
+        + pixels
+        + b"\nendstream",
+        f"<< /Length {len(commands)} >>\nstream\n".encode() + commands + b"\nendstream",
+    ]
+    out = io.BytesIO()
+    out.write(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n")
+    offsets = []
+    for i, obj in enumerate(objects, 1):
+        offsets.append(out.tell())
+        out.write(f"{i} 0 obj\n".encode())
+        out.write(obj)
+        out.write(b"\nendobj\n")
+    start = out.tell()
+    out.write(b"xref\n0 6\n0000000000 65535 f \n")
+    for pos in offsets:
+        out.write(f"{pos:010} 00000 n \n".encode())
+    out.write(
+        f"trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n{start}\n%%EOF\n".encode()
+    )
+    return out.getvalue()

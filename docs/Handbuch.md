@@ -101,7 +101,7 @@ Gespeicherte Entwürfe lassen sich offline ohne weitere KI durchsuchen. Die Orig
 
 ## Bibliothek aufbauen
 
-Über **Bibliothek → Importieren → Ordner importieren …** erscheint die Dateiauswahl im Hauptfenster. Öffne Ordner per Doppelklick oder gib den Pfad ein und drücke Enter. Alternativ ziehst du einen Hauptordner oder mehrere PDFs aus dem Finder in Kambium. Wähle den Hauptordner für den rekursiven Import. Über **PDFs importieren …** kannst du mit gedrückter ⌘-Taste mehrere Dateien auswählen. Anschliessend legst du in Kambium den Bibliotheksordner und die Ablage als Kopie oder Verknüpfung fest. Bei Abbruch der Auswahl startet kein Import.
+Über **Bibliothek → Importieren → Ordner importieren …** erscheint die Dateiauswahl im Hauptfenster. Öffne Ordner per Doppelklick oder gib den Pfad ein und drücke Enter. Alternativ ziehst du einen Hauptordner oder mehrere PDFs aus dem Finder in Kambium. Wähle den Hauptordner für den rekursiven Import. Über **PDFs oder Bilder importieren …** kannst du mit gedrückter ⌘-Taste mehrere Dateien auswählen. Anschliessend legst du in Kambium den Bibliotheksordner und die Ablage als Kopie oder Verknüpfung fest. Bei Abbruch der Auswahl startet kein Import.
 
 1. Über **PDFs importieren** eine oder mehrere Dateien auswählen. Die Originale bleiben unverändert. Optionale Kopien und der Seitenindex liegen in `~/Library/Application Support/Werkblatt/`. Identische Dateien werden anhand von SHA-256 übersprungen.
 2. SIA-, DIN-, ISO- und SN_-Dateinamen werden als Normen vorbelegt. Die Auswahl oben links auf ein Dokument setzen und bei Bedarf **Typ ändern**. Zurück auf **Alle Dokumente** wechseln.
@@ -113,7 +113,7 @@ Gespeicherte Entwürfe lassen sich offline ohne weitere KI durchsuchen. Die Orig
 
 PDFium extrahiert Text und Wortpositionen. Bei grossen Bildflächen, fehlendem Text mit Grafikinhalt oder auffälligen Steuerzeichen nutzt die App eingebettete Tesseract-OCR auf Deutsch und Englisch. Kleine eingebettete Bilder, mehrspaltige Tabellen, getrennte Wörter und Handschrift können unvollständig sein. Bei einem lokalen Bildmodell wird die Seite einschliesslich Anmerkungen als Bild mitgegeben. Bei Ollama ist PDF-Text auf 10 000 Zeichen pro KI-Aufruf begrenzt. Modellantworten können Fehler enthalten. Zahlen und Normziffern am Original prüfen.
 
-Der Ollama-Adapter verwendet 127.0.0.1:11434. Alternativ stehen Apple Intelligence, LM Studio und llama.cpp zur Verfügung. Die lokale Analyse lehnt erkannte Cloud-Modelle ab. Eine externe Analyse wird ausschliesslich über den gesonderten Cloud-Dialog gestartet. Für strikt lokalen Betrieb in Ollama Cloud-Funktionen deaktivieren und das Gerät nach dem Download vom Netz trennen. Kein API-Schlüssel erforderlich. Die Suche nutzt SQLite FTS5 und Wortanfänge. Sie findet auch KI-Entwürfe, die getrennt vom Original angezeigt werden. Semantische Suche, Fachrechner und automatische Überprüfung der Antworten sind noch offen.
+Der Ollama-Adapter verwendet 127.0.0.1:11434. Alternativ stehen Apple Intelligence, LM Studio und llama.cpp zur Verfügung. Die lokale Analyse lehnt erkannte Cloud-Modelle ab. Eine externe Analyse wird ausschliesslich über den gesonderten Cloud-Dialog gestartet. Für strikt lokalen Betrieb in Ollama Cloud-Funktionen deaktivieren und das Gerät nach dem Download vom Netz trennen. Kein API-Schlüssel erforderlich. Die Suche nutzt SQLite FTS5 und Wortanfänge. Sie findet auch KI-Entwürfe, die getrennt vom Original angezeigt werden. Semantische Suche und automatische Überprüfung der Antworten sind noch offen.
 
 ## Datenaustausch v1
 
@@ -193,10 +193,24 @@ Neue PDF-Importe und KI-Entwürfe werden nach Gleichungen durchsucht. Wähle fü
 
 Ziehe ein PNG oder JPEG in den Rechner oder kopiere ein Bild und wähle «Screenshot einfügen». Vergleiche die lokale Texterkennung mit dem Bild, berichtige die Formel und speichere sie. Pro Screenshot wird eine Gleichung gespeichert. Über «Entfernen» löschst du Bild und Formel gemeinsam.
 
-Geeignet sind einzeilige Gleichungen wie `V = l * b * h` mit einer Zielgrösse links und bis zu acht Eingabegrössen rechts. Unterstützt werden die vier Grundrechenarten, Klammern, Quadrat, Kubik, pi und sqrt(). Für Brüche braucht es einen Schrägstrich und bei zusammengesetzten Nennern Klammern. Mehrzeilige Brüche, Tabellen und komplex gesetzte Formeln können fehlen. Kambium rechnet Quellenformeln ohne automatische Einheitenumrechnung. Bei Abweichungen gilt das Original. Die Grundformeln geben Einheiten vor.
+Geeignet sind einzeilige Gleichungen wie `V = l * b * h` mit einer Zielgrösse links und bis zu acht Eingabegrössen rechts. Unterstützt werden die vier Grundrechenarten, Klammern, Quadrat, Kubik, pi und sqrt(). Für Brüche braucht es einen Schrägstrich und bei zusammengesetzten Nennern Klammern. Mehrzeilige Brüche, Tabellen und komplex gesetzte Formeln können fehlen. Bei Abweichungen gilt das Original.
+
+Bei Grundformeln sind die Formeleinheiten vorgegeben. Bei erkannten Formeln stelle sie pro Grösse gemäss Original ein. Beachte dabei fest eingebaute Umrechnungsfaktoren. Lässt du die Einheit leer, rechnet Kambium für diese Grösse direkt mit dem Zahlenwert. Eine automatische Prüfung der Dimensionen einer Quellenformel findet nicht statt.
+
+Wähle die Einheiten deiner Messwerte und die gewünschte Ergebniseinheit. Für die Plattenfläche ergeben 1250 mm mal 60 cm genau 0,75 m² oder 7500 cm². Wählst du eine Nachkommastelle und m², erscheint **≈ 0,8 m²** mit dem Hinweis **Gerundet**. Beim Wechsel zu cm² erscheint **= 7500,0 cm²**. Kambium rundet erst nach der Umrechnung, bei halben Werten weg von null. Automatisch zeigt bis zu zehn Nachkommastellen an.
 
 ## Struktur und Prüfung
 
 Importiere die Modulübersicht als PDF mit einem Code und Titel pro Zeile (z. B. «L01 Klebstoffe»). Wähle sie in **Bibliothek → Ordner → Modulübersicht auswählen**. «Kursmodule vorschlagen» nutzt bei unklaren Zuordnungen die ursprünglichen Ordner und die Leitlinie. Prüfe diese Vorschläge und setze das Häkchen selbst. Die Originale bleiben unverändert.
 
 Unter **Analyse** siehst du den Stand für Seite, PDF oder Bibliothek. Offene KI-Entwürfe schliessen Seiten ohne erkannten Text ein. Diese erfordern gegebenenfalls ein Bildmodell. Das Stiftsymbol am Original öffnet die Prüfung. Bei vorhandenen Koordinaten markiert Kambium die erkannten Stift- oder Stempelbereiche. Ein Vorschlag kann mehrere Markierungen derselben Seite zusammenfassen. «Annehmen» übernimmt ihn in die Suche. Für Korrekturen ändere den Text und bestätige ihn. «Ablehnen» verwirft den Entwurf und behält bestehende Bestätigungen. Bei einem reinen Warnhinweis vergleiche die Seite und wähle «Als geprüft quittieren». «Später» lässt die Prüfung offen.
+
+## Bilder und Grafiken lesen
+
+Beim Import sucht Kambium auch auf Seiten mit digitalem Text nach Beschriftungen in Bildern und Vektorgrafiken. Der zusätzliche OCR-Durchlauf blendet bereits erfasste Wörter aus. Erkannte Beschriftungen lassen sich offline suchen und im Original markieren. Bei kleinen, gedrehten oder kontrastarmen Beschriftungen können Angaben fehlen oder falsch erkannt werden. Vergleiche Massangaben mit dem Original.
+
+**Vorhandene PDFs** – Wähle unter **Analyse** eine Seite, ein PDF oder die gesamte Bibliothek. Aktiviere **Aufgaben wählen → Bilder und Grafiken lesen**. Deaktiviere «Inhalte erschliessen», wenn du nur die Grafik-OCR ausführen möchtest. Die Originale müssen erreichbar sein. Bestehende Entwürfe und bestätigte Ergänzungen bleiben erhalten.
+
+**Einzelbilder** – Ziehe PNG- oder JPEG-Dateien in die Bibliothek oder wähle sie unter **Importieren → PDFs oder Bilder importieren**. Jedes Einzelbild bis 40 Megapixel wird als eigene lokale PDF-Seite gespeichert. Die Quelldatei bleibt unverändert. Auch bei einer gemischten Auswahl gilt «Verknüpfen» nur für PDFs. Der rekursive Ordnerimport berücksichtigt weiterhin ausschliesslich PDFs.
+
+**Bildbeschreibungen** – Für eine inhaltliche Auswertung wähle in den Einstellungen ein lokales Modell mit Bildunterstützung. Aktiviere beim Import oder bei der Grafik-OCR die zusätzliche Bildbeschreibung. Nach der Texterkennung erhält das Modell die gerenderten Seiten mit erkannten Abbildungen. Nutze nur vertrauenswürdige lokale Server ohne externe Weiterleitung. Diese Option gilt für den aktuellen Auftrag. Automatische Quellenprüfungen starten keine KI. Die Beschreibungen sind als KI-Entwürfe durchsuchbar. Die Originalseite bleibt massgebend. Ein reines Textmodell wie das hier eingebundene Apple-Systemmodell kann keine Bilder beschreiben.

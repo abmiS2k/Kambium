@@ -41,7 +41,21 @@ class Plan:
                 break
             notify(task)
             emit(100 * i // len(self.jobs), None)
-            if task == "Seiten prüfen":
+            if task in ("Grafik-OCR", "Grafik-OCR mit Bildbeschreibung"):
+                from graphics_analysis import scan_graphics
+
+                result = scan_graphics(
+                    root,
+                    notify,
+                    cancelled,
+                    emit,
+                    keys={self.key} if self.key else None,
+                    number=self.number,
+                    vision=(self.provider, self.model)
+                    if task == "Grafik-OCR mit Bildbeschreibung"
+                    else None,
+                )
+            elif task == "Seiten prüfen":
                 result = backfill(
                     root,
                     notify,
@@ -147,7 +161,9 @@ class Analysis(QScrollArea):
 
     def setup(self):
         self.ai = True
-        self.formulas = self.check = self.ink = self.index = self.cloud = False
+        self.graphics = self.describe = self.formulas = self.check = self.ink = (
+            self.index
+        ) = self.cloud = False
         self.missing = True
 
     def show_step(self, n):
@@ -221,7 +237,9 @@ class Analysis(QScrollArea):
                 where += " and number=?"
                 args.append(number)
         total, ready = self.w.db.execute(
-            "select count(*),count(nullif(notes,'')) from pages" + where, args
+            "select count(*),count(nullif(notes,'')) filter(where coalesce(model,'')<>'Grafikanalyse') from pages"
+            + where,
+            args,
         ).fetchone()
         inspected, checked, open_count = self.w.db.execute(
             """select count(*), count(*) filter(where checked=1), count(*) filter(where checked=0 and (warning<>'' or kind<>'' or draft<>'')) from review where (?1 is null or doc=?1) and (?2 is null or number=?2)""",
@@ -361,6 +379,19 @@ class Analysis(QScrollArea):
         extra = self.card()
         self.option(
             extra,
+            "graphics",
+            "Bilder und Grafiken lesen",
+            "Beschriftungen und Masse in vorhandenen PDFs lokal per OCR ergänzen. Bei neuen Importen automatisch aktiv.",
+        )
+        self.option(
+            extra,
+            "describe",
+            "Abbildungen zusätzlich mit lokalem Bildmodell beschreiben",
+            "",
+        )
+        self.controls["describe"].setContentsMargins(24, 0, 0, 0)
+        self.option(
+            extra,
             "formulas",
             "Formeln erfassen",
             "Bestehende PDFs und Entwürfe lokal für den Fachrechner auswerten. Neue KI-Entwürfe werden automatisch berücksichtigt.",
@@ -401,6 +432,9 @@ class Analysis(QScrollArea):
     def update_options(self):
         if self.step != 1:
             return
+        if not self.graphics and self.describe:
+            self.controls["describe"].setChecked(False)
+        self.controls["describe"].setVisible(self.graphics)
         if self.ink:
             self.controls["check"].setChecked(True)
         self.controls["check"].setEnabled(not self.ink)
@@ -410,11 +444,13 @@ class Analysis(QScrollArea):
             if self.cloud
             else "Die Inhalte bleiben auf diesem Mac."
         )
-        local = self.ink or (self.ai and not self.cloud)
+        local = self.describe or self.ink or (self.ai and not self.cloud)
         self.local_name.setText(f"{self.w.local_provider}   ·   {self.w.local_model}")
         for item in (self.local_name, self.change):
             item.setVisible(local)
-        self.next.setEnabled(self.ai or self.check or self.index or self.formulas)
+        self.next.setEnabled(
+            self.ai or self.check or self.index or self.formulas or self.graphics
+        )
 
     def prepare(self):
         if self.version() != self.revision:
@@ -443,6 +479,10 @@ class Analysis(QScrollArea):
             self.jobs.append("Seiten prüfen")
         if self.ink:
             self.jobs.append("Handschrift lesen")
+        if self.graphics:
+            self.jobs.append(
+                "Grafik-OCR mit Bildbeschreibung" if self.describe else "Grafik-OCR"
+            )
         if self.ai:
             where = ""
             args = []
@@ -453,7 +493,7 @@ class Analysis(QScrollArea):
                 where += " and number=?"
                 args.append(self.number)
             total, pending = self.w.db.execute(
-                "select count(*), count(*) filter(where coalesce(notes,'')='') from pages"
+                "select count(*), count(*) filter(where coalesce(notes,'')='' or model='Grafikanalyse') from pages"
                 + where,
                 args,
             ).fetchone()
@@ -484,9 +524,15 @@ class Analysis(QScrollArea):
                     )
                 )
             )
-        if self.ink or (self.ai and not self.cloud):
+        if self.describe or self.ink or (self.ai and not self.cloud):
             box.addWidget(
                 label(f"Lokal   ·   {self.w.local_provider}   ·   {self.w.local_model}")
+            )
+        if self.describe:
+            box.addWidget(
+                label(
+                    "Das lokale Bildmodell erhält gerenderte Seiten mit Grafiken. Nur vertrauenswürdige lokale Server ohne Weiterleitung verwenden. Vorhandene Bildbeschreibungen bleiben erhalten."
+                )
             )
         self.remote = bool(self.account and "Inhalte erschliessen" in self.jobs)
         if self.remote:

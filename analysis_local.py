@@ -2,8 +2,8 @@ import http.client
 import json
 
 from batch import run_pages
-from topics import INSTRUCTION
 from models import OLLAMA, capabilities, generate
+from topics import INSTRUCTION
 
 
 def request(route, data):
@@ -53,6 +53,9 @@ def analyze(
             prompt="Quelldaten der PDF-Seite:\n" + body[:10000],
         )
         if image:
+            data["system"] += (
+                " Beschreibe auch klar erkennbare Abbildungen, Diagramme, Achsen und Beschriftungen. Keine Werte schätzen."
+            )
             data["images"] = [image]
         return generate(provider, data, request)
 
