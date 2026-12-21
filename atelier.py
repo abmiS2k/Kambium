@@ -19,7 +19,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from brand import draw, symbol
+from brand import logo, symbol
 from course_plan import choose_guide
 from kambium_ui import Form, btn, label, menu_button, named, page, task
 from manager import Manager
@@ -67,7 +67,7 @@ class Banner(QWidget):
             p.setBrush(QColor("#fffcf4"))
             p.drawRoundedRect(w // 2 - 50, 42, 100, 100, 24, 24)
             if not self.step:
-                p.drawPixmap(w // 2 - 31, 58, 62, 68, draw(size=190))
+                p.drawPixmap(w // 2 - 34, 58, logo(68))
             else:
                 symbol(["", "book-search", "folders"][self.step], size=62).paint(
                     p, w // 2 - 30, 62, 60, 60
@@ -197,7 +197,7 @@ def action_page(w, settings=False):
             layout,
             "server",
             "Lokales Modell",
-            "Apple Intelligence, LM Studio, llama.cpp oder Ollama auf diesem Mac.",
+            "Hermes, Apple Intelligence, LM Studio, llama.cpp oder Ollama auf diesem Mac.",
             "Modell wählen",
             w.choose_models,
         )
@@ -270,11 +270,7 @@ class Workspace:
         box.setSpacing(5)
         brand = QHBoxLayout()
         mark = QLabel()
-        mark.setPixmap(
-            draw(size=120, color="#fff8e6").scaled(
-                36, 36, Qt.KeepAspectRatio, Qt.SmoothTransformation
-            )
-        )
+        mark.setPixmap(logo(36, "#fff8e6"))
         brand.addWidget(mark)
         brand.addWidget(named(QLabel("Kambium"), "brand"))
         brand.addStretch()
@@ -313,7 +309,7 @@ class Workspace:
         self.links.insert(3, self.links.pop())
         from PySide6.QtGui import QIcon
 
-        self.setWindowIcon(QIcon(draw(size=128)))
+        self.setWindowIcon(QIcon(logo(128)))
         QShortcut(QKeySequence.StandardKey.Find, self).activated.connect(self.find_text)
         QShortcut(QKeySequence("Escape"), self).activated.connect(self.escape_search)
 

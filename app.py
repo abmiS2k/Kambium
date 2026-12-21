@@ -51,7 +51,7 @@ from kambium_ui import (
 )
 from kambium_ui.files import files as choose_files
 from library import HOME, connect, export, ingest, page_index, pdf, search, tokens
-from models import APPLE, LLAMA, LM, OLLAMA, discover
+from models import HERMES, OLLAMA, PROVIDERS, disconnect_hermes, discover
 from performance import Metrics, duration
 from quality import confirm, vision
 from retrieval import matching_aliases, needs_analysis, saved_page
@@ -255,7 +255,7 @@ class Window(Workspace, Organizer, QMainWindow):
         detail.addWidget(self.edit_button)
         self.settings = QSettings("Kambium", "Kambium")
         self.local_provider = self.settings.value("local/provider", OLLAMA)
-        if self.local_provider not in (OLLAMA, APPLE, LM, LLAMA):
+        if self.local_provider not in PROVIDERS:
             self.local_provider = OLLAMA
         self.local_model = self.settings.value("local/model", "gemma3:4b")
         side.addWidget(self.tools)
@@ -1310,6 +1310,8 @@ class Window(Workspace, Organizer, QMainWindow):
         choice = local_models(self)
         if choice:
             self.local_provider, self.local_model = choice
+            if self.local_provider != HERMES:
+                disconnect_hermes()
             self.settings.setValue("local/provider", self.local_provider)
             self.settings.setValue("local/model", self.local_model)
             if self.stack.currentWidget() is self.flow:
