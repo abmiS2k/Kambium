@@ -100,17 +100,50 @@ class ImagePane(QWidget):
         layout.addLayout(toolbar)
         self.viewport = named(QScrollArea(), "canvas")
         self.viewport.setAlignment(Qt.AlignHCenter | Qt.AlignTop)
-        self.display = QLabel()
+        self.display = PageImage()
         self.viewport.setWidget(self.display)
         layout.addWidget(self.viewport, 1)
 
     def zoom(self, n):
         self.factor = min(5, max(0.5, self.factor * n)) if n else 1
         width = min(4000, int(max(100, self.viewport.width() - 16) * self.factor))
-        scaled = self.image.scaledToWidth(width, Qt.SmoothTransformation)
+        scaled = self.image.scaledToWidth(
+            min(width * 2, self.image.width()), Qt.SmoothTransformation
+        )
+        scaled.setDevicePixelRatio(scaled.width() / width)
         self.display.setPixmap(scaled)
-        self.display.resize(scaled.size())
+        self.display.resize(scaled.deviceIndependentSize().toSize())
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
         self.zoom(1)
+
+
+class PageImage(QLabel):
+    """Keep the actual render, even on a display with a different pixel ratio."""
+
+    def __init__(self):
+        super().__init__()
+        self.source_image = None
+
+    def clear(self):
+        self.source_image = None
+        super().clear()
+
+    def setPixmap(self, pixmap):
+        super().clear()
+        self.source_image = pixmap
+        self.update()
+
+    def pixmap(self):
+        return self.source_image if self.source_image is not None else super().pixmap()
+
+    def paintEvent(self, event):
+        if self.source_image is None:
+            return super().paintEvent(event)
+        from PySide6.QtGui import QPainter
+
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.SmoothPixmapTransform)
+        painter.drawPixmap(self.rect(), self.source_image)
+        painter.end()

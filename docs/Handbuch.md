@@ -183,6 +183,20 @@ Der Mac-Build kompiliert Vision.swift mit dem macOS SDK. Bei direktem Python-Sta
 
 ## Oberfläche ab 0.5.0
 
-Mit **⌘F** springst du ins Suchfeld. Mit der Eingabetaste startest du die Suche. Über **Bibliothek → Importieren** wählst du einen Ordner oder einzelne PDFs aus. In der Bibliothek verwaltest du Ordner und Quellen. Export und Updates findest du in den Einstellungen. Das private Repository ist jetzt unter `abmiS2k/Kambium` erreichbar.
+Mit **⌘F** springst du ins Suchfeld. Die Suche aktualisiert sich beim Tippen. Enter führt sie sofort aus. Über **Bibliothek → Importieren** wählst du einen Ordner oder einzelne PDFs aus. In der Bibliothek verwaltest du Ordner und Quellen. Export und Updates findest du in den Einstellungen. Das private Repository ist jetzt unter `abmiS2k/Kambium` erreichbar.
 
 Links kannst du die Bibliothek filtern und zwischen Unterlagen und Normen umschalten. Über **Filter** grenzt du die Seiten nach Prüfstatus ein. Unter **Hinweise zur Seite** vergleichst du eine Ergänzung mit dem Original. **Vollansicht** blendet die Seitenleiste aus. Mit **Esc** kehrst du zurück.
+
+## Fachrechner
+
+Neue PDF-Importe und KI-Entwürfe werden nach Gleichungen durchsucht. Wähle für ältere Bestände **Analyse → Gesamte Bibliothek → Aufgaben wählen → Formeln erfassen**. Für die rein lokale Erfassung schaltest du «Inhalte erschliessen» aus. Bei schlecht lesbaren Seiten kann ein Bildmodell helfen. Der Rechner sortiert PDF-Fundstellen und Screenshots vor KI-Vorschlägen und Grundformeln. Über «Originalseite öffnen» kannst du Schreibweise und Einheiten prüfen.
+
+Ziehe ein PNG oder JPEG in den Rechner oder kopiere ein Bild und wähle «Screenshot einfügen». Vergleiche die lokale Texterkennung mit dem Bild, berichtige die Formel und speichere sie. Pro Screenshot wird eine Gleichung gespeichert. Über «Entfernen» löschst du Bild und Formel gemeinsam.
+
+Geeignet sind einzeilige Gleichungen wie `V = l * b * h` mit einer Zielgrösse links und bis zu acht Eingabegrössen rechts. Unterstützt werden die vier Grundrechenarten, Klammern, Quadrat, Kubik, pi und sqrt(). Für Brüche braucht es einen Schrägstrich und bei zusammengesetzten Nennern Klammern. Mehrzeilige Brüche, Tabellen und komplex gesetzte Formeln können fehlen. Kambium rechnet Quellenformeln ohne automatische Einheitenumrechnung. Bei Abweichungen gilt das Original. Die Grundformeln geben Einheiten vor.
+
+## Struktur und Prüfung
+
+Importiere die Modulübersicht als PDF mit einem Code und Titel pro Zeile (z. B. «L01 Klebstoffe»). Wähle sie in **Bibliothek → Ordner → Modulübersicht auswählen**. «Kursmodule vorschlagen» nutzt bei unklaren Zuordnungen die ursprünglichen Ordner und die Leitlinie. Prüfe diese Vorschläge und setze das Häkchen selbst. Die Originale bleiben unverändert.
+
+Unter **Analyse** siehst du den Stand für Seite, PDF oder Bibliothek. Offene KI-Entwürfe schliessen Seiten ohne erkannten Text ein. Diese erfordern gegebenenfalls ein Bildmodell. Das Stiftsymbol am Original öffnet die Prüfung. Bei vorhandenen Koordinaten markiert Kambium die erkannten Stift- oder Stempelbereiche. Ein Vorschlag kann mehrere Markierungen derselben Seite zusammenfassen. «Annehmen» übernimmt ihn in die Suche. Für Korrekturen ändere den Text und bestätige ihn. «Ablehnen» verwirft den Entwurf und behält bestehende Bestätigungen. Bei einem reinen Warnhinweis vergleiche die Seite und wähle «Als geprüft quittieren». «Später» lässt die Prüfung offen.

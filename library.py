@@ -8,6 +8,7 @@ import zipfile
 from pathlib import Path
 from time import monotonic
 
+import formulas
 import pdf_backend as pdf
 from quality import inspect_page, install, record
 from retrieval import install_terms, update_pairs
@@ -34,6 +35,7 @@ def connect(root):
     if version == 2:
         install(db)
         install_terms(db)
+        formulas.install(db)
         return db
     if version == 1:
         # Preserve the complete legacy index before adding virtual folders.
@@ -46,6 +48,7 @@ def connect(root):
         migrate(db)
         install(db)
         install_terms(db)
+        formulas.install(db)
         return db
     db.execute("pragma journal_mode=WAL")
     db.executescript("""
@@ -56,6 +59,7 @@ def connect(root):
     migrate(db)
     install(db)
     install_terms(db)
+    formulas.install(db)
     return db
 
 
@@ -154,6 +158,7 @@ def ingest(
                         )
                         update_pairs(db, key, i, body)
                         record(db, key, i, review)
+                        formulas.index_page(db, key, i, body)
                         if metrics:
                             metrics.page(method, elapsed, pid, review)
             elif not automatic and source:

@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
 )
 
 from brand import draw, symbol
+from course_plan import choose_guide
 from kambium_ui import Form, btn, label, menu_button, named, page, task
 from manager import Manager
 from updates import VERSION
@@ -101,7 +102,7 @@ def guide(w, first=False):
         ),
         (
             "Die richtige Stelle finden",
-            "Drücke ⌘ F, gib einen Fachbegriff ein und bestätige mit Enter. Öffne einen Treffer, um die markierte Stelle im Original zu lesen. Normen haben einen eigenen Reiter.",
+            "Drücke ⌘ F und gib einen Fachbegriff ein. Die Treffer erscheinen beim Tippen. Öffne einen Treffer, um die markierte Stelle im Original zu lesen. Normen haben einen eigenen Reiter.",
         ),
         (
             "Bei Bedarf analysieren",
@@ -153,6 +154,7 @@ def library_page(w):
         menu_button(
             "Ordner",
             [
+                ("Modulübersicht auswählen …", lambda: choose_guide(w)),
                 ("Kursmodule vorschlagen …", w.course_folders),
                 ("Neuer Ordner …", lambda: w.folder_action("new")),
                 ("Umbenennen …", lambda: w.folder_action("rename")),
@@ -250,6 +252,10 @@ class Workspace:
         self.stack.addWidget(self.flow)
         self.stack.addWidget(action_page(self, True))
         self.stack.addWidget(self.lexicon())
+        from calculator import Calculator
+
+        self.calculator = Calculator(self)
+        self.stack.addWidget(self.calculator)
         self.manager = None
         box = QVBoxLayout(self.rail)
         box.setContentsMargins(14, 24, 14, 14)
@@ -279,6 +285,7 @@ class Workspace:
         link("Bibliothek", "library-big", lambda: self.navigate(1))
         link("Analyse", "scan-text", lambda: self.navigate(2))
         link("Fachbegriffe", "book-open", self.open_glossary)
+        link("Fachrechner", "calculator", lambda: self.navigate(5))
         self.links[0].setChecked(True)
         box.addSpacing(15)
         box.addWidget(named(QLabel("KURSMODULE"), "caption"))
@@ -293,7 +300,7 @@ class Workspace:
         box.addWidget(self.rings)
         link("Schnellstart", "circle-help", lambda: guide(self), False)
         link("Einstellungen", "settings-2", lambda: self.navigate(3))
-        self.links[3], self.links[4] = self.links[4], self.links[3]
+        self.links.insert(3, self.links.pop())
         from PySide6.QtGui import QIcon
 
         self.setWindowIcon(QIcon(draw(size=128)))
@@ -330,6 +337,8 @@ class Workspace:
             self.flow.enter()
         if n == 4:
             self.load_terms()
+        if n == 5:
+            self.calculator.load()
         self.stack.setCurrentIndex(n)
         if n == 4:
             self.term_query.setFocus()

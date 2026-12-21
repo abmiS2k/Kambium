@@ -29,7 +29,8 @@ THEMES = {
     "Kompetenzentwicklung": "kompetenzentwicklung selbstkompetenz standortbestimmung",
 }
 INSTRUCTION = (
-    " Gib nie nur ein Thema aus. Ergänze nach der Inhaltsangabe genau eine letzte Zeile «Thema: …» mit dem "
+    " Übernimm nur ausdrücklich sichtbare Gleichungen als eigene Zeilen vor dem Thema mit dem Präfix «Formel: » und einem Gleichheitszeichen. Nutze * für Multiplikation und / für Division. Keine Formeln erfinden. "
+    " Verwende Klartext ohne Markdown. Gib nie nur ein Thema aus. Ergänze nach der Inhaltsangabe genau eine letzte Zeile «Thema: …» mit dem "
     "treffendsten dieser Begriffe oder «Thema: -» bei unklarem Schwerpunkt. "
     + ", ".join(THEMES)
 )
@@ -59,3 +60,11 @@ def install_topics(db):
     CREATE TRIGGER IF NOT EXISTS clear_topics AFTER DELETE ON documents
     BEGIN DELETE FROM page_topics WHERE doc=old.id; END;
     """)
+
+
+def plain_notes(text):
+    """Remove presentation markup without stripping arithmetic operators."""
+    text = re.sub(r"(?m)^\s*#{1,6}[ \t]+", "", text)
+    text = re.sub(r"(?m)^[ \t]*\*[ \t]+", "• ", text)
+    text = re.sub(r"(?<!\w)(\*\*|__|`)([^\n]+?)\1(?!\w)", r"\2", text)
+    return re.sub(r"(?<!\w)\*([^*\s][^*\n]*?)\*(?!\w)", r"\1", text).strip()

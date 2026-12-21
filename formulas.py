@@ -1,0 +1,199 @@
+"""Offline formula catalogue and bounded arithmetic for untrusted source text."""
+
+import ast
+import math
+import operator
+import re
+from contextlib import closing
+
+STARTERS = [
+    ("Plattenfläche", "A = l * b", "m²", ["Länge (m)", "Breite (m)"]),
+    ("Holzvolumen", "V = l * b * h", "m³", ["Länge (m)", "Breite (m)", "Dicke (m)"]),
+    ("Masse aus Rohdichte", "m = rho * V", "kg", ["Rohdichte (kg/m³)", "Volumen (m³)"]),
+    (
+        "Holzfeuchte",
+        "u = (m_feucht - m_darr) / m_darr * 100",
+        "%",
+        ["Feuchtmasse (g)", "Darrmasse (g)"],
+    ),
+    (
+        "Schnittgeschwindigkeit",
+        "v_c = pi * D * n / 60000",
+        "m/s",
+        ["Durchmesser (mm)", "Drehzahl (1/min)"],
+    ),
+    (
+        "Drehzahl",
+        "n = v_c * 60000 / (pi * D)",
+        "1/min",
+        ["Schnittgeschwindigkeit (m/s)", "Durchmesser (mm)"],
+    ),
+    (
+        "Vorschubgeschwindigkeit",
+        "v_f = f_z * z * n / 1000",
+        "m/min",
+        ["Zahnvorschub (mm)", "Zähne", "Drehzahl (1/min)"],
+    ),
+    ("Diagonale", "d = sqrt(a**2 + b**2)", "mm", ["Seite a (mm)", "Seite b (mm)"]),
+]
+OPS = {
+    ast.Add: operator.add,
+    ast.Sub: operator.sub,
+    ast.Mult: operator.mul,
+    ast.Div: operator.truediv,
+    ast.Pow: operator.pow,
+}
+NAME = r"[^\W\d_]\w{0,15}"
+
+
+def parse(line):
+    if len(line) > 180 or not line.isprintable():
+        raise ValueError
+    line = (
+        line.replace("·", "*")
+        .replace("×", "*")
+        .replace("÷", "/")
+        .replace("−", "-")
+        .replace("^", "**")
+        .replace("²", "**2")
+        .replace("³", "**3")
+        .replace("π", "pi")
+        .replace("√(", "sqrt(")
+    )
+    line = re.sub(r"(?<=\d),(?=\d)", ".", line)
+    line = re.sub(r"(?<=[\w)])\s+[xX]\s+(?=[\w(])", " * ", line)
+    lhs, sep, rhs = line.partition("=")
+    lhs = lhs.strip()
+    if not sep or not re.fullmatch(NAME, lhs) or lhs in ("pi", "sqrt") or "#" in rhs:
+        raise ValueError
+    try:
+        node = ast.parse(rhs.strip(), mode="eval").body
+    except (SyntaxError, ValueError, RecursionError):
+        raise ValueError from None
+    names = []
+
+    def check(n):
+        if (
+            isinstance(n, ast.Name)
+            and re.fullmatch(NAME, n.id)
+            and n.id not in (lhs, "sqrt")
+        ):
+            if n.id != "pi" and n.id not in names:
+                names.append(n.id)
+        elif (
+            isinstance(n, ast.Constant)
+            and type(n.value) in (float, int)
+            and math.isfinite(n.value)
+        ):
+            pass
+        elif isinstance(n, ast.UnaryOp) and isinstance(n.op, (ast.UAdd, ast.USub)):
+            check(n.operand)
+        elif isinstance(n, ast.BinOp) and type(n.op) in OPS:
+            if isinstance(n.op, ast.Pow) and not (
+                isinstance(n.right, ast.Constant) and n.right.value in (2, 3)
+            ):
+                raise ValueError
+            check(n.left)
+            check(n.right)
+        elif (
+            isinstance(n, ast.Call)
+            and isinstance(n.func, ast.Name)
+            and n.func.id == "sqrt"
+            and len(n.args) == 1
+            and not n.keywords
+        ):
+            check(n.args[0])
+        else:
+            raise ValueError
+
+    check(node)
+    if not 1 <= len(names) <= 8:
+        raise ValueError
+    return lhs, node, names
+
+
+def calculate(node, values):
+    def run(n):
+        if isinstance(n, ast.Constant):
+            return float(n.value)
+        if isinstance(n, ast.Name):
+            return math.pi if n.id == "pi" else float(values[n.id])
+        if isinstance(n, ast.Call):
+            return math.sqrt(run(n.args[0]))
+        if isinstance(n, ast.UnaryOp):
+            return (-1 if isinstance(n.op, ast.USub) else 1) * run(n.operand)
+        return OPS[type(n.op)](run(n.left), run(n.right))
+
+    result = run(node)
+    if not math.isfinite(result):
+        raise ValueError
+    return result
+
+
+def candidates(text):
+    found = set()
+    for line in text.splitlines():
+        if "=" not in line or len(line) > 300:
+            continue
+        line = line.rsplit(":", 1)[-1].strip()
+        try:
+            lhs, node, names = parse(line)
+        except ValueError:
+            continue
+        if isinstance(node, ast.Name):
+            continue
+        formula = lhs + " = " + ast.unparse(node)
+        if len(formula) <= 180 and formula not in found:
+            yield formula
+            found.add(formula)
+        if len(found) >= 20:
+            break
+
+
+def install(db):
+    db.executescript("""
+    create table if not exists equations(doc text,number integer,formula text,origin text,primary key(doc,number,formula));
+    create trigger if not exists clear_equations after delete on documents begin delete from equations where doc=old.id; end;
+    create table if not exists captures(id integer primary key, formula text, image blob);
+    """)
+
+
+def index_page(db, key, n, body, notes=""):
+    db.execute("delete from equations where doc=? and number=?", (key, n))
+    for source, text in (("PDF", body), ("KI-Vorschlag", notes or "")):
+        if source == "KI-Vorschlag":
+            text = "\n".join(
+                line
+                for line in text.splitlines()
+                if line.strip().casefold().startswith("formel:")
+            )
+        for formula in candidates(text):
+            db.execute(
+                "insert or ignore into equations values(?,?,?,?)",
+                (key, n, formula, source),
+            )
+
+
+def scan(root, key, number, notify, cancelled, emit):
+    from library import connect
+
+    with closing(connect(root)) as db:
+        where = " where (?1 is null or doc=?1) and (?2 is null or number=?2)"
+        args = (key, number)
+        total = db.execute("select count(*) from pages" + where, args).fetchone()[0]
+        notify("Formeln aus Unterlagen und Entwürfen erfassen …")
+        with db:
+            for i, row in enumerate(
+                db.execute("select doc,number,body,notes from pages" + where, args), 1
+            ):
+                if cancelled():
+                    return "Formelsuche gestoppt"
+                index_page(db, *row)
+                if i % 100 == 0:
+                    db.commit()
+                    emit(i * 100 // total, None)
+        count = db.execute("select count(*) from equations" + where, args).fetchone()[0]
+        emit(100, 0)
+        return (
+            f"Fachrechner · {count} Formelfundstellen auf {total} untersuchten Seiten"
+        )
