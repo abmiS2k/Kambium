@@ -21,7 +21,7 @@ from analysis_cloud import analyze_cloud
 from analysis_local import analyze
 from batch import rebuild
 from dialogs import label
-from kambium_ui import Picker, btn, named, page
+from kambium_ui import Picker, Steps, btn, named, page
 from quality import backfill, transcribe
 
 
@@ -188,15 +188,7 @@ class Analysis(QScrollArea):
             if n != 5:
                 head.addWidget(btn(" Verlauf", self.history, "history"))
             if n < 3:
-                steps = QHBoxLayout()
-                for i, name in enumerate(["Umfang", "Aufgaben", "Freigabe"]):
-                    steps.addWidget(
-                        named(
-                            QLabel(f"0{i + 1}    {name}"),
-                            "activeStep" if n == i else "flowStep",
-                        )
-                    )
-                box.addLayout(steps)
+                box.addLayout(Steps(["Umfang", "Aufgaben", "Freigabe"], n))
             [self.extent, self.options, self.review, self.result, None, self.busy][n]()
             box.addStretch()
         self.setWidget(view)

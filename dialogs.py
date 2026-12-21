@@ -5,7 +5,19 @@ from PySide6.QtWidgets import (
     QLineEdit,
 )
 
-from kambium_ui import Picker, actions, btn, label, named, panel
+from kambium_ui import (
+    Field,
+    Fields,
+    Picker,
+    Steps,
+    actions,
+    btn,
+    label,
+    named,
+    panel,
+    port_input,
+    secret_input,
+)
 from kambium_ui.files import files
 
 
@@ -31,14 +43,13 @@ class Notice:
 
 def edit_value(parent, title, hint, text="", choices=None):
     dialog, layout = panel(parent, title)
-    layout.addWidget(label(hint))
     if choices:
         box = Picker()
         box.addItems(choices)
     else:
         box = QLineEdit(text)
         box.selectAll()
-    layout.addWidget(box)
+    layout.addLayout(Fields(Field(hint, box)))
     ok = actions(dialog, layout, "Speichern")
     ok.setDefault(True)
     accepted = dialog.exec()
@@ -74,7 +85,7 @@ def local_models(parent):
     from concurrent.futures import ThreadPoolExecutor
 
     from PySide6.QtCore import QTimer
-    from PySide6.QtWidgets import QCheckBox, QHBoxLayout, QSpinBox, QVBoxLayout, QWidget
+    from PySide6.QtWidgets import QCheckBox, QHBoxLayout
 
     from models import (
         APPLE,
@@ -89,60 +100,80 @@ def local_models(parent):
     )
 
     dlg, layout = panel(parent, "Lokale Modelle", 545)
-    layout.addWidget(
+    steps = Steps(["Verbinden", "Modell wählen"])
+    layout.addLayout(steps)
+    intro = named(
         label(
-            "Wähle ein Modell auf diesem Mac. Die Erkennung lädt keine Modelle herunter und sendet keine Dokumente."
-        )
+            "Die Modellsuche sendet keine Dokumente und lädt keine Modelle herunter."
+        ),
+        "muted",
     )
+    layout.addWidget(intro)
     provider = Picker()
     provider.addItems(PROVIDERS)
+    port = port_input(int(parent.settings.value("hermes/port", 8642)))
+    port_field = Field("Port", port)
+    layout.addLayout(Fields(Field("Anbieter", provider), port_field))
+    key = secret_input("API_SERVER_KEY")
+    credentials = Field(
+        "Lokaler Schlüssel",
+        key,
+        "Nur für diese Sitzung. Kambium verbindet sich mit 127.0.0.1 auf diesem Mac.",
+    )
+    layout.addLayout(Fields(credentials))
+    connected = named(label(""), "flowTitle")
+    edit = btn("Ändern", lambda: edit_connection(), style="action")
+    summary = QHBoxLayout()
+    summary.addWidget(connected, 1)
+    summary.addWidget(edit)
+    layout.addLayout(summary)
     model = Picker()
+    model.setAccessibleName("Modell")
     model.setSizeAdjustPolicy(Picker.AdjustToMinimumContentsLengthWithIcon)
     model.setMinimumContentsLength(18)
-    status = label("")
-    details = label("")
-    layout.addWidget(named(label("Anbieter"), "subtitle"))
-    layout.addWidget(provider)
-    gateway = QWidget()
-    options = QVBoxLayout(gateway)
-    options.setContentsMargins(0, 0, 0, 0)
-    options.addWidget(
-        label("Hermes Agent · 127.0.0.1 · Schlüssel nur für diese Sitzung")
-    )
-    line = QHBoxLayout()
-    port = QSpinBox()
-    port.setRange(1, 65535)
-    port.setValue(int(parent.settings.value("hermes/port", 8642)))
-    port.setAccessibleName("Hermes Port")
-    key = QLineEdit()
-    key.setPlaceholderText("API_SERVER_KEY")
-    key.setEchoMode(QLineEdit.Password)
-    key.setAccessibleName("Hermes API_SERVER_KEY")
-    check = btn("Verbinden", lambda: connect_hermes(), style="action")
-    line.addWidget(port)
-    line.addWidget(key, 1)
-    line.addWidget(check)
-    options.addLayout(line)
-    layout.addWidget(gateway)
-    trust = QCheckBox("Lokales Modell ohne Cloud-Weiterleitung und Werkzeuge")
-    vision = QCheckBox("Bildmodell · auch Seitenbilder übergeben")
+    model_field = Field("Modell", model)
+    layout.addLayout(Fields(model_field))
+    trust = QCheckBox("Das Modell arbeitet lokal ohne Weiterleitung oder Werkzeuge.")
+    vision = QCheckBox("Seitenbilder an das Bildmodell senden")
     names = []
     active = None
     timer = QTimer(dlg)
     timer.setInterval(80)
     pool = ThreadPoolExecutor(max_workers=1)
-    layout.addWidget(named(label("Modell"), "subtitle"))
-    layout.addWidget(model)
-    layout.addWidget(trust)
-    layout.addWidget(vision)
-    layout.addWidget(named(status, "muted"))
-    layout.addWidget(named(details, "muted"))
-    layout.addWidget(
-        label(
-            "Verwende nur vertrauenswürdige lokale Server ohne externe Weiterleitung. Die Bildanalyse übergibt auch Seitenbilder an das gewählte Bildmodell."
-        )
-    )
-    select = actions(dlg, layout, "Modell verwenden")
+    status = named(label(""), "muted")
+    details = named(label(""), "muted")
+    error = named(label(""), "formError")
+    for widget in (trust, vision, status, details, error):
+        layout.addWidget(widget)
+    select = actions(dlg, layout, "Modell verwenden", submit=lambda: submit())
+
+    def submit():
+        if active is not None or not select.isEnabled():
+            return
+        if provider.currentText() == HERMES and not names:
+            connect_hermes()
+        else:
+            dlg.accept()
+
+    def edit_connection():
+        invalidate()
+        key.setFocus()
+        key.selectAll()
+
+    def stage():
+        hermes = provider.currentText() == HERMES
+        first = hermes and not names
+        steps.show_step((0 if first else 1) if hermes else None)
+        intro.setVisible(not hermes)
+        port_field.setVisible(first)
+        credentials.setVisible(first)
+        for widget in (connected, edit, trust, vision):
+            widget.setVisible(hermes and not first)
+        model_field.setVisible(not first)
+        details.setVisible(not first)
+        error.hide()
+        connected.setText(f"Verbunden  ·  127.0.0.1:{port.value()}")
+        select.setText("Verbinden" if first else "Modell verwenden")
 
     def invalidate():
         names.clear()
@@ -155,9 +186,12 @@ def local_models(parent):
     def connect_hermes():
         nonlocal active
         invalidate()
-        gateway.setEnabled(False)
+        select.setEnabled(False)
+        select.setText("Verbindung wird geprüft …")
+        port.setEnabled(False)
+        key.setEnabled(False)
         provider.setEnabled(False)
-        status.setText("Hermes wird geprüft …")
+        status.hide()
         active = pool.submit(hermes_models, port.value(), key.text().strip())
         timer.start()
 
@@ -166,29 +200,34 @@ def local_models(parent):
         if not active.done():
             return
         timer.stop()
-        gateway.setEnabled(True)
+        port.setEnabled(True)
+        key.setEnabled(True)
         provider.setEnabled(True)
+        future = active
+        active = None
         try:
-            names.extend(active.result())
+            names.extend(future.result())
         except ValueError as exc:
-            status.setText(str(exc))
+            state()
+            error.setText(str(exc))
+            error.show()
+            key.setFocus()
         else:
             model.addItems(names)
             if parent.local_provider == HERMES and parent.local_model in names:
                 model.setCurrentText(parent.local_model)
             state()
-        finally:
-            active = None
 
     def state():
         name = model.currentText()
         host = provider.currentText()
+        stage()
+        status.setVisible(host != HERMES)
         if host == HERMES:
-            select.setEnabled(name in names and trust.isChecked())
-            status.setText(
-                "Verbunden · Hermes kann Sitzungen speichern."
-                if name in names
-                else "Gib den lokalen Schlüssel ein und klicke auf «Verbinden»."
+            select.setEnabled(
+                (name in names and trust.isChecked())
+                if names
+                else bool(key.text().strip())
             )
             return
         known = parent.available_models.get(host, {})
@@ -211,8 +250,8 @@ def local_models(parent):
             )
 
     def change(host):
-        for widget in (gateway, trust, vision):
-            widget.setVisible(host == HERMES)
+        if host != HERMES:
+            key.clear()
         invalidate()
         model.clear()
         model.setEditable(host == OLLAMA)
@@ -223,7 +262,7 @@ def local_models(parent):
             model.setCurrentText(parent.local_model)
         details.setText(
             {
-                HERMES: "Nur den Schlüssel des eigenen Hermes-Gateways eingeben. Kambium kann das Ziel hinter dem Gateway nicht selbst prüfen.",
+                HERMES: "Hermes kann Sitzungen speichern. Prüfe in Hermes, ob das gewählte Modell lokal läuft.",
                 APPLE: "Ab macOS 26 mit aktivierter Apple Intelligence und verfügbarem Systemmodell.",
                 LM: "In LM Studio unter Developer den lokalen Server auf Port 1234 starten. Bereits installierte Modelle können bei Auswahl geladen werden.",
                 LLAMA: "llama-server mit einem lokalen Modell auf Port 8080 starten.",
@@ -232,6 +271,7 @@ def local_models(parent):
         )
         state()
 
+    key.returnPressed.connect(submit)
     timer.timeout.connect(ready)
     key.textChanged.connect(invalidate)
     port.valueChanged.connect(invalidate)
@@ -255,7 +295,14 @@ def local_models(parent):
     accepted = dlg.exec()
     timer.stop()
     pool.shutdown(wait=False, cancel_futures=True)
-    if accepted and select.isEnabled():
+    if (
+        accepted
+        and select.isEnabled()
+        and (
+            provider.currentText() != HERMES
+            or (model.currentText() in names and trust.isChecked())
+        )
+    ):
         if provider.currentText() == HERMES:
             use_hermes(
                 port.value(),
