@@ -40,6 +40,7 @@ from imports import import_batch
 from interface import DocumentRow
 from kambium_ui import (
     ImagePane,
+    PageImage,
     Picker,
     actions,
     btn,
@@ -54,6 +55,7 @@ from models import APPLE, LLAMA, LM, OLLAMA, discover
 from performance import Metrics, duration
 from quality import confirm, vision
 from retrieval import matching_aliases, needs_analysis, saved_page
+from topics import plain_notes
 from updates import VERSION, download, latest
 
 
@@ -127,12 +129,15 @@ class Window(Workspace, Organizer, QMainWindow):
         self.query = QLineEdit()
         self.query.setPlaceholderText("Bibliothek durchsuchen …")
         self.query.returnPressed.connect(self.refresh)
+        self.live = QTimer(self)
+        self.live.setSingleShot(True)
+        self.live.timeout.connect(self.refresh)
         self.query.textChanged.connect(
-            lambda text: self.refresh() if not text.strip() else None
+            lambda text: self.live.start(220) if text.strip() else self.refresh()
         )
         self.query.setClearButtonEnabled(True)
         self.query.addAction(symbol("search"), QLineEdit.LeadingPosition)
-        self.query.setPlaceholderText("Suchen und Enter drücken …")
+
         self.query.setFixedHeight(45)
         self.stats = named(QLabel(), "meta")
         self.statusBar().addPermanentWidget(self.stats)
@@ -345,7 +350,12 @@ class Window(Workspace, Organizer, QMainWindow):
         self.hit_pages.setMinimumContentsLength(7)
         self.hit_pages.setMinimumWidth(128)
         self.view = named(QScrollArea(), "canvas")
-        self.image = QLabel()
+        self.image = PageImage()
+        self.comment_pin = btn("", self.edit_review, "notebook-pen", "primary")
+        self.comment_pin.setAccessibleName("Hinweis prüfen")
+        self.comment_pin.setToolTip("Vorschlag mit dem Original vergleichen")
+        self.comment_pin.setParent(self.image)
+        self.comment_pin.hide()
         self.view.setWidget(self.image)
         self.view.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOn)
         self.view.setAlignment(Qt.AlignHCenter)
@@ -416,6 +426,7 @@ class Window(Workspace, Organizer, QMainWindow):
                 self.synonyms.setChecked(True)
 
     def refresh(self):
+        self.live.stop()
         mode = self.review_filter.currentIndex()
         key = self.docs.currentData()
         self.buckets = [[], []]
@@ -458,7 +469,11 @@ class Window(Workspace, Organizer, QMainWindow):
                 (r["doc"], r["number"]),
             ).fetchone()
             body, notes = page or ("", "")
-            src = notes if self.analysis_only or r["indirect"] else body
+            src = (
+                plain_notes(notes or "")
+                if self.analysis_only or r["indirect"]
+                else body
+            )
             text = " ".join((src or "").split())
             pattern = self.excerpt_pattern
             hit = pattern.search(text) if pattern else None
@@ -503,6 +518,7 @@ class Window(Workspace, Organizer, QMainWindow):
         self.show_page(self.list.currentRow())
 
     def show_page(self, i):
+        self.comment_pin.hide()
         self.row = self.rows[i] if i >= 0 else None
         self.navigation.setEnabled(self.row is not None)
         self.tools_toggle.setVisible(self.row is not None)
@@ -575,6 +591,7 @@ class Window(Workspace, Organizer, QMainWindow):
     def goto_page(self, number):
         if number not in self.page_rows:
             return
+        self.comment_pin.hide()
         self.row = self.page_rows[number]
         self.page_number.blockSignals(True)
         self.page_number.setValue(number)
@@ -613,7 +630,7 @@ class Window(Workspace, Organizer, QMainWindow):
             bool(available and (self.analysis_only or indirect))
         )
         self.analysis_text.setPlainText(
-            f"Gespeicherter KI-Entwurf · {page['model']} · Seite {number} · PDF hat Vorrang\n{page['notes']}"
+            f"Gespeicherter KI-Entwurf · {page['model']} · Seite {number} · PDF hat Vorrang\n{plain_notes(page['notes'])}"
             if available
             else ""
         )
@@ -621,6 +638,14 @@ class Window(Workspace, Organizer, QMainWindow):
         review = self.current_review()
         self.notes.setPlainText(self.review_text(review) or "Keine offenen Hinweise.")
         self.edit_button.setVisible(bool(review))
+        self.open_comment = bool(
+            review
+            and not review["checked"]
+            and (review["warning"] or review["draft"] or review["kind"])
+        )
+        self.edit_button.setText(
+            "Vorschlag prüfen" if self.open_comment else "Ergänzung bearbeiten"
+        )
         self.tools_toggle.setText(
             "Offener Hinweis zur Seite"
             if review
@@ -670,8 +695,40 @@ class Window(Workspace, Organizer, QMainWindow):
         try:
             with pdf.open(resolve_pdf(self.root, self.db, r["doc"])) as source:
                 page = source[r["number"] - 1]
-                original = page_pixmap(page.render(2100 / max(page.height, page.width)))
-            row.addWidget(ImagePane(original), 5)
+                original = page_pixmap(page.render(4200 / max(page.height, page.width)))
+                anchors = page.marks() if self.open_comment else []
+            if anchors:
+                pen = QPainter(original)
+                pen.setPen(QColor("#ba6200"))
+                for mark in anchors:
+                    x, y, u, v = mark.box
+                    width, height = original.width(), original.height()
+                    stroke = pen.pen()
+                    stroke.setWidth(7)
+                    pen.setPen(stroke)
+                    pen.drawRoundedRect(
+                        int(x * width) - 9,
+                        int(y * height) - 9,
+                        int((u - x) * width) + 18,
+                        int((v - y) * height) + 18,
+                        12,
+                        12,
+                    )
+                pen.end()
+            pane = ImagePane(original)
+            row.addWidget(pane, 5)
+            if anchors:
+
+                def locate():
+                    if self.forms and self.forms[-1] is dlg:
+                        pane.viewport.ensureVisible(
+                            int(anchors[0].box[0] * pane.display.width()),
+                            int(anchors[0].box[1] * pane.display.height()),
+                            80,
+                            120,
+                        )
+
+                QTimer.singleShot(30, locate)
         except (OSError, RuntimeError, ValueError, IndexError):
             unavailable = QLabel(
                 "Original nicht verfügbar. Bitte die Importquelle prüfen."
@@ -680,6 +737,12 @@ class Window(Workspace, Organizer, QMainWindow):
             row.addWidget(unavailable, 5)
         fields = QVBoxLayout()
         row.addLayout(fields, 4)
+        from kambium_ui import label
+
+        reason = (
+            " · ".join(filter(None, [r["kind"], r["warning"]])) or "Ergänzung zur Seite"
+        )
+        fields.addWidget(named(label(reason), "flowTitle"))
         fields.addWidget(named(QLabel("Erfasster Text"), "subtitle"))
         body = QPlainTextEdit()
         body.setReadOnly(True)
@@ -691,7 +754,16 @@ class Window(Workspace, Organizer, QMainWindow):
         body.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Ignored)
         body.setMinimumHeight(78)
         fields.addWidget(body, 1)
-        fields.addWidget(named(QLabel("Ergänzung"), "subtitle"))
+        fields.addWidget(
+            named(
+                QLabel(
+                    "Vorschlag · direkt bearbeitbar"
+                    if r["draft"]
+                    else "Eigene Ergänzung"
+                ),
+                "subtitle",
+            )
+        )
         edit = QPlainTextEdit()
         edit.setPlainText(r["draft"] or r["confirmed"])
         edit.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Ignored)
@@ -705,10 +777,52 @@ class Window(Workspace, Organizer, QMainWindow):
         )
         hint.setWordWrap(True)
         fields.addWidget(hint)
-        actions(dlg, layout, "Als geprüft bestätigen")
-        if dlg.exec():
+        if r["draft"]:
+            hint.setText(
+                "Vergleiche den Vorschlag mit dem Original. Annehmen macht den Text durchsuchbar. Ablehnen behält bisher bestätigte Ergänzungen."
+            )
+        else:
+            hint.setText(
+                "Prüfe die Seite am Original. Ergänze fehlenden Text oder quittiere den Hinweis ohne Änderung."
+            )
+        buttons = QHBoxLayout()
+        layout.addLayout(buttons)
+        buttons.addWidget(btn("Später", dlg.reject))
+        buttons.addStretch()
+        if r["draft"]:
+            buttons.addWidget(btn("Ablehnen", lambda: dlg.done(2), style="danger"))
+        buttons.addWidget(btn("Bearbeiten", lambda: edit.setFocus(), style="action"))
+        save = btn(
+            "Annehmen" if r["draft"] else "Als geprüft quittieren",
+            dlg.accept,
+            style="primary",
+        )
+        buttons.addWidget(save)
+
+        def changed():
+            value = edit.toPlainText().strip()
+            save.setText(
+                "Ergänzung entfernen"
+                if not value and r["confirmed"]
+                else "Änderung bestätigen"
+                if value
+                else "Als geprüft quittieren"
+            )
+            save.setEnabled(bool(value) or not r["draft"])
+
+        edit.textChanged.connect(changed)
+        result = dlg.exec()
+        if result:
             r_prev = self.row
-            confirm(self.db, r["doc"], r["number"], edit.toPlainText())
+            confirm(
+                self.db,
+                r["doc"],
+                r["number"],
+                r["confirmed"] if result == 2 else edit.toPlainText(),
+            )
+            self.statusBar().showMessage(
+                "Vorschlag abgelehnt" if result == 2 else "Seite geprüft", 4000
+            )
             self.refresh()
             self.restore_selection(r_prev)
 
@@ -727,11 +841,13 @@ class Window(Workspace, Organizer, QMainWindow):
             return
         with opened as d:
             p = d[r["number"] - 1]
+            marks = p.marks() if self.open_comment else []
             z = min(
                 5500 / max(p.width, p.height),
                 max(400, self.view.viewport().width() - 20) * self.zoom / p.width,
             )
-            pix = p.render(z)
+            density = min(2.0, 5500 / (max(p.width, p.height) * z))
+            pix = p.render(z * density)
             img = page_pixmap(pix)
         painter = QPainter(img)
         first = None
@@ -750,9 +866,27 @@ class Window(Workspace, Organizer, QMainWindow):
                     if first is None:
                         first = bounds
         painter.end()
+        img.setDevicePixelRatio(density)
         self.image.setPixmap(img)
-        self.image.resize(img.size())
-        self.view.ensureVisible(*(first or [0, 0])[:2], 80, 100)
+        self.image.resize(img.deviceIndependentSize().toSize())
+        if self.open_comment:
+            left, top = marks[0].box[:2] if marks else (1, 0)
+            self.comment_pin.adjustSize()
+            self.comment_pin.move(
+                max(
+                    0,
+                    min(
+                        self.image.width() - self.comment_pin.width(),
+                        int(left * self.image.width())
+                        if left > 0
+                        else self.image.width(),
+                    ),
+                ),
+                max(0, int(top * self.image.height()) - self.comment_pin.height()),
+            )
+            self.comment_pin.show()
+        x, y = (first or [0, 0])[:2]
+        self.view.ensureVisible(round(x / density), round(y / density), 80, 100)
 
     def resize_page(self, f):
         self.zoom = min(4, max(0.5, self.zoom * f)) if f else 1

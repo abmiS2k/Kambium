@@ -4,6 +4,7 @@ from PySide6.QtCore import QEvent, QObject, QStringListModel, Qt
 from PySide6.QtGui import QTextDocumentFragment
 from PySide6.QtWidgets import (
     QAbstractItemView,
+    QAbstractScrollArea,
     QApplication,
     QLineEdit,
     QPlainTextEdit,
@@ -21,10 +22,22 @@ class Interaction(QObject):
 
     def eventFilter(self, widget, event):
         kind = event.type()
-        if kind not in (QEvent.ContextMenu, QEvent.ToolTip):
+        if kind not in (QEvent.ContextMenu, QEvent.ToolTip, QEvent.Wheel, QEvent.Show):
             return False
         if not isinstance(widget, QWidget) or widget.window() != self.host:
             return False
+        if kind == QEvent.Show:
+            if isinstance(widget, QAbstractItemView):
+                widget.setVerticalScrollMode(QAbstractItemView.ScrollPerPixel)
+                widget.setHorizontalScrollMode(QAbstractItemView.ScrollPerPixel)
+            return False
+        if kind == QEvent.Wheel:
+            parent = widget.parentWidget()
+            return (
+                isinstance(parent, QAbstractScrollArea)
+                and parent.viewport() == widget
+                and smooth(parent, event)
+            )
         if kind == QEvent.ToolTip:
             if self.host.job and self.host.job.isRunning():
                 return True
@@ -60,3 +73,45 @@ class Interaction(QObject):
             )
             model.setParent(choices)
         return True
+
+
+def smooth(area, event):
+    """Keep native trackpad momentum. Interpolate discrete mouse wheel steps."""
+    from PySide6.QtCore import QEasingCurve, QPropertyAnimation
+    from PySide6.QtWidgets import QPlainTextEdit
+
+    if event.modifiers() & Qt.ControlModifier:
+        return False
+    horizontal = abs(event.angleDelta().x()) > abs(event.angleDelta().y())
+    bar = area.horizontalScrollBar() if horizontal else area.verticalScrollBar()
+    anim = getattr(bar, "_glide", None)
+    if not event.pixelDelta().isNull():
+        if anim:
+            anim.stop()
+        return False
+    delta = event.angleDelta().x() if horizontal else event.angleDelta().y()
+    if not delta or not bar.maximum():
+        return False
+    if not anim:
+        anim = bar._glide = QPropertyAnimation(bar, b"value", bar)
+        anim.setDuration(155)
+        anim.setEasingCurve(QEasingCurve.OutCubic)
+        bar.sliderPressed.connect(anim.stop)
+    start = bar.value()
+    end = anim.endValue() if anim.state() == QPropertyAnimation.State.Running else start
+    unit = 1 if isinstance(area, QPlainTextEdit) and not horizontal else 20
+    target = max(
+        0,
+        min(
+            bar.maximum(),
+            end - round(delta * unit * QApplication.wheelScrollLines() / 120),
+        ),
+    )
+    anim.stop()
+    if target == start:
+        return False
+    anim.setStartValue(start)
+    anim.setEndValue(target)
+    anim.start()
+    event.accept()
+    return True

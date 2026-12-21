@@ -2,11 +2,12 @@
 
 from .choices import Picker, menu_button, segments
 from .forms import Form, actions, panel
-from .primitives import ImagePane, btn, label, named, page, task
+from .primitives import ImagePane, PageImage, btn, label, named, page, task
 from .theme import DEFAULT, Theme, install, stylesheet
 
 __all__ = [
     "ImagePane",
+    "PageImage",
     "DEFAULT",
     "Theme",
     "install",

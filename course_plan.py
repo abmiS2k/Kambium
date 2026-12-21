@@ -28,13 +28,41 @@ class Proposal:
     placement: int = 0
     edited: bool = False
 
-    def finish(self):
+    locations: set = field(default_factory=set)
+    terms: set = field(default_factory=set)
+
+    def finish(self, guide):
         title = Path(self.name).stem
         file_codes = set(CODE.findall(title.upper()))
         folder_codes = set(
             CODE.findall((self.old + "/" + str(Path(self.name).parent)).upper())
         )
         codes = file_codes | folder_codes | self.headers
+        path_codes = set(CODE.findall(" ".join(self.locations).upper()))
+        source = (
+            "Dateiname" if file_codes else "Ordner" if folder_codes else "Seitenkopf"
+        )
+        uncertain = False
+        if len(codes) != 1:
+            candidates = path_codes & codes if codes else path_codes
+            if len(candidates) == 1:
+                codes = candidates
+                source = "Speicherort · prüfen"
+                uncertain = True
+            elif guide:
+                words = keywords(title + " " + " ".join(self.locations)) | self.terms
+                scores = Counter(
+                    {
+                        k: len(v & words)
+                        for k, v in guide.items()
+                        if not codes or k in codes
+                    }
+                )
+                best = scores.most_common(2)
+                if best and best[0][1] and (len(best) == 1 or best[0][1] > best[1][1]):
+                    codes = {best[0][0]}
+                    source = "Modulübersicht · Titel prüfen"
+                    uncertain = True
         if len(codes) != 1:
             self.reason = (
                 "Modul fehlt"
@@ -44,9 +72,12 @@ class Proposal:
             return
         module = codes.pop()
         self.target = module
-        source = (
-            "Dateiname" if file_codes else "Ordner" if folder_codes else "Seitenkopf"
-        )
+        if guide and module not in guide:
+            source += " · fehlt in Leitlinie"
+            uncertain = True
+        if path_codes and module not in path_codes:
+            source += " · Speicherort abweichend"
+            uncertain = True
         self.reason = source
         if self.votes:
             topic, weight = self.votes.most_common(1)[0]
@@ -64,7 +95,7 @@ class Proposal:
                 self.reason += " · Titel"
             else:
                 self.reason += " · nur Modul"
-        self.checked = bool(file_codes) and self.target != self.old
+        self.checked = not uncertain and bool(file_codes) and self.target != self.old
 
 
 def propose(db, stop=lambda: False):
@@ -76,6 +107,12 @@ def propose(db, stop=lambda: False):
     }
     if not items:
         return []
+    reference = selected_guide(db)
+    guide = guide_map(db, reference)
+    items.pop(reference, None)
+    for key, path in db.execute("select doc,path from originals"):
+        if key in items:
+            items[key].locations.add(str(Path(path).parent))
     tagged = db.execute(
         "select 1 from sqlite_master where type='table' and name='page_topics'"
     ).fetchone()
@@ -92,6 +129,8 @@ def propose(db, stop=lambda: False):
         if not item:
             continue
         if head:
+            if guide:
+                item.terms.update(keywords(head))
             item.headers.update(code.upper() for code in HEADER.findall(head))
         if notes:
             item.analyzed += 1
@@ -103,7 +142,7 @@ def propose(db, stop=lambda: False):
                 if len(found) == 1:
                     item.votes[found.pop()] += 1
     for item in items.values():
-        item.finish()
+        item.finish(guide)
     return sorted(
         (p for p in items.values() if not p.target or p.target != p.old),
         key=lambda p: (p.target or "~", p.name.casefold()),
@@ -150,3 +189,90 @@ def apply_plan(db, plan):
             ensure_folder(db, target)
             count += 1
     return count
+
+
+def guide_map(db, key):
+    """Read one module code and its title per line from an indexed overview."""
+    result = {}
+    if key:
+        for (body,) in db.execute(
+            "select body from pages where doc=? order by number", (key,)
+        ):
+            for line in body.splitlines():
+                codes = set(CODE.findall(line.upper()))
+                if len(codes) == 1:
+                    code = codes.pop()
+                    result.setdefault(code, set()).update(keywords(CODE.sub(" ", line)))
+    return result
+
+
+def keywords(text):
+    return set(re.findall(r"[^\W\d_]{5,}", text.casefold())) - {
+        "modul",
+        "modulübersicht",
+        "unterlagen",
+        "skript",
+        "kursmodul",
+        "seiten",
+        "modulnummer",
+    }
+
+
+def selected_guide(db):
+    if db.execute("select 1 from sqlite_master where name='module_guide'").fetchone():
+        row = db.execute(
+            "select id from documents join module_guide on id=doc"
+        ).fetchone()
+        if row:
+            return row[0]
+
+
+def set_guide(db, key):
+    with db:
+        db.execute("create table if not exists module_guide(doc text primary key)")
+        db.execute("delete from module_guide")
+        if key:
+            db.execute("insert into module_guide values(?)", (key,))
+
+
+def choose_guide(w):
+    from kambium_ui import Picker, actions, label, named, panel
+
+    dlg, box = panel(w, "Modulübersicht")
+    box.addWidget(
+        label(
+            "Importiere die Übersicht als PDF in die Bibliothek und wähle sie hier aus. Pro Zeile ein Kurscode mit Titel, etwa «L01 Klebstoffe»."
+        )
+    )
+    picker = Picker()
+    picker.addItem("Ohne Leitlinie", None)
+    for key, name in w.db.execute(
+        "select id,name from documents order by name collate nocase"
+    ):
+        picker.addItem(name, key)
+    picker.setCurrentIndex(max(0, picker.findData(selected_guide(w))))
+    box.addWidget(picker)
+    preview = named(label(""), "muted")
+    box.addWidget(preview)
+    ok = actions(dlg, box, "Leitlinie speichern")
+
+    def show():
+        guide = guide_map(w.db, picker.currentData())
+        ok.setEnabled(bool(guide) or not picker.currentData())
+        preview.setText(
+            (
+                f"{len(guide)} Module erkannt · " + ", ".join(sorted(guide)[:25])
+                if guide
+                else "Keine Modulcodes erkannt."
+            )
+            if picker.currentData()
+            else "Vorschläge anhand der Dokumente und Speicherorte."
+        )
+
+    picker.currentIndexChanged.connect(show)
+    show()
+    if dlg.exec():
+        set_guide(w.db, picker.currentData())
+        w.statusBar().showMessage(
+            "Leitlinie gespeichert · Ordner → Kursmodule vorschlagen", 5000
+        )

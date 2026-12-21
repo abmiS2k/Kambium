@@ -1,0 +1,183 @@
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from PySide6.QtCore import QPoint, QPointF, Qt, QTimer
+from PySide6.QtGui import QImage, QWheelEvent
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication, QPushButton
+
+from app import Window
+from course_plan import propose, set_guide
+from formulas import STARTERS, calculate, candidates, parse, scan
+from library import connect, digest, ingest
+from sample_pdf import Sample
+from topics import plain_notes
+
+
+class Math(unittest.TestCase):
+    def test_starters(self):
+        for _, formula, _, fields in STARTERS:
+            lhs, node, names = parse(formula)
+            self.assertEqual(len(fields), len(names))
+            self.assertGreaterEqual(calculate(node, dict.fromkeys(names, 2)), 0)
+        self.assertAlmostEqual(
+            calculate(parse(STARTERS[3][1])[1], dict(m_feucht=112, m_darr=100)), 12
+        )
+        self.assertAlmostEqual(
+            calculate(parse("v = π · D · n / 60000")[1], dict(D=300, n=4000)),
+            62.83185307,
+        )
+        self.assertEqual(calculate(parse("d = √(a²+b²)")[1], dict(a=3, b=4)), 5)
+        self.assertEqual(list(candidates("Volumen: V = l x b x h")), ["V = l * b * h"])
+
+    def test_untrusted(self):
+        for bad in [
+            "A = __import__('os')",
+            "D = a.b",
+            "V = a[1]",
+            "A = a**999",
+            "A = b + A",
+            "m = l; print(1)",
+            "a=1e999*b",
+            "v = lambda: x",
+            "r = sqrt(a,b)",
+        ]:
+            with self.assertRaises(ValueError, msg=bad):
+                parse(bad)
+        with self.assertRaises(ZeroDivisionError):
+            calculate(parse("d = l/b")[1], dict(l=1, b=0))
+
+    def test_notes(self):
+        self.assertEqual(
+            plain_notes("## **Holz**\n* *Text*\nA = l * b * h\n**Thema:** Holz"),
+            "Holz\n• Text\nA = l * b * h\nThema: Holz",
+        )
+
+
+class Workbench(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.db = connect(self.root)
+        self.addCleanup(self.db.close)
+        self.key = self.add("Skript.pdf", ["Tischplatte", "A = l * b"])
+
+    def add(self, name, lines):
+        path = self.root / name
+        path.parent.mkdir(exist_ok=True)
+        with Sample() as pdf:
+            for line in lines:
+                pdf.new_page().insert_text((50, 80), line)
+            pdf.save(path)
+        ingest(self.root, path)
+        return digest(path)
+
+    def window(self):
+        self.app = QApplication.instance() or QApplication([])
+        w = Window(self.root)
+        self.addCleanup(w.close)
+        w.show()
+        self.app.processEvents()
+        return w
+
+    def test_guide_and_location(self):
+        guide = self.add("Uebersicht.pdf", ["L01 Tischplatte", "Q08 Fertigung"])
+        key = self.add("Q08/Kurs.pdf", ["Plan"])
+        set_guide(self.db, guide)
+        results = {p.key: p for p in propose(self.db)}
+        self.assertNotIn(guide, results)
+        self.assertEqual(results[key].target, "Q08")
+        self.assertFalse(results[key].checked)
+        self.assertEqual(results[self.key].target, "L01")
+        self.assertIn("Modulübersicht", results[self.key].reason)
+
+    def test_analysis(self):
+        with self.db:
+            self.db.execute("delete from equations")
+            self.db.execute(
+                "update pages set notes='Formel: V = l * b * h' where number=1"
+            )
+        scan(self.root, None, None, lambda s: None, lambda: False, lambda *a: None)
+        self.assertEqual(
+            [
+                r[0]
+                for r in self.db.execute("select origin from equations order by number")
+            ],
+            ["KI-Vorschlag", "PDF"],
+        )
+
+    def test_calc_ui(self):
+        w = self.window()
+        w.links[5].click()
+        c = w.calculator
+        self.assertEqual(c.shown[0][2], self.key)
+        c.inputs["l"].setText("2,5")
+        c.inputs["b"].setText("3")
+        self.assertEqual(c.answer.text(), "A = 7,5")
+        c.original(self.key, 2)
+        self.assertEqual(w.row["number"], 2)
+        self.assertGreaterEqual(w.image.pixmap().devicePixelRatio(), 2)
+        w.query.setText("unauffindbar")
+        QTest.qWait(350)
+        self.assertIsNone(w.row)
+        w.query.setText("Tischplatte")
+        QTest.qWait(350)
+        self.assertEqual(w.row["number"], 1)
+
+    @patch("quality.vision", return_value="V = l * b * h")
+    def test_screenshot(self, vision):
+        w = self.window()
+        w.navigate(5)
+        image = QImage(160, 80, QImage.Format_RGB32)
+        image.fill(Qt.white)
+        QTimer.singleShot(
+            100, lambda: w.forms[-1].findChild(QPushButton, "primary").click()
+        )
+        w.calculator.capture(image)
+        self.assertEqual(list(w.calculator.inputs), ["l", "b", "h"])
+        self.assertEqual(
+            self.db.execute("select formula from captures").fetchone()[0],
+            "V = l * b * h",
+        )
+
+    def test_reject(self):
+        with self.db:
+            self.db.execute(
+                "update review set kind='Stift',draft='Falsch' where number=1"
+            )
+        w = self.window()
+        self.assertTrue(w.comment_pin.isVisible())
+        QTimer.singleShot(
+            90, lambda: w.forms[-1].findChild(QPushButton, "danger").click()
+        )
+        w.comment_pin.click()
+        self.assertEqual(
+            tuple(
+                self.db.execute(
+                    "select checked,draft,confirmed from review where number=1"
+                ).fetchone()
+            ),
+            (1, "", ""),
+        )
+
+    def test_scroll(self):
+        w = self.window()
+        bar = w.view.verticalScrollBar()
+        bar.setRange(0, 600)
+        event = QWheelEvent(
+            QPointF(10, 10),
+            QPointF(10, 10),
+            QPoint(),
+            QPoint(0, -120),
+            Qt.NoButton,
+            Qt.NoModifier,
+            Qt.NoScrollPhase,
+            False,
+        )
+        QApplication.sendEvent(w.view.viewport(), event)
+        self.assertTrue(hasattr(bar, "_glide"))
+        QTest.qWait(200)
+        self.assertGreater(bar.value(), 0)

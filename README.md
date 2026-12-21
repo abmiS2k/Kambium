@@ -4,6 +4,14 @@ Kambium ist eine lokale PDF-Bibliothek für Unterrichtsunterlagen, Normen und ha
 
 [Mac-Version herunterladen](https://github.com/abmiS2k/Kambium-Downloads/releases/latest) · [Handbuch](docs/Handbuch.md) · [Versionen](https://github.com/abmiS2k/Kambium/releases)
 
+## Neu in 0.17.0
+
+- Die Suche aktualisiert die Treffer beim Tippen. Die PDF-Vorschau rendert mit höherer Pixeldichte. Mausradbewegungen werden geglättet.
+- Der Fachrechner zeigt Gegeben, Gesucht, Lösungsweg und Ergebnis. Er enthält acht Grundformeln. Gleichungen aus PDFs und lokal eingefügten Screenshots stehen vor den Grundformeln.
+- Wähle für bereits importierte PDFs **Analyse → Gesamte Bibliothek → Aufgaben wählen → Formeln erfassen**. Deaktiviere «Inhalte erschliessen», wenn du nur die lokale Formelsuche möchtest. Prüfe erkannte Formeln und Einheiten am Original.
+- Unter **Bibliothek → Ordner → Modulübersicht auswählen** kannst du ein importiertes PDF als Leitlinie festlegen. Vorschläge berücksichtigen auch den Speicherort.
+- Die Analyse zeigt den Bearbeitungsstand. Über das Stiftsymbol auf der Seite kannst du Vorschläge annehmen, bearbeiten oder ablehnen. KI-Entwürfe werden als Klartext angezeigt.
+
 ## Neu in 0.16.1
 
 Kambium setzt die Analyse fort, wenn ein Modell keine Zusammenfassung oder nur ein Thema liefert. Bestehende Entwürfe bleiben auf diesen Seiten erhalten.

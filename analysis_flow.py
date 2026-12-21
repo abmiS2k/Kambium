@@ -83,6 +83,10 @@ class Plan:
                         emit,
                         self.missing,
                     )
+            elif task == "Formeln erfassen":
+                from formulas import scan
+
+                result = scan(root, self.key, self.number, notify, cancelled, emit)
             elif task == "Suchindex erneuern":
                 result = rebuild(root, notify, cancelled, emit)
             else:
@@ -127,8 +131,10 @@ class Analysis(QScrollArea):
         )
         self.details = [
             f"Seite {row['number']}   ·   {name}" if row else name,
-            f"{row['total']} Seiten   ·   {name}" if row else name,
-            f"{fmt(count)} PDFs   ·   {fmt(pages)} Seiten inklusive Normen",
+            f"{row['total']} {'Seite' if row['total'] == 1 else 'Seiten'}   ·   {name}"
+            if row
+            else name,
+            f"{fmt(count)} {'PDF' if count == 1 else 'PDFs'}   ·   {fmt(pages)} {'Seite' if pages == 1 else 'Seiten'} inklusive Normen",
         ]
         self.pages = pages
         self.revision = self.version()
@@ -141,7 +147,7 @@ class Analysis(QScrollArea):
 
     def setup(self):
         self.ai = True
-        self.check = self.ink = self.index = self.cloud = False
+        self.formulas = self.check = self.ink = self.index = self.cloud = False
         self.missing = True
 
     def show_step(self, n):
@@ -205,6 +211,31 @@ class Analysis(QScrollArea):
         self.box.addWidget(frame)
         return layout
 
+    def overview(self, key=None, number=None):
+        where = ""
+        args = []
+        if key:
+            where = " where rowid in (select pid from page_lookup where doc=?)"
+            args.append(key)
+            if number:
+                where += " and number=?"
+                args.append(number)
+        total, ready = self.w.db.execute(
+            "select count(*),count(nullif(notes,'')) from pages" + where, args
+        ).fetchone()
+        inspected, checked, open_count = self.w.db.execute(
+            """select count(*), count(*) filter(where checked=1), count(*) filter(where checked=0 and (warning<>'' or kind<>'' or draft<>'')) from review where (?1 is null or doc=?1) and (?2 is null or number=?2)""",
+            (key, number),
+        ).fetchone()
+        formulas = self.w.db.execute(
+            "select count(*) from equations where (?1 is null or doc=?1) and (?2 is null or number=?2)",
+            (key, number),
+        ).fetchone()[0]
+        return (
+            f"KI-Entwürfe   {fmt(ready)} vorhanden · {fmt(total - ready)} offen     /     Formelfundstellen   {fmt(formulas)}\n"
+            f"Seitenprüfung   {fmt(checked)} quittiert · {fmt(open_count)} mit offenem Hinweis · {fmt(inspected - checked - open_count)} unauffällig · {fmt(total - inspected)} ausstehend"
+        )
+
     def extent(self):
         if not self.pages:
             self.heading(
@@ -217,6 +248,8 @@ class Analysis(QScrollArea):
             "Was möchtest du bearbeiten?",
             "Die Suche funktioniert bereits ohne Analyse. Hier kannst du Inhalte ergänzen oder prüfen.",
         )
+        self.summary = named(label(""), "flowTitle")
+        self.card().addWidget(self.summary)
         self.choices = QButtonGroup(self.widget_parent)
         for i, ic in enumerate(["file-search", "file-text", "library-big"]):
             frame = named(QFrame(), "option")
@@ -266,6 +299,12 @@ class Analysis(QScrollArea):
         if i != self.scope:
             self.setup()
         self.scope = i
+        self.summary.setText(
+            self.overview(
+                self.current["doc"] if i != 2 else None,
+                self.current["number"] if i == 0 else None,
+            )
+        )
         for b in self.choices.buttons():
             f = b.parentWidget()
             selected = b.isChecked()
@@ -322,6 +361,12 @@ class Analysis(QScrollArea):
         extra = self.card()
         self.option(
             extra,
+            "formulas",
+            "Formeln erfassen",
+            "Bestehende PDFs und Entwürfe lokal für den Fachrechner auswerten. Neue KI-Entwürfe werden automatisch berücksichtigt.",
+        )
+        self.option(
+            extra,
             "check",
             "Seiten prüfen",
             "Fehlende Prüfungen ergänzen und mögliche Handschrift markieren. Ohne KI.",
@@ -369,7 +414,7 @@ class Analysis(QScrollArea):
         self.local_name.setText(f"{self.w.local_provider}   ·   {self.w.local_model}")
         for item in (self.local_name, self.change):
             item.setVisible(local)
-        self.next.setEnabled(self.ai or self.check or self.index)
+        self.next.setEnabled(self.ai or self.check or self.index or self.formulas)
 
     def prepare(self):
         if self.version() != self.revision:
@@ -415,6 +460,8 @@ class Analysis(QScrollArea):
             amount = pending if self.missing else total
             if amount:
                 self.jobs.append("Inhalte erschliessen")
+        if self.formulas:
+            self.jobs.append("Formeln erfassen")
         if self.index:
             self.jobs.append("Suchindex erneuern")
         box.addWidget(
@@ -556,6 +603,7 @@ class Analysis(QScrollArea):
     def result(self):
         self.heading("Ergebnis", self.details[self.scope])
         box = self.card()
+        box.addWidget(named(label(self.overview(self.key, self.number)), "flowTitle"))
         box.addWidget(label(self.message))
         if self.scope == 2:
             box.addWidget(
