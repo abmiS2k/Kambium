@@ -68,7 +68,117 @@ BASE_TERMS = (
     ("Schallschutz", "sound insulation"),
     ("Brandschutz", "fire protection"),
     ("Persönliche Schutzausrüstung", "PSA", "personal protective equipment", "PPE"),
+    ("Gesamtpuffer", "GP"),
+    ("Frühester Anfangszeitpunkt", "FAZ"),
+    ("Frühester Endzeitpunkt", "FEZ"),
+    ("Spätester Anfangszeitpunkt", "SAZ"),
+    ("Spätester Endzeitpunkt", "SEZ"),
+    ("Schweizerischer Ingenieur- und Architektenverein", "SIA"),
+    ("Verband Schweizerischer Schreinermeister und Möbelfabrikanten", "VSSM"),
+    ("Staatssekretariat für Wirtschaft", "SECO"),
+    ("Schweizerische Unfallversicherungsanstalt", "Suva"),
+    ("Arbeitsgesetz", "ArG"),
+    ("Verordnung zum Arbeitsgesetz", "ArGV"),
+    ("Vereinigung Kantonaler Feuerversicherungen", "VKF"),
+    ("Schweizerische Normen-Vereinigung", "SNV"),
+    ("Deutsches Institut für Normung", "DIN"),
+    ("International Organization for Standardization", "ISO"),
+    ("Hochdichte Faserplatte", "HDF", "high density fibreboard"),
+    ("Hochdrucklaminat", "HPL", "high pressure laminate"),
+    ("Konstruktionsvollholz", "KVH"),
+    ("Polyvinylacetat", "PVAc"),
+    ("Polyurethan", "PUR"),
+    ("Computer Numerical Control", "CNC"),
+    ("Computer Aided Design", "CAD"),
+    ("Computer Aided Manufacturing", "CAM"),
+    ("Qualitätsmanagement", "QM"),
+    ("Qualitätssicherung", "QS"),
+    ("Mehrwertsteuer", "MWST"),
 )
+SHORT = r"[A-ZÄÖÜ][A-ZÄÖÜ0-9]{1,9}"
+LONG = r"[A-Za-zÄÖÜäöüß]{2,40}(?:[ \t-]+[A-Za-zÄÖÜäöüß]{2,40}){0,6}"
+DEFINITION = re.compile(rf"({SHORT})\s*(?:[=:–—]\s*({LONG})|\(\s*({LONG})\s*\))\.?")
+PAREN = re.compile(rf"\(({SHORT})\)")
+
+
+def short_code(word):
+    return bool(re.fullmatch(SHORT, word)) or word in {"Suva", "ArG", "ArGV", "PVAc"}
+
+
+def spells(full, code):
+    letters = iter(full.upper())
+    return all(c in letters for c in code)
+
+
+def extract_abbreviations(text):
+    """Only explicit definitions, never expand an isolated uppercase word."""
+    found = set()
+    if not any(c in text for c in "(:=–—"):
+        return found
+    for line in text.splitlines():
+        line = line.strip()
+        if not any(x in line for x in "(:=–—"):
+            continue
+        match = DEFINITION.fullmatch(line)
+        if match:
+            code, definition, bracket = match.groups()
+            full = definition or bracket
+            if (
+                len(full) > len(code)
+                and any(c.islower() for c in full)
+                and full[0].upper() == code[0]
+                and spells(full, code)
+            ):
+                found.add((full, code))
+        for match in PAREN.finditer(line):
+            code = match[1]
+            words = line[max(0, match.start() - 120) : match.start()].split()[-7:]
+            for start in range(len(words) - 1, -1, -1):
+                full = " ".join(words[start:])
+                if (
+                    not re.fullmatch(LONG, full)
+                    or len(full) <= len(code)
+                    or not any(c.islower() for c in full)
+                ):
+                    continue
+                parts = [
+                    p
+                    for p in re.split(r"[ -]", full)
+                    if p.lower() not in {"für", "und", "der", "des", "of", "and", "for"}
+                ]
+                if not parts or parts[0] != words[start].split("-")[0]:
+                    continue
+                if len(parts) == 1:
+                    # Compound noun, e.g. Gesamtpuffer (GP).
+                    if (
+                        len(words[start:]) == 1
+                        and full[0] == code[0]
+                        and spells(full, code)
+                    ):
+                        found.add((full, code))
+                        break
+                elif "".join(p[0] for p in parts).upper() == code:
+                    found.add((full, code))
+                    break
+    return found
+
+
+def abbreviations(db):
+    """Retain distinct meanings and prefer cited PDF entries."""
+    entries = {}
+    for i, group in enumerate(groups(db)):
+        for code in group:
+            if short_code(code):
+                other = tuple(t for t in group if t != code)
+                if not other or short_code(other[0]):
+                    continue
+                key = (code.casefold(), other[0].casefold())
+                previous = entries.get(key)
+                extra = previous[0][2:] if previous else ()
+                entries[key] = ((code, *other, *extra), i < len(BASE_TERMS))
+    return [entries[key] for key in sorted(entries)]
+
+
 # Only take explicit, single-word equivalences. No inference from co-occurrence.
 PAIR = re.compile(
     r"\b([^\W\d_]{4,48})[ \t]*\([ \t]*(?:auch:|auch(?=[ \t]+(?-i:[A-ZÄÖÜ]))|synonym:|engl\.?[:]?|englisch:)[ \t]+([^\W\d_]{3,48})[ \t]*\)",
@@ -85,7 +195,7 @@ def extract_pairs(text):
 def update_pairs(db, doc, number, body, *, replace=False):
     if replace:
         db.execute("delete from term_pairs where doc=? and number=?", (doc, number))
-    pairs = extract_pairs(body)
+    pairs = extract_pairs(body) | extract_abbreviations(body)
     if pairs:
         db.executemany(
             "insert or ignore into term_pairs values(?,?,?,?)",
@@ -95,7 +205,7 @@ def update_pairs(db, doc, number, body, *, replace=False):
 
 def install_terms(db):
     if db.execute(
-        "select 1 from sqlite_master where type='table' and name='term_pairs'"
+        "select 1 from sqlite_master where type='index' and name='term_abbreviations'"
     ).fetchone():
         return
     with db:
@@ -107,8 +217,11 @@ def install_terms(db):
         )
         db.execute("""create trigger if not exists clear_term_pairs after delete on documents
         begin delete from term_pairs where doc=old.id; end""")
+        db.execute(
+            "create index if not exists term_abbreviations on term_pairs(alias,term)"
+        )
         for doc, n, text in db.execute(
-            "select doc,number,body from pages where instr(body,'(')>0"
+            "select doc,number,body from pages where instr(body,'(') or instr(body,'=') or instr(body,':') or instr(body,'–') or instr(body,'—')"
         ):
             update_pairs(db, doc, n, text)
 
@@ -250,7 +363,9 @@ def tokens(s):
 def page_index(db):
     """Connection-local lookup. FTS5 cannot index its doc metadata column."""
     db.execute("drop table if exists temp.page_lookup")
-    db.execute("create temp table page_lookup as select rowid pid,doc,number from pages")
+    db.execute(
+        "create temp table page_lookup as select rowid pid,doc,number from pages"
+    )
     db.execute("create index temp.by_document on page_lookup(doc,number,pid)")
 
 
@@ -278,7 +393,10 @@ def search(
     )
     if ref:
         query = query[: ref.start()] + " " + query[ref.end() :]
-    query = re.sub(r"\b(?:norm(?:en)?|sia|din|iso)\b", " ", query, flags=re.IGNORECASE)
+    if query.strip().casefold() not in {"sia", "din", "iso"}:
+        query = re.sub(
+            r"\b(?:norm(?:en)?|sia|din|iso)\b", " ", query, flags=re.IGNORECASE
+        )
     if preferred:
         query = re.sub(
             r"\b(?:was|sagt|die|der|den|zu|laut|nach|gemäss|in|steht|zum)\b",

@@ -254,11 +254,16 @@ class Workspace:
         self.flow = Analysis(self)
         self.stack.addWidget(self.flow)
         self.stack.addWidget(action_page(self, True))
-        self.stack.addWidget(self.lexicon())
+        self.glossary = Directory(self)
+        self.stack.addWidget(self.glossary.view)
+        self.term_query = self.glossary.term_query
+        self.term_go = self.glossary.term_go
         from calculator import Calculator
 
         self.calculator = Calculator(self)
         self.stack.addWidget(self.calculator)
+        self.abbreviations = Directory(self, short=True)
+        self.stack.addWidget(self.abbreviations.view)
         self.manager = None
         box = QVBoxLayout(self.rail)
         box.setContentsMargins(14, 24, 14, 14)
@@ -288,7 +293,9 @@ class Workspace:
         link("Bibliothek", "library-big", lambda: self.navigate(1))
         link("Analyse", "scan-text", lambda: self.navigate(2))
         link("Fachbegriffe", "book-open", self.open_glossary)
+        link("Abkürzungen", "languages", lambda: self.navigate(6))
         link("Fachrechner", "calculator", lambda: self.navigate(5))
+        self.links.insert(-1, self.links.pop())
         self.links[0].setChecked(True)
         box.addSpacing(15)
         box.addWidget(named(QLabel("KURSMODULE"), "caption"))
@@ -338,14 +345,15 @@ class Workspace:
             self.expand()
         if n == 2 and self.stack.currentIndex() != 2:
             self.flow.enter()
-        if n == 4:
-            self.load_terms()
+        if n in (4, 6):
+            directory = self.glossary if n == 4 else self.abbreviations
+            directory.load_terms()
         if n == 5:
             self.calculator.load()
         self.stack.setCurrentIndex(n)
-        if n == 4:
-            self.term_query.setFocus()
-            self.term_query.selectAll()
+        if n in (4, 6):
+            directory.term_query.setFocus()
+            directory.term_query.selectAll()
         for i, b in enumerate(self.links):
             b.setChecked(i == n)
         if n == 1 and self.manager is None:
@@ -363,6 +371,19 @@ class Workspace:
         if self.stack.currentIndex() == 1:
             self.manager = Manager(self, embedded=True)
             self.library_layout.addWidget(self.manager.dialog, 1)
+
+    def open_source(self, key, n):
+        self.navigate(0)
+        self.query.clear()
+        self.clear_filters()
+        self.refresh()
+        for bucket, rows in enumerate(self.buckets):
+            for i, r in enumerate(rows):
+                if r["doc"] == key:
+                    self.select(bucket)
+                    self.list.setCurrentRow(i)
+                    self.goto_page(n)
+                    return
 
     def open_entry(self, doc):
         self.manager.reset()
@@ -477,12 +498,21 @@ class Workspace:
         self.result_title.setText("Suchergebnisse" if self.has_hits else "Dokumente")
         self.result_title.setToolTip(self.directory.currentText())
 
-    def lexicon(self):
-        view, box, head = page("Fachbegriffe")
+
+class Directory:
+    def __init__(self, window, short=False):
+        self.window = window
+        self.db = window.db
+        self.short = short
+        self.view, box, head = page("Abkürzungen" if short else "Fachbegriffe")
         self.term_count = named(QLabel(), "muted")
         head.addWidget(self.term_count)
         self.term_query = named(QLineEdit(), "query")
-        self.term_query.setPlaceholderText("Begriff, Synonym oder Abkürzung suchen …")
+        self.term_query.setPlaceholderText(
+            "Kürzel oder Langform suchen …"
+            if short
+            else "Begriff, Synonym oder Abkürzung suchen …"
+        )
         self.term_query.setClearButtonEnabled(True)
         self.term_query.addAction(symbol("search"), QLineEdit.LeadingPosition)
         box.addWidget(self.term_query)
@@ -512,25 +542,37 @@ class Workspace:
             self.term_info,
         ]:
             detail.addWidget(item)
+        self.citations = []
+        for i in range(3):
+            source_button = btn(
+                "",
+                lambda i=i: self.window.open_source(*self.locations[i]),
+                "file-search",
+                "action",
+            )
+            detail.addWidget(source_button)
+            source_button.hide()
+            self.citations.append(source_button)
         detail.addStretch()
         detail.addWidget(
-            named(label("Die aktuellen Suchfilter bleiben aktiv."), "muted")
+            named(label("Die aktuellen Suchfilter gelten für die Suche."), "muted")
         )
         detail.addWidget(self.term_go)
         self.term_query.textChanged.connect(self.filter_terms)
         self.terms.currentItemChanged.connect(self.term_detail)
         self.terms.itemActivated.connect(self.use_term)
         self.term_query.returnPressed.connect(self.use_term)
-        return view
 
     def load_terms(self):
-        from retrieval import BASE_TERMS, groups
+        from retrieval import BASE_TERMS, abbreviations, groups
 
+        data = (
+            abbreviations(self.db)
+            if self.short
+            else [(g, i < len(BASE_TERMS)) for i, g in enumerate(groups(self.db))]
+        )
         self.entries = sorted(
-            [
-                (g, i < len(BASE_TERMS), " ".join(g).casefold())
-                for i, g in enumerate(groups(self.db))
-            ],
+            [(g, base, " ".join(g).casefold()) for g, base in data],
             key=lambda x: x[0][0].casefold(),
         )
         self.filter_terms()
@@ -541,12 +583,18 @@ class Workspace:
         self.terms.clear()
         for i, (g, _, text) in enumerate(self.entries):
             if q in text:
-                item = QListWidgetItem(g[0])
+                item = QListWidgetItem(f"{g[0]}    ·    {g[1]}" if self.short else g[0])
                 item.setData(Qt.UserRole, i)
                 item.setToolTip(" · ".join(g))
                 self.terms.addItem(item)
         self.terms.blockSignals(False)
-        self.term_count.setText(f"{self.terms.count()} Begriffe")
+        n = self.terms.count()
+        noun = (
+            ("Abkürzung" if n == 1 else "Abkürzungen")
+            if self.short
+            else ("Begriff" if n == 1 else "Begriffe")
+        )
+        self.term_count.setText(f"{n} {noun}")
         if self.terms.count():
             self.terms.setCurrentRow(0)
         else:
@@ -557,10 +605,15 @@ class Workspace:
 
         from retrieval import phrase, tokens
 
+        self.locations = []
+        for b in self.citations:
+            b.hide()
         self.term_go.setEnabled(bool(item))
         if not item:
             self.term_source.clear()
-            self.term_title.setText("Kein passender Begriff")
+            self.term_title.setText(
+                "Keine passende Abkürzung" if self.short else "Kein passender Begriff"
+            )
             self.term_alias.setText("Versuche einen kürzeren Suchbegriff.")
             self.term_info.clear()
             return
@@ -569,7 +622,11 @@ class Workspace:
             "GRUNDWORTSCHATZ" if base else "AUS PDF   ·   AUTOMATISCH ERKANNT"
         )
         self.term_title.setText(group[0])
-        self.term_alias.setText("Weitere Bezeichnungen\n\n" + "\n".join(group[1:]))
+        self.term_alias.setText(
+            ("\n".join(group[1:]))
+            if self.short
+            else "Weitere Bezeichnungen\n\n" + "\n".join(group[1:])
+        )
         expr = " OR ".join(phrase(tokens(t)) for t in group)
         n = self.db.execute(
             "select count(*) from pages where pages match ?", (expr,)
@@ -577,15 +634,23 @@ class Workspace:
         text = ("1 Seite" if n == 1 else f"{n} Seiten") + " in der gesamten Bibliothek"
         if not base:
             citations = self.db.execute(
-                """select name,number from term_pairs join documents on id=doc
+                """select name,number,doc from term_pairs join documents on id=doc
             where term=? and alias=? order by name,number limit 3""",
-                group,
+                (group[1], group[0]) if self.short else group,
             )
-            text += "\n\n" + "\n".join(
-                f"{Path(name).name} · S. {number}" for name, number in citations
-            )
+            for button, (name, number, key) in zip(self.citations, citations):
+                self.locations.append((key, number))
+                caption = f"{Path(name).name} · S. {number}"
+                button.setText(
+                    button.fontMetrics().elidedText(caption, Qt.ElideMiddle, 260)
+                )
+                button.setToolTip(
+                    caption + " · Original öffnen und Suchfilter zurücksetzen"
+                )
+                button.show()
         self.term_info.setText(text)
 
     def use_term(self):
         if self.terms.currentItem():
-            self.search_term(self.terms.currentItem().text())
+            group, _, _ = self.entries[self.terms.currentItem().data(Qt.UserRole)]
+            self.window.search_term(group[0])

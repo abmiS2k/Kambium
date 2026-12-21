@@ -4,6 +4,13 @@ Kambium ist eine lokale PDF-Bibliothek für Unterrichtsunterlagen, Normen und ha
 
 [Mac-Version herunterladen](https://github.com/abmiS2k/Kambium-Downloads/releases/latest) · [Handbuch](docs/Handbuch.md) · [Versionen](https://github.com/abmiS2k/Kambium/releases)
 
+## Neu in 0.19.0
+
+- **Abkürzungen** steht neben den Fachbegriffen. Suche nach Kürzel oder Langform. Kambium zeigt die Herkunft an und öffnet die Fundstelle im PDF. Mehrere Bedeutungen bleiben getrennt sichtbar.
+- Bestehende Unterlagen werden beim ersten Öffnen lokal auf Abkürzungen geprüft. Der erste Start kann daher etwas länger dauern. Ein erneuter Import und ein KI-Modell sind dafür nicht nötig.
+- **Analyse** zeigt den Stand für den gewählten Umfang in drei Zeilen. Die Seitenangabe in der PDF-Ansicht hat mehr Abstand zu den Schaltflächen.
+- **Fachrechner** filtert Wortlisten und Einheitenangaben aus den automatisch erkannten Formeln. Die Bereinigung erfasst auch bestehende Einträge. Originale und manuell bestätigte Screenshots bleiben erhalten.
+
 ## Neu in 0.18.0
 
 - Kambium liest Beschriftungen in eingebetteten Bildern auch auf PDF-Seiten mit digitalem Text. Für bestehende PDFs wähle **Analyse → Gesamte Bibliothek → Aufgaben wählen → Bilder und Grafiken lesen**. Einzelne PNG- und JPEG-Dateien lassen sich ebenfalls importieren.

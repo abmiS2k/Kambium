@@ -321,18 +321,7 @@ class Calculator(QWidget):
         self.steps = steps
 
     def original(self, key, n):
-        w = self.w
-        w.navigate(0)
-        w.query.clear()
-        w.clear_filters()
-        w.refresh()
-        for bucket, rows in enumerate(w.buckets):
-            for i, r in enumerate(rows):
-                if r["doc"] == key:
-                    w.select(bucket)
-                    w.list.setCurrentRow(i)
-                    w.goto_page(n)
-                    return
+        self.w.open_source(key, n)
 
     def remove(self, n):
         dlg, box = panel(self.w, "Screenshot und Formel entfernen?")
