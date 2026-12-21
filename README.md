@@ -6,7 +6,13 @@ Kambium ist eine lokale PDF-Bibliothek für Unterrichtsunterlagen, Normen und ha
 
 [Design und Komponenten](docs/Komponenten.md) · [Entwicklung und Freigabe](CONTRIBUTING.md)
 
-## In Entwicklung
+## Wer hat Kambium programmiert?
+
+Die Projektleitung gibt die Anforderungen, die Gestaltung und die Prioritäten vor und testet Kambium im Alltag. OpenAI Codex hat im Auftrag der Projektleitung die Anwendung programmiert, Tests geschrieben und Releases vorbereitet. Die [Pull Requests](https://github.com/abmiS2k/Kambium/pulls?q=is%3Apr+is%3Amerged) dokumentieren die Änderungen. Für die Offline-Suche ist kein OpenAI-Konto nötig.
+
+## Neu in 0.23.0
+
+Bei aktivem Hermes-Plugin `mobile_device` bietet Kambium eine gezielte Anpassung des Standardprofils mit Sicherung an.
 
 Hermes kann den lokalen Schlüssel auf Wunsch pro Port im macOS-Schlüsselbund speichern. [Einrichtung und Entfernen](docs/Handbuch.md#hermes-einrichten)
 

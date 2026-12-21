@@ -94,6 +94,7 @@ def local_models(parent):
         LM,
         OLLAMA,
         PROVIDERS,
+        ActiveTools,
         hermes_models,
         local_name,
         use_hermes,
@@ -170,6 +171,41 @@ def local_models(parent):
     error = named(label(""), "formError")
     for widget in (trust, vision, remember, status, details, error):
         layout.addWidget(widget)
+    repair_button = btn(
+        "Mobile-Plugin für die API deaktivieren …",
+        lambda: fix_profile(),
+        style="action",
+    )
+    layout.addWidget(repair_button)
+    groups = ()
+
+    def fix_profile():
+        from hermes_profile import repair
+
+        if groups != ("mobile_device",) or not Notice.question(
+            parent,
+            "Hermes-Profil anpassen?",
+            "Nur für das Standardprofil in ~/.hermes/config.yaml. Kambium sichert die Datei und markiert folgende Gruppen für die API als bereits bekannt, damit Hermes sie bei leerer Werkzeugliste nicht automatisch aktiviert. Andere Plattformen bleiben unverändert.\n\n"
+            + ", ".join(groups)
+            + "\n\nVerwendest du ein anderes Profil, wähle Abbrechen.",
+        ):
+            return
+        try:
+            backup = repair()
+        except (OSError, UnicodeError):
+            error.setText(
+                "Zugriff auf ~/.hermes/config.yaml fehlgeschlagen. Dateirechte und Profil prüfen."
+            )
+        except ValueError as exc:
+            error.setText(str(exc))
+        else:
+            repair_button.hide()
+            error.hide()
+            status.setText(
+                f"Profil angepasst. Sicherung in ~/.hermes/{backup}. Hermes-Gateway neu starten und erneut verbinden."
+            )
+            status.show()
+
     select = actions(dlg, layout, "Modell verwenden", submit=lambda: submit())
 
     def submit():
@@ -227,6 +263,7 @@ def local_models(parent):
         model_field.setVisible(not first)
         details.setVisible(not first)
         error.hide()
+        repair_button.hide()
         connected.setText(f"Verbunden  ·  127.0.0.1:{port.value()}")
         select.setText("Verbinden" if first else "Modell verwenden")
 
@@ -262,7 +299,7 @@ def local_models(parent):
         timer.start()
 
     def ready():
-        nonlocal active
+        nonlocal active, groups
         if not active.done():
             return
         timer.stop()
@@ -276,6 +313,8 @@ def local_models(parent):
             names.extend(future.result())
         except ValueError as exc:
             state()
+            groups = exc.groups if isinstance(exc, ActiveTools) else ()
+            repair_button.setVisible(groups == ("mobile_device",))
             error.setText(str(exc))
             error.show()
             key.setFocus()
