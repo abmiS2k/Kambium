@@ -22,6 +22,10 @@ class Theme:
     radius: int = 10
     gutter: int = 32
     row: int = 44
+    section_gap: int = 14
+    field_gap: int = 6
+    control_height: int = 40
+    warning: str = "#963d2c"
 
 
 DEFAULT = Theme()

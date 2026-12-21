@@ -92,13 +92,18 @@ def panel(parent, title, width=510):
     return form, form.body
 
 
-def actions(dialog, layout, text, destructive=False, cancel=True):
+def actions(dialog, layout, text, destructive=False, cancel=True, *, submit=None):
     row = QHBoxLayout()
     row.setSpacing(10)
     row.addStretch()
     if cancel:
-        row.addWidget(btn("Abbrechen", dialog.reject, style="action"))
-    ok = btn(text, dialog.accept, style="danger" if destructive else "primary")
+        back = btn("Abbrechen", dialog.reject, style="action")
+        back.setProperty("footer", True)
+        row.addWidget(back)
+    ok = btn(
+        text, submit or dialog.accept, style="danger" if destructive else "primary"
+    )
+    ok.setProperty("footer", True)
     row.addWidget(ok)
     layout.addLayout(row)
     return ok

@@ -4,6 +4,10 @@
 - **develop** bündelt die geprüften Änderungen für die nächste Version.
 - **feature/** und **fix/** sind kurzlebige Arbeitsbranches ab develop. Änderungen per Pull Request nach develop übernehmen und nach erfolgreichem Merge den Arbeitsbranch löschen.
 
+## Oberfläche
+
+Neue Ansichten aus [Kambium UI](docs/Komponenten.md) zusammensetzen. Fehlende wiederverwendbare Bausteine zuerst dort mit Beispiel und Test ergänzen. Farben, Abstände und Zustände zentral definieren. Vor dem Pull Request die Ansicht in der Vorschau mit kleiner Fensterhöhe, grösserer Schrift sowie leerer, fehlerhafter und gültiger Eingabe prüfen.
+
 ## Freigabe
 
 Den macOS-Build erst starten, wenn der Auftraggeber ausdrücklich eine Version testen möchte. Bis dahin bleiben Änderungen auf Arbeitsbranches oder develop. Quellcode-Tests, Oberflächenprüfungen und Leistungsmessungen können jederzeit ohne Paketierung laufen. Für einen Test ohne Veröffentlichung im manuellen Workflow die Release-Option ausgeschaltet lassen. Schritte 3 und 4 gelten für die vereinbarte Veröffentlichung.

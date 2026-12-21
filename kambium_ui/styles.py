@@ -84,8 +84,8 @@ QComboBox{background:@{paper};border-radius:8px;padding:7px 26px 7px 10px}
 QStatusBar{background:#f8faf7}
 
 
-QLabel#flowStep,QLabel#activeStep{font-size:14px;padding:9px 0 12px;color:#64786b;border-bottom:2px solid @{line}}
-QLabel#activeStep{color:#114f38;border-color:#145339;font-weight:600}
+QLabel#flowStep,QLabel#activeStep{font-size:14px;padding:9px 0 12px;color:@{muted};border-bottom:2px solid @{line}}
+QLabel#activeStep{color:@{accent};border-color:@{accent};font-weight:600}
 QFrame#option,QFrame#chosen{background:@{paper};border-radius:13px;border:1px solid @{line}}
 QFrame#option:hover{border-color:#6b9982}
 QFrame#chosen{background:@{tint};border-color:#4e896c}
@@ -110,7 +110,10 @@ QPushButton#scopeChoice:checked,QPushButton#scopeChoice:checked:hover{color:@{ac
 QPushButton#scopeChoice:disabled{color:#829288}
 QPushButton#method:checked:hover{background:#d9ebdd;color:#114631}
 QLabel#flowStep,QLabel#activeStep{border:0;border-bottom:2px solid @{line}}
-QLabel#activeStep{border-bottom:2px solid #145339}
+QLabel#activeStep{border-bottom:2px solid @{accent}}
+QFrame#form QLabel#formError{color:@{warning};border-left:3px solid @{warning};padding:5px 10px}
+QFrame#form QPushButton[footer="true"] {min-height:20px;padding:9px 15px;font-size:14px}
+QFrame#form QComboBox,QFrame#form QSpinBox#portInput {min-height:21px;padding:9px 10px}
 QLabel#flowTitle{font-size:15px;color:#213d31;font-weight:600}
 """
 
@@ -119,6 +122,8 @@ QScrollArea#route,QScrollArea#route > QWidget > QWidget {background:@{canvas};bo
 QFrame#form,QFrame#guide {background:@{paper};border-radius:@{radius}px;border:1px solid @{line}}
 QFrame#form QLabel {background:transparent}
 QFrame#form QLineEdit,QFrame#form QComboBox {min-height:21px}
+QFrame#form QSpinBox#portInput {background:@{paper};border:1px solid #d6e0d8;border-radius:7px;padding:8px 10px}
+QFrame#form QSpinBox#portInput:focus {border-color:@{accent}}
 QFrame#selection {background:@{paper};border:1px solid @{line};border-radius:@{radius}px}
 QListView#options {outline:none;border:0;background:@{paper}}
 QListView#options::item {border-radius:6px;padding:9px 12px;min-height:18px}
