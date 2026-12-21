@@ -136,7 +136,7 @@ class TestGraphics(unittest.TestCase):
             import_batch(self.root, [path], quiet, workers=2)
             self.assertEqual(digest(path), original)
             doc = self.db.execute(
-                "select doc from originals where path=?", (str(path),)
+                "select doc from originals where path=?", (str(path.resolve()),)
             ).fetchone()[0]
             self.assertTrue(search(self.db, "Schnittbreite", doc)[2])
             self.assertEqual(digest(self.root / "pdf" / (doc + ".pdf")), doc)
