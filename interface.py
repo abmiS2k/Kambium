@@ -10,7 +10,7 @@ from PySide6.QtWidgets import (
     QStyledItemDelegate,
 )
 
-from brand import draw
+from brand import SCALE, draw
 from kambium_ui import DEFAULT
 
 
@@ -18,7 +18,7 @@ class DocumentRow(QStyledItemDelegate):
     def __init__(self, parent, window):
         self.window = window
         super().__init__(parent)
-        self.symbol = draw("doc", 60)
+        self.symbol = draw("doc", 22 * SCALE)
 
     def sizeHint(self, opt, index):
         return QSize(100, 129 if getattr(self.window, "has_hits", False) else 66)

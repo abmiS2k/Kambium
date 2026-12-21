@@ -4,6 +4,12 @@ Kambium ist eine lokale PDF-Bibliothek für Unterrichtsunterlagen, Normen und ha
 
 [Mac-Version herunterladen](https://github.com/abmiS2k/Kambium-Downloads/releases/latest) · [Handbuch](docs/Handbuch.md) · [Versionen](https://github.com/abmiS2k/Kambium/releases)
 
+## Neu in 0.21.0
+
+- Unter **Einstellungen → Lokales Modell → Hermes** kannst du ein lokales Hermes-Agent-Gateway verbinden und das Modell aus der Liste wählen. Die Bildanalyse ist optional.
+- Kambium verbindet sich mit 127.0.0.1, standardmässig auf Port 8642. Der lokale Schlüssel gilt in Kambium nur für die laufende Sitzung. Verwende ein separates Hermes-Profil mit lokalem Modell ohne externe Weiterleitung, MCP-Server oder Werkzeuge. Hermes kann Sitzungen speichern.
+- Logo und Symbole verwenden 256 dpi und eine vierfache Auflösung pro Achse für die Darstellung. Das macOS-Icon wurde in allen zehn Grössen neu gerendert.
+
 ## Neu in 0.20.0
 
 - Im **Fachrechner** zeigt die Liste Titel und Grundformel. Der Dateiname bleibt durchsuchbar.

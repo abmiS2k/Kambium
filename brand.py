@@ -4,6 +4,18 @@ from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap
 from PySide6.QtSvg import QSvgRenderer
 
+DPI = 256
+DOTS_PER_METRE = round(DPI / 0.0254)
+# Use an integral backing scale high enough for a 256 dpi, 72 pt/in target.
+SCALE = (DPI + 71) // 72
+
+
+def print_density(image):
+    image.setDotsPerMeterX(DOTS_PER_METRE)
+    image.setDotsPerMeterY(DOTS_PER_METRE)
+    return image
+
+
 TREE = """
 <path fill="#09482b" fill-rule="evenodd" d="
 M627 283 C585 322 545 370 603 420 Q619 435 619 456 L619 524 C600 493 578 498 578 463 C578 380 501 379 449 382 C457 469 482 495 546 494 C585 494 612 532 612 569 L612 600 Q598 581 575 571 Q566 566 561 550 C545 501 505 501 454 527 C478 574 503 588 542 577 C568 569 612 602 612 644 L612 694 L627 713 L642 694 L642 644 C642 602 686 569 712 577 C751 588 776 574 800 527 C749 501 709 501 693 550 Q688 566 679 571 Q656 581 642 600 L642 569 C642 532 669 494 708 494 C772 495 797 469 805 382 C753 379 676 380 676 463 C676 498 654 493 635 524 L635 456 Q635 435 651 420 C709 370 669 322 627 283 Z
@@ -42,11 +54,20 @@ def draw(asset="tree", size=48, color=None):
     painter = QPainter(pix)
     svg.render(painter)
     painter.end()
+    return QPixmap.fromImage(print_density(pix.toImage()))
+
+
+def logo(points, color=None):
+    """Four backing pixels per logical point for Retina and scaled displays."""
+    pix = draw(size=points * SCALE, color=color)
+    pix.setDevicePixelRatio(SCALE)
     return pix
 
 
 def icon(asset, color="#195339"):
-    return QIcon(draw(asset, 64, color))
+    pix = draw(asset, 20 * SCALE, color)
+    pix.setDevicePixelRatio(SCALE)
+    return QIcon(pix)
 
 
 if __name__ == "__main__":
@@ -59,7 +80,8 @@ if __name__ == "__main__":
     dest.mkdir(exist_ok=True, parents=True)
     for points in (16, 32, 128, 256, 512):
         for factor in (1, 2):
-            n = points * factor
+            logical = points * factor
+            n = logical * SCALE
             pix = QPixmap(n, n)
             pix.fill(Qt.transparent)
             p = QPainter(pix)
@@ -72,8 +94,13 @@ if __name__ == "__main__":
             m = round(n * 0.60)
             p.drawPixmap((n - m) // 2, (n - m) // 2, draw(size=m))
             p.end()
+            pix = pix.scaled(
+                logical, logical, Qt.KeepAspectRatio, Qt.SmoothTransformation
+            )
             suffix = "@2x" if factor == 2 else ""
-            if not pix.save(str(dest / f"icon_{points}x{points}{suffix}.png")):
+            if not print_density(pix.toImage()).save(
+                str(dest / f"icon_{points}x{points}{suffix}.png")
+            ):
                 raise RuntimeError("App-Symbol konnte nicht gespeichert werden")
 
 
@@ -81,10 +108,11 @@ def symbol(name, color="#265542", size=20):
     from symbols import SYMBOLS
 
     svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="{color}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">{SYMBOLS[name]}</svg>'
-    result = QPixmap(size * 3, size * 3)
+    result = QPixmap(size * SCALE, size * SCALE)
     result.fill(Qt.transparent)
     painter = QPainter(result)
     QSvgRenderer(svg.encode()).render(painter)
     painter.end()
-    result.setDevicePixelRatio(3)
+    result = QPixmap.fromImage(print_density(result.toImage()))
+    result.setDevicePixelRatio(SCALE)
     return QIcon(result)
