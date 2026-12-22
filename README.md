@@ -10,6 +10,10 @@ Kambium ist eine lokale PDF-Bibliothek für Unterrichtsunterlagen, Normen und ha
 
 Die Projektleitung gibt die Anforderungen, die Gestaltung und die Prioritäten vor und testet Kambium im Alltag. OpenAI Codex hat im Auftrag der Projektleitung die Anwendung programmiert, Tests geschrieben und Releases vorbereitet. Die [Pull Requests](https://github.com/abmiS2k/Kambium/pulls?q=is%3Apr+is%3Amerged) dokumentieren die Änderungen. Für die Offline-Suche ist kein OpenAI-Konto nötig.
 
+## Neu in 0.24.0
+
+Hermes kann direkt auf die freigegebene Bibliothek zugreifen, OCR-Text und Seitenbilder auswerten und belegte Querverweise zwischen PDFs vorschlagen. Unter **Einstellungen → Hermes-Zugriff** findest du den Terminalbefehl und den Auftrag, mit dem Hermes deinen eigenen Skill erstellt. [Anleitung](docs/Handbuch.md#kambium-aus-hermes-steuern)
+
 ## Neu in 0.23.0
 
 Bei aktivem Hermes-Plugin `mobile_device` bietet Kambium eine gezielte Anpassung des Standardprofils mit Sicherung an.
