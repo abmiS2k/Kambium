@@ -5,6 +5,14 @@ if __name__ == "__main__":
 
     os.environ.setdefault("OMP_THREAD_LIMIT", "1")
     multiprocessing.freeze_support()
+    import sys
+
+    if sys.argv[1:] == ["kambium-mcp"]:
+        from hermes_mcp import serve
+        from library import HOME
+
+        serve(HOME)
+        raise SystemExit(0)
 
 import json
 import sys
@@ -287,6 +295,10 @@ class Window(Workspace, Organizer, QMainWindow):
         self.alias_hint.setWordWrap(True)
         self.alias_hint.setContentsMargins(20, 0, 18, 8)
         main.addWidget(self.alias_hint)
+        from hermes_workspace import results
+
+        self.hermes_refs = btn("", lambda: results(self, True), style="action")
+        main.addWidget(self.hermes_refs)
         self.analysis_text = editor()
         self.analysis_text.setReadOnly(True)
         self.analysis_text.setAccessibleName("Gespeicherte Analyse")
@@ -526,6 +538,7 @@ class Window(Workspace, Organizer, QMainWindow):
             self.image.clear()
             self.notes.clear()
             self.read_analysis.hide()
+            self.hermes_refs.hide()
             self.alias_hint.hide()
             self.analysis_text.clear()
             self.analysis_text.hide()
@@ -594,6 +607,13 @@ class Window(Workspace, Organizer, QMainWindow):
         self.next.setEnabled(number < self.row["total"])
         self.hit_pages.setCurrentIndex(self.hit_pages.findData(number))
         r = self.row
+        from hermes_library import references
+
+        count = len(references(self.db, r["doc"], number))
+        self.hermes_refs.setVisible(count > 0)
+        self.hermes_refs.setText(
+            f"Hermes · {count} Querverweis" + ("e" if count != 1 else "")
+        )
         page = saved_page(self.db, r["pid"])
         available = bool(page["notes"])
         indirect = (
