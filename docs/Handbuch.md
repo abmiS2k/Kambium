@@ -227,6 +227,26 @@ Beim Import sucht Kambium auch auf Seiten mit digitalem Text nach Beschriftungen
 
 **Bildbeschreibungen** – Für eine inhaltliche Auswertung wähle in den Einstellungen ein lokales Modell mit Bildunterstützung. Aktiviere beim Import oder bei der Grafik-OCR die zusätzliche Bildbeschreibung. Nach der Texterkennung erhält das Modell die gerenderten Seiten mit erkannten Abbildungen. Nutze nur vertrauenswürdige lokale Server ohne externe Weiterleitung. Diese Option gilt für den aktuellen Auftrag. Automatische Quellenprüfungen starten keine KI. Die Beschreibungen sind als KI-Entwürfe durchsuchbar. Die Originalseite bleibt massgebend. Ein reines Textmodell wie das hier eingebundene Apple-Systemmodell kann keine Bilder beschreiben.
 
+### Kambium aus Hermes steuern
+
+Diese Richtung eignet sich für die Analyse der gesamten Bibliothek. Hermes steuert den Ablauf und verwendet sein konfiguriertes Modell. Kambium liefert den beim Import erkannten Text, Originalseiten und die Suche. Bereits importierte PDFs bleiben verwendbar.
+
+1. Installiere Kambium in Programme und öffne es einmal. Wähle **Einstellungen → Hermes-Zugriff → Einrichten → Zugriff erlauben**. Das erlaubt den Zugriff auf alle importierten PDFs. Die Verbindung läuft lokal über die Standardein- und -ausgabe (MCP), ohne Gateway oder Schlüssel. Ein Cloud-Modell in Hermes kann dennoch Inhalte erhalten. Für vertrauliche Unterlagen ein vertrauenswürdiges lokales Modell ohne Weiterleitung und ein eigenes Hermes-Profil mit möglichst wenigen Werkzeugen verwenden.
+2. Wähle **Terminalbefehl kopieren**. Führe ihn im Terminal im gewünschten Hermes-Profil aus und aktiviere alle sieben Kambium-Werkzeuge. Bei Standardinstallation lautet der Befehl
+
+   ```sh
+   hermes mcp add kambium --command /Applications/Kambium.app/Contents/MacOS/Kambium --args kambium-mcp
+   ```
+
+3. Starte eine neue Hermes-Sitzung mit aktivierten Skills. Wähle in Kambium **Auftrag für Hermes kopieren**, füge ihn in den Hermes-Chat ein und bestätige das Erstellen des Skills.
+
+   > Nutze die lokale MCP-Verbindung kambium. Rufe das Werkzeug skill_guide auf. Erstelle mit skill_manage gemäss dieser Anleitung den Skill kambium-bibliothek. Prüfe ihn mit skill_view und zeige mir den Bibliotheksstatus. Noch keine PDFs analysieren. Falls ein Werkzeug fehlt, benenne es und stoppe.
+
+4. Öffne einen neuen Hermes-Chat im selben Profil. Teste mit `/kambium-bibliothek Analysiere die nächsten 3 offenen Seiten und verknüpfe passende PDFs.` Für Handschrift und Grafiken muss die Kombination aus Hermes und Modell Bilder aus MCP-Werkzeugen unterstützen. Prüfe **Analyse → Hermes-Ergebnisse** in Kambium. Öffne die Originalseiten über die Verweise. Die Kontrolle der Zitate im Text garantiert keine fachliche Richtigkeit.
+5. Mit `/kambium-bibliothek Analysiere alle verbleibenden offenen Seiten in Gruppen von zehn. Melde Fortschritt und Lücken.` fortfahren. Bei Unterbruch denselben Auftrag wiederholen. Gespeicherte Hermes-Entwürfe werden übersprungen. Früher mit anderen Modellen analysierte Seiten zählen bis zum ersten Hermes-Entwurf als offen. Bestehende Notizen bleiben erhalten. Das Modell kann je nach Umfang lange laufen und Kosten verursachen.
+
+**Probleme und Widerruf** — Mit `hermes mcp test kambium` prüfen, ob der App-Pfad stimmt. Bei fehlenden Werkzeugen das aktive Profil prüfen und Hermes neu starten. Wenn der Skill fehlt, die Verfügbarkeit von `skill_manage` und `skill_view` prüfen. Unter **Hermes-Zugriff → Zugriff ausschalten** sperrst du weitere Bibliotheksanfragen. `hermes mcp remove kambium` entfernt die Verbindung aus dem Profil. Bereits gelesene Inhalte im Hermes-Verlauf und eigenständige Dateizugriffe anderer Hermes-Werkzeuge sind davon unabhängig.
+
 ### Hermes einrichten
 
 1. Stelle im Hermes-Analyseprofil ein lokales Modell ohne Cloud-Fallback ein. Deaktiviere auch MCP-Server und externe Erweiterungen. Ergänze in der vorhandenen `config.yaml` unter `platform_toolsets` den Eintrag `api_server: []`. Andere Einträge kannst du belassen.

@@ -32,6 +32,27 @@ plutil -replace CFBundleVersion -string "$version" dist/Kambium.app/Contents/Inf
 codesign --force --sign - dist/Kambium.app
 codesign --verify --deep --strict dist/Kambium.app
 QT_QPA_PLATFORM=offscreen dist/Kambium.app/Contents/MacOS/Kambium --self-test
+python - <<'MCP'
+import json
+import subprocess
+
+requests = [
+    dict(jsonrpc="2.0", id=1, method="initialize", params=dict(protocolVersion="2025-06-18")),
+    dict(jsonrpc="2.0", method="notifications/initialized"),
+    dict(jsonrpc="2.0", id=2, method="tools/list"),
+]
+proc = subprocess.run(
+    ["dist/Kambium.app/Contents/MacOS/Kambium", "kambium-mcp"],
+    input="".join(json.dumps(r) + "\n" for r in requests),
+    text=True, stdout=subprocess.PIPE, timeout=45, check=True,
+)
+init, listing = map(json.loads, proc.stdout.splitlines())
+assert init["result"]["serverInfo"]["name"] == "kambium"
+assert {t["name"] for t in listing["result"]["tools"]} == {
+    "skill_guide", "status", "next_pages", "read_page", "page_image", "search", "save_draft",
+}
+print("Kambium MCP stdio OK")
+MCP
 if [[ "${KAMBIUM_LOCAL_BUILD:-0}" == 1 ]]; then exit 0; fi
 stage=$(mktemp -d build/KambiumInstaller.XXXXXXXX)
 ditto dist/Kambium.app "$stage/Kambium.app"

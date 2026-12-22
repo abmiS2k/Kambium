@@ -9,6 +9,9 @@ import pdf_backend as pdf
 
 
 def install(db):
+    from hermes_library import install as install_hermes
+
+    install_hermes(db)
     db.executescript("""
     CREATE TABLE IF NOT EXISTS graphic_notes(doc TEXT, number INTEGER,description TEXT,PRIMARY KEY(doc,number));
     CREATE TRIGGER IF NOT EXISTS clear_graphic_notes AFTER DELETE ON documents

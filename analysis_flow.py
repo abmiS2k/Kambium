@@ -192,6 +192,12 @@ class Analysis(ScrollPage):
             box.addWidget(self.w.history, 1)
             self.w.history.show()
         else:
+            if n == 0:
+                from hermes_workspace import results
+
+                head.addWidget(
+                    btn("Hermes-Ergebnisse", lambda: results(self.w), style="action")
+                )
             if n != 5:
                 head.addWidget(btn(" Verlauf", self.history, "history"))
             if n < 3:

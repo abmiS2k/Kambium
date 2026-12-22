@@ -168,6 +168,16 @@ def action_page(w, settings=False):
             "Einrichten",
             w.account_settings,
         )
+        from hermes_workspace import setup
+
+        task(
+            layout,
+            "library",
+            "Hermes-Zugriff",
+            "Direkt aus Hermes PDFs analysieren und verknüpfen.",
+            "Einrichten",
+            lambda: setup(w),
+        )
         layout.addWidget(named(caption("Anwendung"), "subTitle"))
         task(
             layout,
