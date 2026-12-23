@@ -54,8 +54,22 @@ def screen(w):
     again.setChecked(bool(config.get("light_reanalysis")))
     box.addWidget(again)
 
+    links = option("Zusätzlich Querverweise mit KI und zwei Zitaten ermitteln")
+    links.setChecked(bool(config.get("ai_links")))
+    box.addWidget(links)
+    box.addWidget(
+        named(
+            label(
+                "Kambium vernetzt die Bibliothek nach der Analyse lokal. Die zusätzliche KI-Prüfung sendet Vergleichstexte ans Modell und benötigt mehr Zeit."
+            ),
+            "muted",
+        )
+    )
+
     def selection():
         route = dict(runtime=runtime.currentData())
+        if links.isChecked():
+            route["ai_links"] = True
         if (
             runtime.currentIndex() == 0
             and light.currentIndex() > 0
@@ -144,7 +158,7 @@ def screen(w):
     box.addWidget(
         named(
             label(
-                "Gleiche Stichprobe ohne Änderung der Entwürfe. Für die zweite Messung Laufzeit wechseln, speichern und nochmals testen."
+                "Mit aktivierten Seitenbildern testet Kambium dieselben Seiten einmal mit und einmal ohne Bild. Ohne Bildfreigabe läuft nur der Texttest. Entwürfe bleiben unverändert."
             ),
             "muted",
         )
@@ -198,7 +212,7 @@ def screen(w):
         trial.setEnabled(
             not busy and pending is None and selection() == job.read(w.root, job.CONFIG)
         )
-        for control in (runtime, scan_btn, model, light, vision, apply, again):
+        for control in (runtime, scan_btn, model, light, vision, apply, again, links):
             control.setEnabled(not busy and pending is None)
         apply.setEnabled(not busy and pending is None and bool(model.currentText()))
         off.setVisible(s["configured"])

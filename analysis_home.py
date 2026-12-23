@@ -157,6 +157,9 @@ class Home:
                         "Rapid-MLX" if cfg.get("runtime") == "rapid-mlx" else "",
                         cfg.get("model"),
                         cfg.get("light"),
+                        "Lokale Vernetzung"
+                        if job.engine.compact_mode(cfg)
+                        else "KI-Querverweise",
                         "Mit Seitenbildern" if cfg.get("vision") else "Nur Text",
                     ],
                 )

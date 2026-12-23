@@ -227,10 +227,12 @@ def worker(root, run):
                 state.setdefault("scope", "open")
                 if state.get("model", config["model"]) != config["model"]:
                     raise engine.Problem("Modell geändert. Auftrag erneut starten.")
+                lean = engine.compact_mode(config)
+                state["lean"] = lean
                 if state.get("benchmark"):
                     from local_benchmark import run as trial
 
-                    trial(root, db, config, check, update, report)
+                    trial(root, db, config | dict(lean=lean), check, update, report)
                     return
                 keys = inventory.select(db, state, config["model"])
                 update(
@@ -250,6 +252,7 @@ def worker(root, run):
                         and state["scope"] in ("all", "incomplete"),
                     }
                 )
+                run_config = run_config | dict(lean=lean)
                 if keys:
                     if not {
                         config["model"],
@@ -277,7 +280,7 @@ def worker(root, run):
                     failures = 0
                     last = time.monotonic()
                     for group in page_pipeline.prepared(
-                        root, index, keys, config["vision"], check, state
+                        root, index, keys, config["vision"], check, state, lean=lean
                     ):
                         check()
                         saved = page_pipeline.process(

@@ -86,7 +86,11 @@ Die Suche funktioniert sofort nach dem Import. Die Analyse ist optional und ver�
 
 ### Schnellanalyse und Wissensnetz
 
-Unter **Analyse → Hermes · Schnellanalyse** zuerst die Seitengruppe wählen. Die Zahl neben jeder Gruppe gilt für die gesamte Bibliothek. Danach den Umfang auf drei, hundert oder alle passenden Seiten setzen. Das gilt auch bei null offenen Seiten.
+Hermes mit Rapid-MLX und llama.cpp analysiert standardmässig in zwei Schritten. Das Modell verarbeitet bis zu sechs kurze Textseiten eines PDFs gemeinsam oder eine Bildseite einzeln. Kambium übermittelt identische Kopf- und Fusszeilen im Stapel nur einmal. Bei genügend Text kann Kambium Randdekoration auslassen und Grafiken mit umliegender Beschriftung ausschneiden. Für OCR, erkannte Stifteingaben und komplexe Zeichnungen bleibt die ganze Seite verfügbar.
+
+Anschliessend aktualisiert Kambium das Wissensnetz lokal anhand von Fachbegriffen, Formeln und Inhalten der gesamten Bibliothek. Verbindungen über gemeinsame Begriffe erscheinen im Wissensnetz. Der Zähler «Querverweise» erfasst nur Verweise mit zwei Zitaten. Für neue solche Belege aktiviere unter **Einstellungen → Hermes → Modell wählen** die zusätzliche KI-Prüfung. Sie sendet bis zu drei Vergleichsstellen pro Seite an das lokale Modell.
+
+Unter **Analyse → Hermes · Schnellanalyse** zuerst die Seitengruppe wählen. Die Zahl neben jeder Gruppe gilt für die gesamte Bibliothek. Danach den Umfang mit dem Regler wählen. Das gilt auch bei null offenen Seiten.
 
 | Gruppe | Hermes-Wert für `scope` | Auswahl |
 | --- | --- | --- |
@@ -96,7 +100,7 @@ Unter **Analyse → Hermes · Schnellanalyse** zuerst die Seitengruppe wählen. 
 | Unvollständig oder Modell unbekannt | `incomplete` | Etwa fehlende Antwort, reine Grafikanalyse oder unbekannte Herkunft |
 | Alle erneut analysieren | `all` | Gesamte Bibliothek inklusive bisher unbearbeiteter Seiten |
 
-Bei Neuanalysen verwendet Kambium standardmässig das Hauptmodell. Für «Alle» und «Unvollständig» kannst du mit llama.cpp ein Zweitmodell für kurze, einfache Textseiten zulassen. Bei identischen Seiten desselben PDFs mit gleichem Modell und Vergleichskontext kann Kambium eine frische Antwort desselben Laufs übernehmen. Ältere Antworten verwendet es dafür nie. Erst eine erfolgreich gespeicherte Antwort ersetzt den bisherigen Entwurf und dessen ausgehende Querverweise. **Fortsetzen** verwendet die restliche Auswahl desselben Auftrags. Bei einem neuen Auftrag mit `all` oder `current` können dieselben Seiten wieder ausgewählt werden.
+Bei Neuanalysen verwendet Kambium standardmässig das Hauptmodell. Für «Alle» und «Unvollständig» kannst du mit llama.cpp ein Zweitmodell für kurze, einfache Textseiten zulassen. Bei identischen Seiten desselben PDFs mit gleichem Modell und Vergleichskontext kann Kambium eine frische Antwort desselben Laufs übernehmen. Ältere Antworten verwendet es dafür nie. Erst eine erfolgreich gespeicherte Antwort ersetzt den bisherigen Entwurf. Ausgehende Querverweise mit Zitaten werden nur mit aktivierter KI-Prüfung ersetzt. **Fortsetzen** verwendet die restliche Auswahl desselben Auftrags. Bei einem neuen Auftrag mit `all` oder `current` können dieselben Seiten wieder ausgewählt werden.
 
 **Laufdetails** zeigt die aktuelle Verteilung nach Modell und die letzten 30 Tages- und Modelleinträge. Die Tageszahlen zählen gespeicherte Ergebnisse einschliesslich erneuter Auswertung und Wiederverwendung. Ältere Ergebnisse ohne gespeicherten Zeitpunkt bleiben undatiert. Die Einstufung ist keine fachliche Qualitätsprüfung.
 
@@ -263,7 +267,7 @@ Beim Import sucht Kambium auch auf Seiten mit digitalem Text nach Beschriftungen
 
 Aktiviere im Hermes-Plugin Rapid-MLX das gewünschte MLX-Modell mit **Use** und lass den lokalen Server laufen. Wähle in Kambium unter **Einstellungen → Hermes → Modell wählen** die Laufzeit **Hermes · Rapid-MLX**. Kambium erkennt das aktive Modell und liest den lokalen Schlüssel aus dem Hermes-Profil. Aktiviere Seitenbilder nur bei einem bildfähigen Modell und speichere die Auswahl. Beim Wechsel der Laufzeit musst du die Bildoption neu setzen.
 
-Mit **Hauptmodell vergleichen** misst du bis zu drei feste Seiten der Bibliothek ohne Änderungen an Entwürfen und Verknüpfungen. Wiederhole den Test mit der anderen Laufzeit und derselben Bildoption. Die Messung schliesst die Indexvorbereitung aus. Einzelne Seiten können stark vom Bibliotheksdurchschnitt abweichen.
+Mit **Hauptmodell vergleichen** misst du bis zu drei feste Seiten der Bibliothek ohne Änderungen an Entwürfen und Verknüpfungen. Bei freigegebenen Seitenbildern testet Kambium automatisch mit und ohne Bild. Fehlt der Seitentext, bleibt der Textversuch ohne gültiges Ergebnis. Die Zeit umfasst Modellanfrage und Auswertung. Vergleiche nur vollständige Durchläufe. Wiederhole den Test mit der anderen Laufzeit und derselben Bildoption. Die Messung schliesst die Indexvorbereitung aus. Einzelne Seiten können stark vom Bibliotheksdurchschnitt abweichen.
 
 ### Schnellanalyse mit llama.cpp
 

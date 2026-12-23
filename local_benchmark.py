@@ -19,29 +19,54 @@ def run(root, db, config, check, update, report):
     if not ids:
         raise fast_analysis.Problem("Keine Seiten für den Vergleich.")
     keys = [tuple(ids[i]) for i in sorted({0, len(ids) // 2, len(ids) - 1})]
-    update(phase="Indexierung", total=len(keys), library=len(ids))
+    modes = ["Nur Text", "Mit Bild"] if config["vision"] else ["Nur Text"]
+    update(phase="Indexierung", total=len(keys) * len(modes), library=len(ids))
     index = Index(db, lambda n: (check(), update(indexed=n)))
     update(phase="Analyse")
     sig = hashlib.sha256()
-    valid = images = 0
-    start = time.monotonic()
-    for i, key in enumerate(keys, 1):
+    sig.update(str(bool(config.get("lean"))).encode())
+    scores = {
+        mode: dict(seconds=0.0, images=0, valid=0, total=len(keys)) for mode in modes
+    }
+    attempted = 0
+    for i, key in enumerate(keys):
         check()
         sig.update(json.dumps(key).encode())
-        for group in fast_analysis.groups(
-            root, db, index, [key], config["vision"], check
-        ):
-            if group:
-                _, prompt, _, image = group[0]
-                sig.update(json.dumps(prompt, sort_keys=True).encode())
-                sig.update(image or b"")
-                images += int(bool(image))
-                valid += fast_analysis.analyze(
-                    db, config | {"_benchmark": True}, group, check, report
+        group = next(
+            fast_analysis.groups(
+                root,
+                db,
+                index,
+                [key],
+                config["vision"],
+                check,
+                lean=config.get("lean", False),
+                force_image=True,
+            )
+        )
+        if group:
+            ref, prompt, matches, image = group[0]
+            sig.update(json.dumps(prompt, sort_keys=True).encode())
+            sig.update(image or b"")
+        # Alternate the first variant so model warm-up is not always charged to text.
+        for mode in modes if i % 2 == 0 else reversed(modes):
+            check()
+            score = scores[mode]
+            if group and (mode == "Mit Bild" or prompt["text"]):
+                bitmap = image if mode == "Mit Bild" else None
+                score["images"] += int(bool(bitmap))
+                start = time.monotonic()
+                score["valid"] += fast_analysis.analyze(
+                    db,
+                    config | {"_benchmark": True},
+                    [(ref, prompt, matches, bitmap)],
+                    check,
+                    report,
                 )
-        update(attempted=i, valid=valid)
+                score["seconds"] += time.monotonic() - start
+            attempted += 1
+            update(attempted=attempted, valid=sum(v["valid"] for v in scores.values()))
     check()
-    seconds = round(time.monotonic() - start, 2)
     data = fast_job.read(root, FILE)
     if data.get("sample") != sig.hexdigest():
         data = {"sample": sig.hexdigest(), "results": {}}
@@ -50,9 +75,10 @@ def run(root, db, config, check, update, report):
         + " · "
         + config["model"]
     )
-    data["results"][name] = dict(
-        seconds=seconds, images=images, valid=valid, total=len(keys)
-    )
+    for mode, score in scores.items():
+        score["seconds"] = round(score["seconds"], 2)
+        data["results"][name + " · " + mode] = score
+    seconds = sum(r["seconds"] for r in scores.values())
     fast_job.write(root, FILE, data)
     update(phase="Beendet", trial_seconds=seconds)
 
