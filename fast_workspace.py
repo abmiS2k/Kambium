@@ -4,6 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from PySide6.QtCore import QTimer
 
+import batch_metrics
 import fast_job as job
 from hermes_library import access
 from kambium_ui import (
@@ -40,11 +41,28 @@ def screen(w):
     port_field = Field("Port", port)
     box.addLayout(Fields(Field("Lokales Modell", model), port_field))
 
+    light = Picker()
+    light.addItem("Immer Hauptmodell verwenden")
+    if config.get("light"):
+        light.addItem(config["light"])
+        light.setCurrentIndex(1)
+    box.addLayout(
+        Fields(
+            Field(
+                "Kurze Textseiten · optional",
+                light,
+                "Für einfache Seiten kannst du ein schnelleres Modell wählen. Normen, Bilder und komplexe Seiten bleiben beim Hauptmodell.",
+            )
+        )
+    )
+
     def automatic():
         return provider.currentIndex() == 0
 
     def selection():
         route = dict(runtime="hermes") if automatic() else dict(port=port.value())
+        if light.currentIndex() > 0 and light.currentText() != model.currentText():
+            route["light"] = light.currentText()
         return dict(**route, model=model.currentText(), vision=vision.isChecked())
 
     port_field.setVisible(not automatic())
@@ -103,7 +121,8 @@ def screen(w):
     box.addWidget(apply)
     box.addWidget(off)
     box.addWidget(message)
-    box.addWidget(named(label("Auftrag"), "subtitle"))
+    heading = named(label("Auftrag"), "subtitle")
+    box.addWidget(heading)
     summary = label("")
     box.addWidget(summary)
     bar = progress()
@@ -137,9 +156,15 @@ def screen(w):
         nonlocal pending
         if pending and pending.done():
             selected = model.currentText()
+            previous = light.currentText()
+            light.setCurrentIndex(0)
+            while light.count() > 1:
+                light.removeItem(1)
             model.clear()
             try:
                 model.addItems(pending.result())
+                light.addItems(pending.result())
+                light.setCurrentText(previous)
                 if selected and model.findText(selected) >= 0:
                     model.setCurrentText(selected)
                 elif selected or model.count() > 1:
@@ -158,7 +183,12 @@ def screen(w):
         s = job.status(w.root)
         phase = s["phase"]
         busy = phase in job.ACTIVE
-        for control in (provider, scan_btn, port, model, vision, apply):
+        if busy and box.indexOf(heading) != 1:
+            for pos, widget in enumerate((heading, bar, summary, pause, resume), 1):
+                box.removeWidget(widget)
+                box.insertWidget(pos, widget)
+            dlg.verticalScrollBar().setValue(0)
+        for control in (provider, scan_btn, port, model, light, vision, apply):
             control.setEnabled(not busy and pending is None)
         apply.setEnabled(not busy and pending is None and bool(model.currentText()))
         enabled = s["configured"] and access(w.root)
@@ -172,7 +202,7 @@ def screen(w):
         resume.setEnabled(start.isEnabled())
         text = phase
         if "total" in s:
-            indexing = phase == "Indexierung"
+            indexing = phase in ("Indexierung", "Vernetzung")
             done, total = (
                 (s["indexed"], s["library"])
                 if indexing
@@ -180,10 +210,18 @@ def screen(w):
             )
             bar.setRange(0, max(total, 1))
             bar.setValue(done)
-            text += f" · {done} von {total} Seiten · {s['saved']} gespeichert · {s['attempted'] - s['saved']} offen im Lauf"
+            text += f" · {done} von {total} Seiten"
+            if total:
+                text += f" ({100 * done / total:.1f} %)"
+            if not indexing:
+                text += (
+                    f"\n{s['saved']} gespeichert · {s['remaining_pages']} ausstehend"
+                )
+                if s["attempted"] > s["saved"]:
+                    text += f" · {s['attempted'] - s['saved']} ohne Entwurf"
             text += f"\n{s['calls']} Modellaufrufe · {s['elapsed']:.0f} s"
-            if s["saved"]:
-                text += f" · Ø {s['elapsed'] / s['saved']:.1f} s/Seite"
+            if extra := batch_metrics.details(s):
+                text += "\n" + extra
             text += (
                 f"\nTokens laut Server · {s['input_tokens']} ein / {s['output_tokens']} aus"
                 if s["input_tokens"]
@@ -199,6 +237,9 @@ def screen(w):
     def switched():
         port_field.setVisible(not automatic())
         model.clear()
+        light.setCurrentIndex(0)
+        while light.count() > 1:
+            light.removeItem(1)
         vision.setChecked(False)
         message.clear()
         if automatic():
@@ -207,7 +248,7 @@ def screen(w):
             refresh()
 
     provider.currentIndexChanged.connect(switched)
-    port.valueChanged.connect(lambda: model.clear())
+    port.valueChanged.connect(lambda: switched())
     timer = QTimer(dlg)
     timer.timeout.connect(refresh)
     timer.start(800)

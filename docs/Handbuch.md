@@ -246,6 +246,14 @@ Beim ersten Auftrag wird die ganze Bibliothek lokal indexiert. SQLite speichert 
 
 Kambium fordert über die Chatvorlage deaktiviertes Denken und Prompt-Caching an. Die Unterstützung hängt vom Server und Modell ab. Die Anzeige zählt die vom Server zurückgemeldeten Tokens im aktuellen Lauf. Hermes-Verbrauch, fehlende Nutzungsangaben und Cache-Effekte sind darin nicht separat ausgewiesen. Die Laufzeit schliesst die Indexierung ein. Für vergleichbare Messungen nach dem ersten Lauf erneut gleichartige Seiten testen.
 
+#### Laufzeit und Restzeit
+
+Kambium berechnet den Gesamtschnitt pro bearbeiteter Seite einschliesslich Start und Indexierung. Die Anzahl gespeicherter Entwürfe wird separat angezeigt. Für 24 bearbeitete Seiten in 814 Sekunden ergibt das 33,92 s/Seite und 106,1 Seiten/h. Der aktuelle Durchsatz und die Prognose beziehen sich auf maximal zwölf zuletzt bearbeitete Seiten nach der Indexierung. Die Restzeit gilt für den gewählten Auftrag. Vor der ersten Gruppe, bei Pause oder überholter Prognose fehlt der Endzeitpunkt.
+
+Text und Bild werden pro Seite gezählt, auch bei Wiederholungen. Eine Seite mit Bild und Text zählt als Bildseite. Seiten ohne verwertbaren Inhalt werden separat ausgewiesen. Bildaufbereitung umfasst die Prüfung auf Grafiken und das Rendern. Modellanfragen umfassen die Wartezeit auf den Router und den Server. Darin enthaltene Inferenzzeit (Prompt und Generierung) sowie die Ausgaberate werden nur aus passenden Servermessungen berechnet. Die Anzeige nennt die Zahl der berücksichtigten Aufrufe. Bei Fortsetzung beginnt ein neuer Messlauf.
+
+Hermes erhält mit `batch` und `action=status` dieselben Werte sowie den fertig formatierten Text im Feld `performance`.
+
 ### Kambium aus Hermes steuern
 
 Diese Richtung eignet sich für die Analyse der gesamten Bibliothek. Hermes steuert den Ablauf und verwendet sein konfiguriertes Modell. Kambium liefert den beim Import erkannten Text, Originalseiten und die Suche. Bereits importierte PDFs bleiben verwendbar.
@@ -290,3 +298,33 @@ known_plugin_toolsets:
 Danach das laufende Gateway neu starten und in Kambium **Verbinden** wählen. Bei einem Dienst `hermes gateway restart` verwenden, bei manuellem Start im Terminal mit Ctrl+C beenden und `hermes gateway` erneut starten. HTTP 401 bedeutet, dass der Zugriff abgewiesen wurde. Im Schlüsselfeld nur den Wert nach dem Gleichheitszeichen aus der aktiven .env einfügen.
 
 Kambium fragt die Modellliste und die Werkzeugkonfiguration ab. Die Hermes-Version muss `/v1/models`, `/v1/toolsets` und `/v1/chat/completions` unterstützen. Bei gemeldeten aktiven Werkzeugen blockiert Kambium die Analyse. Die Modellliste kann einen Agentennamen wie `hermes-agent` enthalten. Kambium kann den tatsächlichen Anbieter hinter einem solchen Namen nicht überprüfen. [Hermes-Dokumentation](https://github.com/NousResearch/hermes-agent/blob/main/apps/docs/content/en/user-guide/features/api-server.md)
+
+## Wissensnetz und Quellenprüfung
+
+**Ab 0.29.0 für macOS.** Bestehende Bibliotheken lassen sich über **Wissensnetz → Netz aktualisieren** erschliessen. Dafür brauchst du weder eine Freigabe für Hermes noch eine neue KI-Analyse. Der lokale Index nutzt verfügbare Sprachvektoren und Fachbegriffe. Nach einem Import, einer manuellen Korrektur oder einem externen Hermes-Auftrag das Netz aktualisieren. Die Schnellanalyse startet diesen Schritt automatisch.
+
+### 0.26 · Schnellanalyse
+
+Kambium bereitet die nächste Seitengruppe während der Modellantwort vor. Bei eingeschalteter Bildübergabe erhalten Scans, Markierungen und erkannte technische Darstellungen bis zu 1900 Pixel an der langen Kante. Kleine Randbilder auf langen Textseiten können entfallen. Das betrifft nur die Modellanfrage. Die Originale bleiben unverändert.
+
+Unter **Einstellungen → Schnellanalyse → Kurze Textseiten** kannst du ein zweites, schnelleres Modell wählen. Die Voreinstellung verwendet ausschliesslich das Hauptmodell. Nur kurze Textgruppen ohne Bild, Norm oder erkannte Rechenmerkmale kommen für das zweite Modell infrage. Häufige Modellwechsel können auf Geräten mit knappem Speicher langsamer sein.
+
+Bei gleichem Modell, Quellentyp, normalisiertem Text und identischem übergebenem Bild kann Kambium die Zusammenfassung wiederverwenden. Ohne Bild gilt eine Mindestlänge von 120 Zeichen. Querverweise und Freigaben werden nicht kopiert. Die Statistik weist Wiederverwendungen aus. Die Zeiten für Bildvorbereitung und Modellaufrufe können sich überschneiden.
+
+### 0.27 · Zusammenhänge
+
+Das Wissensnetz zeigt Fundstellen je Seite. Suche nach einem indexierten Begriff oder grenze auf Formeln, Definitionen, Zeichnungen und Beispiele ein. Die Einteilung beruht auf erkannten Formeln, Begriffen und Textmerkmalen. «Gemeinsame Begriffe» ist ein Vorschlag. «Beleg» zeigt einen Querverweis mit Zitaten aus beiden Quellen. Auch dabei kann die vorgeschlagene Interpretation falsch sein. Mit «Originalseite öffnen» wechselst du zur Quelle.
+
+### 0.28 · Suche und Vergleich
+
+Probiere «Wie berechne ich die Holzfeuchte?» oder «Was ist Furnier?». Bei aktivierten Synonymen berücksichtigt die Suche die Absicht und priorisiert passende Inhalte innerhalb derselben Trefferstufe. Explizite Normenanfragen wie «SIA 241» priorisieren weiterhin Normen. Ohne Einschränkung auf Ordner, PDF, Prüfstatus oder Textart kann Kambium bis zu sechs weitere PDFs aus dem Wissensnetz ergänzen. «Ähnlicher Inhalt» beruht auf dem Vektorvergleich mit einer direkten Fundstelle, «Querverweis» auf einer gespeicherten Verbindung. Für die wörtliche Suche Synonyme deaktivieren.
+
+**Wissensnetz → Originale vergleichen** zeigt beide verknüpften Seiten im Hauptfenster. Jede Seite lässt sich unabhängig vergrössern. Bei veränderter Quelldatei den Bestand prüfen.
+
+### 0.29 · Werte prüfen
+
+Kambium kennzeichnet OCR, PDF-Text und KI-Entwürfe. Zahlen aus dem Entwurf, die im Seitentext fehlen, sind ein Prüfhinweis. Sie können zum Beispiel in einer Grafik stehen.
+
+**Wissensnetz → Werte prüfen** vergleicht einzelne beschriftete Werte aus PDF- und OCR-Text in unterschiedlichen Dokumenten. «Dicke = 12 mm» und «Dicke: 1,2 cm» sind gleichwertig. Abweichende Werte können zu anderen Bauteilen, Bedingungen oder Normenausgaben gehören. Prüfe beide Originale und entscheide «Widerspruch» oder «Anderer Kontext». «Wieder öffnen» nimmt die Entscheidung zurück.
+
+Erkannt werden gleich benannte Grössen auf einer eigenen Zeile mit =, Doppelpunkt oder «beträgt» und unterstützter Einheit. Freitext, Bereiche, komplexe Tabellen und normative Gültigkeit erfordern eine eigene Kontrolle. Ein leerer Prüfbereich garantiert keine Widerspruchsfreiheit.

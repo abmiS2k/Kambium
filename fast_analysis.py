@@ -4,6 +4,7 @@ import base64
 import hashlib
 import http.client
 import json
+import time
 from contextlib import contextmanager
 from itertools import groupby
 
@@ -92,7 +93,7 @@ def original(root, db, doc, vision):
         yield pdf
 
 
-def groups(root, db, index, keys, vision, check):
+def groups(root, db, index, keys, vision, check, metrics=None):
     for doc, items in groupby(keys, key=lambda k: k[0]):
         group = []
         size = 0
@@ -103,14 +104,15 @@ def groups(root, db, index, keys, vision, check):
                 text = " ".join(row["body"].split())
                 image = None
                 if pdf is not None:
+                    before = time.monotonic()
                     page = pdf[key[1] - 1]
-                    if (
-                        page.visual
-                        or row["method"] == "OCR"
-                        or not text
-                        or page.marks()
-                    ):
-                        image = page.png(1400)
+                    from page_pipeline import edge
+
+                    resolution = edge(page, row["method"], text)
+                    if resolution:
+                        image = page.png(resolution)
+                    if metrics is not None:
+                        metrics["image_seconds"] += time.monotonic() - before
                 if group and (
                     len(group) >= 3 or size + len(text) > 7600 or image or not text
                 ):
@@ -210,6 +212,7 @@ def infer(config, prompts, image, report, check=None):
         cache_prompt=True,
         chat_template_kwargs={"enable_thinking": False},
     )
+    started = time.monotonic()
     if config.get("runtime") == "hermes":
         import hermes_runtime
 
@@ -219,7 +222,15 @@ def infer(config, prompts, image, report, check=None):
             raise Problem(str(e)) from None
     else:
         answer = request(config["port"], "/v1/chat/completions", payload)
-    report(answer.get("usage") or {})
+    usage = answer.get("usage") or {}
+    report(
+        dict(
+            prompt_tokens=usage.get("prompt_tokens"),
+            completion_tokens=usage.get("completion_tokens"),
+            timings=answer.get("timings"),
+            request_seconds=time.monotonic() - started,
+        )
+    )
     try:
         choice = answer["choices"][0]
         if choice.get("finish_reason") == "length":

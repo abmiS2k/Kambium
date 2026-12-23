@@ -64,6 +64,7 @@ class Local(BaseHTTPRequestHandler):
         self.send(
             dict(
                 usage=dict(prompt_tokens=300, completion_tokens=90),
+                timings=dict(predicted_n=90, predicted_ms=3000, prompt_ms=500),
                 choices=[dict(message=dict(content=json.dumps(dict(pages=pages))))],
             )
         )
@@ -116,6 +117,16 @@ class Fast(unittest.TestCase):
             time.sleep(0.1)
         self.fail(s)
 
+    def test_resume_graph(self):
+        s = self.launch(action="start", limit=3)
+        self.assertTrue(s["graph_only"])
+        job.write(self.root, job.STATE, s | dict(phase="Pausiert"))
+        before = len(self.server.calls)
+        resumed = self.launch(action="resume")
+        self.assertEqual(resumed["phase"], "Beendet")
+        self.assertEqual(len(self.server.calls), before)
+        self.assertEqual(self.bridge.run("status", {})["remaining"], 2)
+
     def test_detached(self):
         self.server.pause = True
         s = self.launch(action="start", limit=3)
@@ -124,6 +135,13 @@ class Fast(unittest.TestCase):
         self.server.pause = False
         s = self.launch(action="resume")
         self.assertEqual((s["saved"], s["calls"], s["input_tokens"]), (3, 1, 300), s)
+        live = self.bridge.run("batch", dict(action="status"))
+        self.assertEqual(live["generation_tokens_per_second"], 30)
+        self.assertEqual(live["inference_seconds"], 3.5)
+        self.assertEqual(live["text_pages"], 3)
+        self.assertEqual(live["image_pages"], 0)
+        self.assertIn("30.0 Token/s", live["performance"])
+        self.assertGreaterEqual(live["request_seconds"], 0)
         self.assertEqual(self.bridge.run("status", {})["links"], 3)
         self.assertEqual(len(self.server.calls[-1]["messages"]), 2)
         self.assertFalse(

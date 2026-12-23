@@ -243,6 +243,9 @@ class Workspace:
         self.stack.addWidget(self.calculator)
         self.abbreviations = Directory(self, short=True)
         self.stack.addWidget(self.abbreviations.view)
+        from knowledge_ui import Network
+        self.network = Network(self)
+        self.stack.addWidget(self.network.view)
         self.manager = None
         box = QVBoxLayout(self.rail)
         box.setContentsMargins(14, 24, 14, 14)
@@ -271,6 +274,7 @@ class Workspace:
         link("Abkürzungen", "languages", lambda: self.navigate(6))
         link("Fachrechner", "calculator", lambda: self.navigate(5))
         self.links.insert(-1, self.links.pop())
+        link("Wissensnetz", "book-open", lambda: self.navigate(7))
         self.links[0].setChecked(True)
         box.addSpacing(15)
         box.addWidget(named(caption("KURSMODULE"), "caption"))
@@ -325,6 +329,8 @@ class Workspace:
             directory.load_terms()
         if n == 5:
             self.calculator.load()
+        if n == 7:
+            self.network.load()
         self.stack.setCurrentIndex(n)
         if n in (4, 6):
             directory.term_query.setFocus()

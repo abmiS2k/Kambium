@@ -24,3 +24,9 @@ Der manuelle macOS-Workflow verbraucht GitHub-Actions-Kontingent. Für reine Ent
 Das Quellprojekt bleibt privat. Für die nächste ausdrücklich gewünschte Freigabe die App auf Apple Silicon testen, insbesondere PDF-Positionen, Handschrift, OCR, Signatur, Lizenzhinweise und die Kompatibilität mit vorhandenen Bibliotheken. Die bisherige Version 0.9.1 und ältere Builds enthalten PyMuPDF und dürfen nicht in den öffentlichen Download-Kanal kopiert werden.
 
 Nach dem privaten Release im zugehörigen geprüften Checkout mit einem für beide Repositories berechtigten Maintainer-Konto `python3 publish_download.py --publish vX.Y.Z` ausführen. Das Skript überträgt ausschliesslich die geprüfte DMG in das eigenständige öffentliche Repository abmiS2k/Kambium-Downloads. Niemals den privaten Git-Verlauf dorthin pushen. Anschliessend ohne Anmeldung den veröffentlichten Download und dessen Prüfsumme prüfen. Die automatisch von GitHub erzeugten Quellarchive dürfen nur den öffentlichen README-Stand enthalten.
+
+## Plattformstrategie bis 0.29
+
+Die laufende Entwicklung konzentriert sich auf macOS. Die Windows-Anwenderversion beginnt nach der Stabilisierung von Import, Analyse, Datenformat, Suche und Quellenprüfung. Keine parallelen Produktzweige pflegen. Vor diesem Wechsel die bestehende Mac-Bibliothek mit realen Kursunterlagen prüfen und den Offline-Export samt Versionskompatibilität absichern.
+
+Die fachliche Logik in `knowledge.py`, `hybrid.py` und `evidence.py` bleibt unabhängig von Qt. Die Bedienung liegt in `knowledge_ui.py`. Plattformabhängige Sprachvektoren sind optional. Die Lesefunktionen dürfen weder einen laufenden Modellserver noch eine Internetverbindung voraussetzen.

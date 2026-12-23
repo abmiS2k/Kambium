@@ -10,14 +10,16 @@ from contextlib import closing, contextmanager
 from pathlib import Path
 from threading import Thread
 
+import batch_metrics as metrics
 import fast_analysis as engine
 import hermes_library as lib
+import page_pipeline
 from semantic_index import Index
 
 CONFIG = "llama-batch.json"
 STATE = "llama-progress.json"
 STOP = "llama-pause"
-ACTIVE = {"Start", "Indexierung", "Analyse"}
+ACTIVE = {"Start", "Indexierung", "Analyse", "Vernetzung"}
 
 
 def read(root, name):
@@ -54,12 +56,17 @@ def status(root):
                     data["phase"] = "Unterbrochen"
         except engine.Problem:
             pass
-    return {"phase": "Bereit", "configured": bool(read(root, CONFIG)), **data}
+    return {
+        "phase": "Bereit",
+        "configured": bool(read(root, CONFIG)),
+        **metrics.snapshot(data, time.time()),
+    }
 
 
 def command(root, action, limit=None):
     if action == "status":
-        return status(root)
+        current = status(root)
+        return current | {"performance": metrics.details(current)}
     with lock(root, "llama-control.lock"):
         previous = status(root)
         if action == "pause":
@@ -71,11 +78,13 @@ def command(root, action, limit=None):
             )
         if previous["phase"] in ACTIVE:
             raise engine.Problem("Analyse läuft bereits.")
+        graph_only = False
         if action == "resume":
             if previous["phase"] not in ("Pausiert", "Unterbrochen", "Fehler"):
                 raise engine.Problem("Kein unterbrochener Auftrag.")
             limit = previous["limit"]
-            if limit:
+            graph_only = previous.get("graph_only", False)
+            if limit and not graph_only:
                 limit -= previous["attempted"]
                 if limit <= 0:
                     raise engine.Problem("Umfang abgeschlossen.")
@@ -84,9 +93,12 @@ def command(root, action, limit=None):
         (root / STOP).unlink(missing_ok=True)
         state = dict(
             phase="Start",
+            graph_only=graph_only,
             started=time.time(),
             limit=limit,
             attempted=0,
+            duplicates=0,
+            light_pages=0,
             saved=0,
             calls=0,
             input_tokens=0,
@@ -95,6 +107,7 @@ def command(root, action, limit=None):
             indexed=0,
             total=0,
             run=uuid.uuid4().hex,
+            **metrics.initial(),
         )
         write(root, STATE, state)
         args = [sys.executable]
@@ -115,7 +128,7 @@ def command(root, action, limit=None):
             )
             raise
         Thread(target=child.wait, daemon=True).start()
-        return state
+        return metrics.snapshot(state, time.time())
 
 
 class Pause(Exception):
@@ -145,10 +158,13 @@ def worker(root, run):
             write(root, STATE, state)
 
         def checkpoint(n):
+            state["index_seconds"] = time.monotonic() - index_start
             check()
             update(indexed=n)
 
         def report(usage):
+            metrics.server_sample(state, usage)
+            state["request_seconds"] += usage["request_seconds"]
             update(
                 calls=state["calls"] + 1,
                 input_tokens=state["input_tokens"]
@@ -159,12 +175,6 @@ def worker(root, run):
 
         try:
             check()
-            if config["model"] not in engine.discover(
-                None if config.get("runtime") == "hermes" else config["port"], check
-            ):
-                raise engine.Problem(
-                    "Gewähltes Modell nicht verfügbar. Modellliste aktualisieren."
-                )
             with closing(connect(root)) as db:
                 page_index(db)
                 keys = [
@@ -173,26 +183,47 @@ def worker(root, run):
                         """select p.doc,p.number from page_lookup p join documents d on p.doc=d.id
                 left join hermes_drafts h on p.doc=h.doc and p.number=h.number where h.doc is null
                 order by d.standard,p.doc,p.number limit ?""",
-                        (state["limit"] or -1,),
+                        (0 if state.get("graph_only") else (state["limit"] or -1),),
                     )
                 ]
                 update(
                     phase="Indexierung", total=len(keys), library=lib.stats(db)["pages"]
                 )
                 if keys:
+                    if not {
+                        config["model"],
+                        config.get("light", config["model"]),
+                    }.issubset(
+                        engine.discover(
+                            None
+                            if config.get("runtime") == "hermes"
+                            else config["port"],
+                            check,
+                        )
+                    ):
+                        raise engine.Problem(
+                            "Gewähltes Modell nicht verfügbar. Modellliste aktualisieren."
+                        )
+                    index_start = time.monotonic()
                     index = Index(db, checkpoint)
                     update(
                         phase="Analyse", embedded=sum(map(len, index.signs.values()))
                     )
                     failures = 0
-                    for group in engine.groups(
-                        root, db, index, keys, config["vision"], check
+                    last = time.monotonic()
+                    for group in page_pipeline.prepared(
+                        root, index, keys, config["vision"], check, state
                     ):
                         check()
-                        saved = engine.analyze(db, config, group, check, report)
+                        saved = page_pipeline.process(
+                            db, config, group, check, report, state
+                        )
+                        now = time.monotonic()
+                        metrics.completed(state, group, now - last)
+                        last = now
                         update(
                             saved=state["saved"] + saved,
-                            attempted=state["attempted"] + max(1, len(group)),
+                            _last_elapsed=time.time() - state["started"],
                         )
                         if group:
                             failures = 0 if saved else failures + 1
@@ -200,6 +231,10 @@ def worker(root, run):
                                 raise engine.Problem(
                                     "Drei Gruppen ohne gültigen Entwurf. JSON-Ausgabe und Denkmodus prüfen."
                                 )
+                import knowledge
+
+                update(phase="Vernetzung", indexed=0, graph_only=True)
+                knowledge.rebuild(db, check, lambda n: update(indexed=n))
                 update(phase="Beendet")
         except Pause:
             update(phase="Pausiert")
