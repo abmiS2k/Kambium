@@ -301,7 +301,7 @@ Kambium fragt die Modellliste und die Werkzeugkonfiguration ab. Die Hermes-Versi
 
 ## Wissensnetz und Quellenprüfung
 
-**Entwicklungsstand bis 0.29 für macOS.** Bestehende Bibliotheken lassen sich über **Wissensnetz → Netz aktualisieren** erschliessen. Dafür brauchst du weder eine Freigabe für Hermes noch eine neue KI-Analyse. Der lokale Index nutzt verfügbare Sprachvektoren und Fachbegriffe. Nach einem Import, einer manuellen Korrektur oder einem externen Hermes-Auftrag das Netz aktualisieren. Die Schnellanalyse startet diesen Schritt automatisch.
+**Ab 0.29.0 für macOS.** Bestehende Bibliotheken lassen sich über **Wissensnetz → Netz aktualisieren** erschliessen. Dafür brauchst du weder eine Freigabe für Hermes noch eine neue KI-Analyse. Der lokale Index nutzt verfügbare Sprachvektoren und Fachbegriffe. Nach einem Import, einer manuellen Korrektur oder einem externen Hermes-Auftrag das Netz aktualisieren. Die Schnellanalyse startet diesen Schritt automatisch.
 
 ### 0.26 · Schnellanalyse
 
