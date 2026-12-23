@@ -1,0 +1,208 @@
+"""One detached local analysis per library. No HTTP listener or API secrets."""
+
+import json
+import os
+import subprocess
+import sys
+import time
+import uuid
+from contextlib import closing, contextmanager
+from pathlib import Path
+from threading import Thread
+
+import fast_analysis as engine
+import hermes_library as lib
+from semantic_index import Index
+
+CONFIG = "llama-batch.json"
+STATE = "llama-progress.json"
+STOP = "llama-pause"
+ACTIVE = {"Start", "Indexierung", "Analyse"}
+
+
+def read(root, name):
+    try:
+        return json.loads((root / name).read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def write(root, name, data):
+    temp = root / (name + uuid.uuid4().hex)
+    temp.write_text(json.dumps(data))
+    temp.replace(root / name)
+
+
+@contextmanager
+def lock(root, name):
+    import fcntl
+
+    with (root / name).open("a") as handle:
+        try:
+            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise engine.Problem("Analyse läuft bereits.") from None
+        yield
+
+
+def status(root):
+    data = read(root, STATE)
+    if data.get("phase") in ACTIVE:
+        try:
+            with lock(root, "llama-worker.lock"):
+                if time.time() - data["started"] > 25:
+                    data["phase"] = "Unterbrochen"
+        except engine.Problem:
+            pass
+    return {"phase": "Bereit", "configured": bool(read(root, CONFIG)), **data}
+
+
+def command(root, action, limit=None):
+    if action == "status":
+        return status(root)
+    with lock(root, "llama-control.lock"):
+        previous = status(root)
+        if action == "pause":
+            (root / STOP).touch()
+            return previous | {"pause_requested": True}
+        if not lib.access(root) or not read(root, CONFIG):
+            raise engine.Problem(
+                "Zuerst unter Einstellungen → Hermes-Zugriff und Schnellanalyse freigeben."
+            )
+        if previous["phase"] in ACTIVE:
+            raise engine.Problem("Analyse läuft bereits.")
+        if action == "resume":
+            if previous["phase"] not in ("Pausiert", "Unterbrochen", "Fehler"):
+                raise engine.Problem("Kein unterbrochener Auftrag.")
+            limit = previous["limit"]
+            if limit:
+                limit -= previous["attempted"]
+                if limit <= 0:
+                    raise engine.Problem("Umfang abgeschlossen.")
+        elif action != "start" or type(limit) != int or not 0 <= limit <= 1000000:
+            raise engine.Problem("Umfang fehlt. limit 0 für alle offenen Seiten.")
+        (root / STOP).unlink(missing_ok=True)
+        state = dict(
+            phase="Start",
+            started=time.time(),
+            limit=limit,
+            attempted=0,
+            saved=0,
+            calls=0,
+            input_tokens=0,
+            output_tokens=0,
+            elapsed=0,
+            indexed=0,
+            total=0,
+            run=uuid.uuid4().hex,
+        )
+        write(root, STATE, state)
+        args = [sys.executable]
+        if not getattr(sys, "frozen", False):
+            args.append(str(Path(__file__).with_name("app.py").resolve()))
+        try:
+            child = subprocess.Popen(
+                [*args, "kambium-worker", state["run"]],
+                env=os.environ | {"PYINSTALLER_RESET_ENVIRONMENT": "1"},
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                start_new_session=True,
+            )
+        except OSError:
+            write(
+                root, STATE, state | dict(phase="Fehler", error="Start fehlgeschlagen.")
+            )
+            raise
+        Thread(target=child.wait, daemon=True).start()
+        return state
+
+
+class Pause(Exception):
+    pass
+
+
+def worker(root, run):
+    from library import connect, page_index
+
+    with lock(root, "llama-worker.lock"):
+        state = read(root, STATE)
+        if state.get("run") != run or state.get("phase") != "Start":
+            return
+        config = read(root, CONFIG)
+
+        def check():
+            if (
+                (root / STOP).exists()
+                or not lib.access(root)
+                or not config
+                or config != read(root, CONFIG)
+            ):
+                raise Pause
+
+        def update(**values):
+            state.update(values, elapsed=round(time.time() - state["started"], 1))
+            write(root, STATE, state)
+
+        def checkpoint(n):
+            check()
+            update(indexed=n)
+
+        def report(usage):
+            update(
+                calls=state["calls"] + 1,
+                input_tokens=state["input_tokens"]
+                + int(usage.get("prompt_tokens") or 0),
+                output_tokens=state["output_tokens"]
+                + int(usage.get("completion_tokens") or 0),
+            )
+
+        try:
+            check()
+            if config["model"] not in engine.discover(config["port"]):
+                raise engine.Problem("Modell nicht mehr geladen. Server prüfen.")
+            with closing(connect(root)) as db:
+                page_index(db)
+                keys = [
+                    tuple(r)
+                    for r in db.execute(
+                        """select p.doc,p.number from page_lookup p join documents d on p.doc=d.id
+                left join hermes_drafts h on p.doc=h.doc and p.number=h.number where h.doc is null
+                order by d.standard,p.doc,p.number limit ?""",
+                        (state["limit"] or -1,),
+                    )
+                ]
+                update(
+                    phase="Indexierung", total=len(keys), library=lib.stats(db)["pages"]
+                )
+                if keys:
+                    index = Index(db, checkpoint)
+                    update(
+                        phase="Analyse", embedded=sum(map(len, index.signs.values()))
+                    )
+                    failures = 0
+                    for group in engine.groups(
+                        root, db, index, keys, config["vision"], check
+                    ):
+                        check()
+                        saved = engine.analyze(db, config, group, check, report)
+                        update(
+                            saved=state["saved"] + saved,
+                            attempted=state["attempted"] + max(1, len(group)),
+                        )
+                        if group:
+                            failures = 0 if saved else failures + 1
+                            if failures >= 3:
+                                raise engine.Problem(
+                                    "Drei Gruppen ohne gültigen Entwurf. JSON-Ausgabe und Denkmodus prüfen."
+                                )
+                update(phase="Beendet")
+        except Pause:
+            update(phase="Pausiert")
+        except engine.Problem as e:
+            update(phase="Fehler", error=str(e))
+        except Exception as e:
+            update(
+                phase="Fehler",
+                error=f"{type(e).__name__} · Originale, Server und Bibliothek prüfen.",
+            )

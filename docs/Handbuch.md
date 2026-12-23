@@ -227,12 +227,25 @@ Beim Import sucht Kambium auch auf Seiten mit digitalem Text nach Beschriftungen
 
 **Bildbeschreibungen** – Für eine inhaltliche Auswertung wähle in den Einstellungen ein lokales Modell mit Bildunterstützung. Aktiviere beim Import oder bei der Grafik-OCR die zusätzliche Bildbeschreibung. Nach der Texterkennung erhält das Modell die gerenderten Seiten mit erkannten Abbildungen. Nutze nur vertrauenswürdige lokale Server ohne externe Weiterleitung. Diese Option gilt für den aktuellen Auftrag. Automatische Quellenprüfungen starten keine KI. Die Beschreibungen sind als KI-Entwürfe durchsuchbar. Die Originalseite bleibt massgebend. Ein reines Textmodell wie das hier eingebundene Apple-Systemmodell kann keine Bilder beschreiben.
 
+### Schnellanalyse mit llama.cpp
+
+1. Zuerst **Einstellungen → Hermes-Zugriff** freigeben. Bei einer neuen Verbindung die nächsten Schritte im Abschnitt unten ausführen. Bei vorhandener Verbindung im Terminal `hermes mcp configure kambium` ausführen, die bisherigen Werkzeuge behalten und `batch` aktivieren. Hermes neu starten. Über **Auftrag für Hermes kopieren** den Skill im Chat aktualisieren lassen und Änderungen prüfen.
+2. Deinen lokalen llama.cpp-Server mit dem gewünschten Modell starten. Unter **Einstellungen → Schnellanalyse** den Port (Standard 8080) eintragen, **Modelle suchen**, Modell auswählen und speichern. Nur vertrauenswürdige Server auf 127.0.0.1 ohne Weiterleitung und ohne Schlüssel verwenden. Die Freigabe gilt für alle importierten Unterlagen. Hermes darf Aufträge starten, der Server bleibt in Kambium festgelegt.
+3. **3 offene Seiten testen** oder im neuen Hermes-Chat `/kambium-bibliothek Starte die Schnellanalyse per batch für 3 offene Seiten.` Danach **Analyse → Hermes-Ergebnisse** kontrollieren. Mit `/kambium-bibliothek Starte batch für alle offenen Seiten.` fortfahren. Fortschritt über **Schnellanalyse**, alternativ Hermes nach dem batch-Status fragen. Keine laufenden Abfragen nötig.
+4. Vor dem Update pausieren. Der Hintergrundprozess läuft nach Schliessen des Fensters und des Chats weiter. Eine laufende Anfrage kann bis zum Timeout nachlaufen. Pausieren kann eine noch ungespeicherte Antwort verwerfen. **Fortsetzen** verarbeitet offene Seiten. Bereits vorhandene Hermes-Entwürfe werden übersprungen. Fehler und unlesbare Seiten bleiben offen. Neue Aufträge beginnen mit eigenen Zählern. Beim Widerruf der Bibliotheksfreigabe wird der Zugriff bei der nächsten Prüfung gestoppt.
+
+Für jede Seite nutzt Kambium vorhandenen PDF- und OCR-Text. Aktivierte Bildübergabe erfordert einen passenden Bildprojektor in llama.cpp. Dann erhält das Modell bei Grafik-, Scan- und markierten Seiten zusätzlich das Originalbild. Bei reinem Textbetrieb bleiben leere Seiten offen. Bei umfangreichen Abschnitten sind mehrere Aufrufe möglich. Das Modell erhält bis zu drei Vergleichsausschnitte pro Quellseite. Zitate werden am Text geprüft. Die fachliche Aussage bleibt ein Vorschlag.
+
+Beim ersten Auftrag wird die ganze Bibliothek lokal indexiert. SQLite speichert Sprachvektoren für die ersten 1440 normalisierten Zeichen, sofern das deutsche oder englische macOS-Satzmodell vorhanden ist. Zusätzlich werden Fachbegriffe, Synonyme und Themen über den gesamten Text indexiert. Ohne Sprachmodell erfolgt die Vorauswahl nur über diese Begriffe. Kein automatischer Download. Die eigentliche Bibliothekssuche bleibt eine Volltextsuche.
+
+Kambium fordert über die Chatvorlage deaktiviertes Denken und Prompt-Caching an. Die Unterstützung hängt vom Server und Modell ab. Die Anzeige zählt die vom Server zurückgemeldeten Tokens im aktuellen Lauf. Hermes-Verbrauch, fehlende Nutzungsangaben und Cache-Effekte sind darin nicht separat ausgewiesen. Die Laufzeit schliesst die Indexierung ein. Für vergleichbare Messungen nach dem ersten Lauf erneut gleichartige Seiten testen.
+
 ### Kambium aus Hermes steuern
 
 Diese Richtung eignet sich für die Analyse der gesamten Bibliothek. Hermes steuert den Ablauf und verwendet sein konfiguriertes Modell. Kambium liefert den beim Import erkannten Text, Originalseiten und die Suche. Bereits importierte PDFs bleiben verwendbar.
 
 1. Installiere Kambium in Programme und öffne es einmal. Wähle **Einstellungen → Hermes-Zugriff → Einrichten → Zugriff erlauben**. Das erlaubt den Zugriff auf alle importierten PDFs. Die Verbindung läuft lokal über die Standardein- und -ausgabe (MCP), ohne Gateway oder Schlüssel. Ein Cloud-Modell in Hermes kann dennoch Inhalte erhalten. Für vertrauliche Unterlagen ein vertrauenswürdiges lokales Modell ohne Weiterleitung und ein eigenes Hermes-Profil mit möglichst wenigen Werkzeugen verwenden.
-2. Wähle **Terminalbefehl kopieren**. Führe ihn im Terminal im gewünschten Hermes-Profil aus und aktiviere alle sieben Kambium-Werkzeuge. Bei Standardinstallation lautet der Befehl
+2. Wähle **Terminalbefehl kopieren**. Führe ihn im Terminal im gewünschten Hermes-Profil aus und aktiviere alle acht Kambium-Werkzeuge. Bei Standardinstallation lautet der Befehl
 
    ```sh
    hermes mcp add kambium --command /Applications/Kambium.app/Contents/MacOS/Kambium --args kambium-mcp
@@ -240,7 +253,7 @@ Diese Richtung eignet sich für die Analyse der gesamten Bibliothek. Hermes steu
 
 3. Starte eine neue Hermes-Sitzung mit aktivierten Skills. Wähle in Kambium **Auftrag für Hermes kopieren**, füge ihn in den Hermes-Chat ein und bestätige das Erstellen des Skills.
 
-   > Nutze die lokale MCP-Verbindung kambium. Rufe das Werkzeug skill_guide auf. Erstelle mit skill_manage gemäss dieser Anleitung den Skill kambium-bibliothek. Prüfe ihn mit skill_view und zeige mir den Bibliotheksstatus. Noch keine PDFs analysieren. Falls ein Werkzeug fehlt, benenne es und stoppe.
+   > Nutze die lokale MCP-Verbindung kambium. Rufe das Werkzeug skill_guide auf. Erstelle mit skill_manage den Skill kambium-bibliothek gemäss Anleitung oder aktualisiere nach meiner Bestätigung den bestehenden Skill für batch. Erhalte eigene Regeln. Prüfe ihn mit skill_view und zeige mir den Bibliotheksstatus. Noch keine PDFs analysieren. Falls ein Werkzeug fehlt, benenne es und stoppe.
 
 4. Öffne einen neuen Hermes-Chat im selben Profil. Teste mit `/kambium-bibliothek Analysiere die nächsten 3 offenen Seiten und verknüpfe passende PDFs.` Für Handschrift und Grafiken muss die Kombination aus Hermes und Modell Bilder aus MCP-Werkzeugen unterstützen. Prüfe **Analyse → Hermes-Ergebnisse** in Kambium. Öffne die Originalseiten über die Verweise. Die Kontrolle der Zitate im Text garantiert keine fachliche Richtigkeit.
 5. Mit `/kambium-bibliothek Analysiere alle verbleibenden offenen Seiten in Gruppen von zehn. Melde Fortschritt und Lücken.` fortfahren. Bei Unterbruch denselben Auftrag wiederholen. Gespeicherte Hermes-Entwürfe werden übersprungen. Früher mit anderen Modellen analysierte Seiten zählen bis zum ersten Hermes-Entwurf als offen. Bestehende Notizen bleiben erhalten. Das Modell kann je nach Umfang lange laufen und Kosten verursachen.

@@ -1,0 +1,232 @@
+import base64
+import json
+import os
+import sys
+import tempfile
+import time
+import unittest
+from array import array
+from contextlib import nullcontext
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from threading import Thread
+from unittest.mock import patch
+
+from PySide6.QtWidgets import QApplication, QPushButton
+
+import fast_analysis as engine
+import fast_job as job
+from fast_workspace import screen
+from hermes_mcp import Bridge
+from kambium_ui import Form
+from library import connect, ingest, page_index
+from sample_pdf import Sample
+from semantic_index import Index
+
+
+class Local(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def send(self, obj):
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(json.dumps(obj).encode())
+
+    def do_GET(self):
+        self.send(dict(data=[dict(id="local")]))
+
+    def do_POST(self):
+        data = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        self.server.calls.append(data)
+        prompts = json.loads(data["messages"][1]["content"])
+        pages = []
+        for p in prompts:
+            links = []
+            if p["comparison"]:
+                links = [
+                    dict(
+                        target=1,
+                        source_quote="Holz und Leim",
+                        target_quote="Holz und Leim",
+                        reason="Verarbeitung vergleichen",
+                    )
+                ]
+            pages.append(
+                dict(
+                    id=p["id"],
+                    summary="Fachlicher Entwurf für Holz und Leim",
+                    links=links,
+                )
+            )
+        if self.server.pause:
+            (self.server.root / job.STOP).touch()
+        self.send(
+            dict(
+                usage=dict(prompt_tokens=300, completion_tokens=90),
+                choices=[dict(message=dict(content=json.dumps(dict(pages=pages))))],
+            )
+        )
+
+
+class Fast(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.home = Path(tmp.name)
+        self.root = self.home / "Library" / "Application Support" / "Werkblatt"
+        self.db = connect(self.root)
+        self.addCleanup(self.db.close)
+        for i, n in enumerate((4, 1)):
+            path = self.home / f"probe{i}.pdf"
+            with Sample() as doc:
+                for k in range(n):
+                    doc.new_page().insert_text((40, 90), f"Holz und Leim {i} {k}")
+                doc.save(path)
+            ingest(self.root, path, standard=bool(i))
+        page_index(self.db)
+        self.bridge = Bridge(self.root)
+        self.addCleanup(self.bridge.close)
+        self.marker = self.root / "hermes-mcp.enabled"
+        self.marker.touch()
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Local)
+        self.server.calls = []
+        self.server.root = self.root
+        self.server.pause = False
+        Thread(target=self.server.serve_forever, daemon=True).start()
+        self.addCleanup(self.server.server_close)
+        self.addCleanup(self.server.shutdown)
+        self.config = dict(port=self.server.server_port, model="local", vision=False)
+        job.write(self.root, job.CONFIG, self.config)
+
+    def launch(self, **args):
+        with patch.dict(os.environ, HOME=str(self.home)):
+            if os.getenv("TEST_BUNDLE"):
+                with (
+                    patch.object(sys, "frozen", True, create=True),
+                    patch.object(sys, "executable", os.environ["TEST_BUNDLE"]),
+                ):
+                    self.bridge.run("batch", args)
+            else:
+                self.bridge.run("batch", args)
+        for _ in range(350):
+            s = job.status(self.root)
+            if s["phase"] not in job.ACTIVE:
+                return s
+            time.sleep(0.1)
+        self.fail(s)
+
+    def test_detached(self):
+        self.server.pause = True
+        s = self.launch(action="start", limit=3)
+        self.assertEqual(s["phase"], "Pausiert", s)
+        self.assertEqual(s["saved"], 0)
+        self.server.pause = False
+        s = self.launch(action="resume")
+        self.assertEqual((s["saved"], s["calls"], s["input_tokens"]), (3, 1, 300), s)
+        self.assertEqual(self.bridge.run("status", {})["links"], 3)
+        self.assertEqual(len(self.server.calls[-1]["messages"]), 2)
+        self.assertFalse(
+            self.server.calls[-1]["chat_template_kwargs"]["enable_thinking"]
+        )
+        s = self.launch(action="start", limit=0)
+        self.assertEqual(s["saved"], 2, s)
+        self.assertEqual(self.bridge.run("status", {})["remaining"], 0)
+        self.assertEqual(self.launch(action="start", limit=0)["calls"], 0)
+
+    def test_boundaries(self):
+        first = dict(id=1, text="Holzfeuchte", comparison=[])
+        second = dict(
+            id=2,
+            text="Die Faserrichtung muss beim Zuschnitt beachtet werden.",
+            comparison=[],
+        )
+        self.assertTrue(engine.mixed(second["text"], first, [first, second]))
+        self.assertFalse(engine.mixed(second["text"], second, [first, second]))
+        schema = engine.output_format([first, second])["json_schema"]["schema"][
+            "properties"
+        ]["pages"]
+        with patch.object(engine, "request", return_value={}) as req:
+            cfg = dict(port=8080, model="local")
+            engine.infer(cfg, [first, second], None, lambda usage: None)
+            self.assertEqual(
+                req.call_args.args[-1]["messages"][0]["content"], engine.NO_COMPARISON
+            )
+            engine.infer(
+                cfg, [dict(first, comparison=[{"target": 1}])], None, lambda usage: None
+            )
+            self.assertEqual(
+                req.call_args.args[-1]["messages"][0]["content"], engine.SYSTEM
+            )
+        self.assertEqual(schema["maxItems"], 2)
+        self.assertNotIn("links", schema["items"]["properties"])
+        self.assertFalse(
+            engine.decode(
+                dict(summary="Holzfeuchte gemessen", links=[dict(target=1)]), first, []
+            )[1]
+        )
+
+    def test_index(self):
+        values = base64.b64encode(array("f", [1.0, -1.0, 2.0])).decode()
+        with patch(
+            "semantic_index.encoder",
+            return_value=nullcontext(lambda texts: ["de1:" + values] * len(texts)),
+        ):
+            idx = Index(self.db, lambda n: None)
+        self.assertEqual(len(idx.signs["de1"]), 5)
+        a = next(iter(idx.keys))
+        self.assertNotEqual(idx.related(a)[0][0], a[0])
+        with patch("semantic_index.encoder", return_value=nullcontext(None)):
+            self.assertEqual(Index(self.db, lambda n: None).keys, idx.keys)
+        with self.db:
+            self.db.execute("delete from documents where id=?", (a[0],))
+        self.assertFalse(
+            self.db.execute(
+                "select 1 from page_vectors where doc=?", (a[0],)
+            ).fetchone()
+        )
+
+    def test_guards(self):
+        for args in (
+            dict(action="start"),
+            dict(action="start", limit=-1),
+            dict(action="start", limit=True),
+            dict(action="start", limit=0, port=22),
+            dict(action="exec"),
+        ):
+            with self.assertRaises(ValueError):
+                self.bridge.run("batch", args)
+        self.marker.unlink()
+        with self.assertRaises(ValueError):
+            self.bridge.run("batch", dict(action="start", limit=1))
+        self.assertFalse(self.server.calls)
+        self.assertEqual(
+            engine.decode(
+                dict(summary="Entwurf ist gültig", links=[dict(target=123)]), {}, []
+            )[1],
+            [],
+        )
+
+    def test_ui(self):
+        from app import Window
+
+        app = QApplication.instance() or QApplication([])
+        w = Window(self.root)
+        self.addCleanup(w.close)
+        w.show()
+        w.resize(1024, 640)
+
+        def inspect(form):
+            form.push()
+            app.processEvents()
+            self.assertEqual(form.horizontalScrollBar().maximum(), 0)
+            next(
+                b
+                for b in form.findChildren(QPushButton)
+                if b.text() == "Freigabe aufheben"
+            ).click()
+            form.reject()
+
+        with patch.object(Form, "exec", inspect):
+            screen(w)
+        self.assertFalse(job.status(self.root)["configured"])
