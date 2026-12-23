@@ -6,7 +6,7 @@ Kambium ist eine lokale PDF-Bibliothek für Unterrichtsunterlagen, Normen und ha
 
 [Design und Komponenten](docs/Komponenten.md) · [Entwicklung und Freigabe](CONTRIBUTING.md)
 
-## In Entwicklung
+## Neu in 0.31.0
 
 Die [Hermes-Schnellanalyse](docs/Handbuch.md#schnellanalyse-und-wissensnetz) kann Seiten nach bisherigem Modell und Bearbeitungsstand auswählen. Laufdetails zeigen die Verteilung und neue Tageszahlen.
 
