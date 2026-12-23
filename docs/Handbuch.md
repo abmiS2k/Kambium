@@ -80,7 +80,18 @@ Unter **Bibliothek → Ordner → Kursmodule vorschlagen** öffnest du die Vorsc
 
 Die Suche funktioniert sofort nach dem Import. Die Analyse ist optional und verändert die Originale nicht.
 
-1. Öffne ein Dokument in der Suche. Unter **Analyse** wählst du die aktuelle Seite, das ganze PDF oder die gesamte Bibliothek. Die letzte Option umfasst auch Normen und ignoriert Suchfilter.
+### Schnellanalyse und Wissensnetz
+
+Öffne **Analyse**. Bei der ersten Verwendung führt dich **Hermes einrichten** zur Freigabe für alle importierten PDFs. Schliesse die Einrichtung und wähle über **Modell wählen** das lokale Modell. Die Freigabe und die Modellwahl starten noch keine Analyse.
+
+1. Wähle **Test · bis zu 3 Seiten** und dann **Starten**. Prüfe die Entwürfe über **Hermes-Ergebnisse**. Anschliessend kannst du bis zu 100 oder alle offenen Seiten verarbeiten. Die Auswahl umfasst auch Normen und gilt unabhängig von Suchfiltern.
+2. Der obere Balken zählt Seiten mit Hermes-Entwurf in der gesamten Bibliothek. Andere KI-Entwürfe zählen separat. Der zweite Balken zeigt die aktuelle Phase. Bei der Indexierung und Vernetzung zählt die ganze Bibliothek, während der Analyse nur der gewählte Umfang. Unter **Laufdetails** findest du Zeiten, Modellaufrufe und Tokenangaben.
+3. Auch über Hermes gestartete Schnellanalysen kannst du hier pausieren und fortsetzen. Vor einem Update pausieren und auf die Bestätigung warten.
+4. Nach der Schnellanalyse wird das Wissensnetz automatisch aktualisiert. Bei manuellen Änderungen kannst du über **Netz öffnen → Netz aktualisieren** die Quellen ohne Sprachmodell neu verknüpfen.
+
+### Eigener Auftrag
+
+1. Öffne ein Dokument in der Suche. Unter **Analyse → Auftrag planen** wählst du die aktuelle Seite, das ganze PDF oder die gesamte Bibliothek. Die letzte Option umfasst auch Normen und ignoriert Suchfilter.
 2. Kombiniere die Aufgaben nach Bedarf. **Inhalte erschliessen** erstellt durchsuchbare KI-Entwürfe auf dem Mac oder über ChatGPT. **Seiten prüfen** ergänzt fehlende technische Prüfungen ohne Sprachmodell. Für die aktuelle Seite kannst du mit einem lokalen Bildmodell **Handschrift lesen**. Unter **Gesamte Bibliothek** lässt sich ausserdem bei Suchproblemen der Index erneuern.
 3. Prüfe Umfang und Aufgaben unter **Freigabe**. Vorhandene KI-Entwürfe bleiben standardmässig erhalten. Wenn du die Option abwählst, ersetzen erfolgreiche Antworten bisherige Entwürfe. Bei einem Abbruch bleiben gespeicherte Ergebnisse erhalten. Für die Fortsetzung den Auftrag mit aktivierter Option erneut starten.
 4. Vergleiche Vorschläge mit dem Original. Für die ganze Bibliothek kannst du danach Kursmodule vorschlagen lassen. Die Vorschau ist auch über **Bibliothek → Ordner** erreichbar.
@@ -91,7 +102,7 @@ Unter **Einstellungen → ChatGPT und Codex** den gefundenen Pfad prüfen. Bei a
 
 Bei einer ChatGPT-App mit integrierter Codex CLI entfällt die separate Installation der [Codex CLI](https://developers.openai.com/codex/cli/). Ein ChatGPT-Konto mit Codex-Zugriff ist erforderlich. Unter **Einstellungen → ChatGPT und Codex** den Anmeldelink anfordern. Über **Anmeldelink kopieren** unten im Fenster den Link kopieren und in einem Browser auf demselben Mac öffnen. Den Link vertraulich behandeln. Nach der Anmeldung kehrt Kambium zum Auftrag zurück. Das Modell wählst du bei der Freigabe im Assistenten. Die Auswahl stammt vom Codex-Client. Zugriff und Nutzungslimits hängen vom Konto ab. Der frühere Schlüsselzugang für OpenAI und Gemini entfällt. Über **Konto trennen** meldest du die separate Codex-Sitzung wieder ab. Codex verwaltet die Anmeldung unter `~/Library/Application Support/Kambium/ChatGPT` ausserhalb der Bibliothek. Zugangsdaten gehören nicht in einen Export.
 
-Eine Seite oder eine ganze PDF auswählen. Für alle PDFs **Analyse → Gesamte Bibliothek** verwenden. Erst nach Zustimmung erhält OpenAI pro Seite den erfassten Text einschliesslich bestätigter Ergänzungen. Optional werden bei bildfähigen Modellen Seitenbilder samt sichtbaren Notizen übertragen. Ohne Bilder werden textlose Seiten übersprungen. Übermittle nur freigegebene Inhalte. Es gelten die Datenverarbeitungsbedingungen deines Kontos. Jede Seite nutzt eine eigene temporäre Sitzung. Grosse Aufträge können das Codex-Kontingent ausschöpfen. Bei einem Modellfehler stoppt der Lauf.
+Eine Seite oder eine ganze PDF auswählen. Für alle PDFs **Analyse → Auftrag planen → Gesamte Bibliothek** verwenden. Erst nach Zustimmung erhält OpenAI pro Seite den erfassten Text einschliesslich bestätigter Ergänzungen. Optional werden bei bildfähigen Modellen Seitenbilder samt sichtbaren Notizen übertragen. Ohne Bilder werden textlose Seiten übersprungen. Übermittle nur freigegebene Inhalte. Es gelten die Datenverarbeitungsbedingungen deines Kontos. Jede Seite nutzt eine eigene temporäre Sitzung. Grosse Aufträge können das Codex-Kontingent ausschöpfen. Bei einem Modellfehler stoppt der Lauf.
 
 Für den ersten Durchlauf empfiehlt Kambium **GPT-5.4 mini**, sofern das Konto es anbietet. Lass **Vorhandene KI-Entwürfe behalten** aktiv und Seitenbilder ausgeschaltet. Bei reiner Textanalyse verwendet Kambium die niedrige Denkstufe, falls das Modell sie unterstützt. Prüfe anschliessend gezielt Scans, Zeichnungen und Handschriften mit Seitenbildern. Für eine bereits analysierte Seite wähle nur diese Seite und deaktiviere das Behalten der Entwürfe.
 
@@ -195,7 +206,7 @@ Der Grundwortschatz umfasst unter anderem Holzwerkstoffe, Arbeitssicherheit und 
 
 ## Fachrechner
 
-Neue PDF-Importe und KI-Entwürfe werden nach Gleichungen durchsucht. Wähle für ältere Bestände **Analyse → Gesamte Bibliothek → Aufgaben wählen → Formeln erfassen**. Für die rein lokale Erfassung schaltest du «Inhalte erschliessen» aus. Bei schlecht lesbaren Seiten kann ein Bildmodell helfen. Der Rechner sortiert PDF-Fundstellen und Screenshots vor KI-Vorschlägen und Grundformeln. Über «Originalseite öffnen» kannst du Schreibweise und Einheiten prüfen.
+Neue PDF-Importe und KI-Entwürfe werden nach Gleichungen durchsucht. Wähle für ältere Bestände **Analyse → Auftrag planen → Gesamte Bibliothek → Aufgaben wählen → Formeln erfassen**. Für die rein lokale Erfassung schaltest du «Inhalte erschliessen» aus. Bei schlecht lesbaren Seiten kann ein Bildmodell helfen. Der Rechner sortiert PDF-Fundstellen und Screenshots vor KI-Vorschlägen und Grundformeln. Über «Originalseite öffnen» kannst du Schreibweise und Einheiten prüfen.
 
 Ziehe ein PNG oder JPEG in den Rechner oder kopiere ein Bild und wähle «Screenshot einfügen». Vergleiche die lokale Texterkennung mit dem Bild, berichtige die Formel und speichere sie. Pro Screenshot wird eine Gleichung gespeichert. Über «Entfernen» löschst du Bild und Formel gemeinsam.
 
@@ -231,7 +242,7 @@ Beim Import sucht Kambium auch auf Seiten mit digitalem Text nach Beschriftungen
 
 1. Zuerst **Einstellungen → Hermes-Zugriff** freigeben. Bei einer neuen Verbindung die nächsten Schritte im Abschnitt unten ausführen. Bei vorhandener Verbindung im Terminal `hermes mcp configure kambium` ausführen, die bisherigen Werkzeuge behalten und `batch` aktivieren. Hermes neu starten. Über **Auftrag für Hermes kopieren** den Skill im Chat aktualisieren lassen und Änderungen prüfen.
 2. Hermes Desktop mit lokaler Runtime öffnen. In **Einstellungen → Schnellanalyse** die Verbindung **Hermes Runtime** wählen. Kambium sucht automatisch. Über **Modelle suchen** aktualisierst du die Auswahl. Gewünschtes lokales Chatmodell auswählen und **Für Hermes freigeben und speichern** anklicken. Das Modell kann vom Chatmodell in Hermes abweichen. Die Freigabe gilt für alle importierten Unterlagen.
-3. **3 offene Seiten testen** oder im neuen Hermes-Chat `/kambium-bibliothek Starte die Schnellanalyse per batch für 3 offene Seiten.` Danach **Analyse → Hermes-Ergebnisse** kontrollieren. Mit `/kambium-bibliothek Starte batch für alle offenen Seiten.` fortfahren. Fortschritt über **Schnellanalyse**, alternativ Hermes nach dem batch-Status fragen. Keine laufenden Abfragen nötig.
+3. Unter **Analyse → Test · bis zu 3 Seiten → Starten** testen oder im neuen Hermes-Chat `/kambium-bibliothek Starte die Schnellanalyse per batch für 3 offene Seiten.` Danach **Analyse → Hermes-Ergebnisse** kontrollieren. Mit `/kambium-bibliothek Starte batch für alle offenen Seiten.` fortfahren. Fortschritt unter **Analyse**, alternativ Hermes nach dem batch-Status fragen. Keine laufenden Abfragen nötig.
 4. Vor dem Update pausieren. Der Hintergrundprozess läuft nach Schliessen des Fensters und des Chats weiter. Eine laufende Anfrage kann bis zum Timeout nachlaufen. Pausieren kann eine noch ungespeicherte Antwort verwerfen. **Fortsetzen** verarbeitet offene Seiten. Bereits vorhandene Hermes-Entwürfe werden übersprungen. Fehler und unlesbare Seiten bleiben offen. Neue Aufträge beginnen mit eigenen Zählern. Beim Widerruf der Bibliotheksfreigabe wird der Zugriff bei der nächsten Prüfung gestoppt.
 
 **Modell wechseln** — Laufenden Auftrag pausieren, die Pause abwarten, neues Modell wählen und erneut speichern. Bildübergabe nur für geeignete Modelle aktivieren. Bereits gespeicherte Entwürfe bleiben erhalten. Für die Analyse muss das Modell strukturierte JSON-Antworten liefern können. Ein Modell im Dropdown ist keine Garantie dafür.

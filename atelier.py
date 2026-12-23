@@ -65,7 +65,7 @@ def guide(w, first=False):
         ),
         (
             "Bei Bedarf analysieren",
-            "Die Suche funktioniert direkt nach dem Import. Wähle unter Analyse den Umfang und die Aufgaben. Prüfe die Freigabe. Kursordner schlägst du in der Bibliothek vor.",
+            "Unter Analyse startest du die Schnellanalyse für offene Seiten. Für einzelne PDFs oder OCR wähle «Eigener Auftrag». Im Wissensnetz vergleichst du Quellen.",
         ),
     ]
     line = QHBoxLayout()
@@ -184,7 +184,7 @@ def action_page(w, settings=False):
             layout,
             "library",
             "Schnellanalyse",
-            "Seiten direkt mit llama.cpp verarbeiten und den Fortschritt verfolgen.",
+            "Modelle und Bildübergabe einrichten. Aufträge startest du unter Analyse.",
             "Einrichten",
             lambda: screen(w),
         )
