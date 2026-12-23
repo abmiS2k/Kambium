@@ -115,6 +115,7 @@ class Page:
 
     @cached_property
     def graphics(self):
+        self.margin_only = True
         images = []
         drawing = False
         paths = 0
@@ -142,6 +143,8 @@ class Page:
             dx, dy = r - l, t - b
             if dx > 0 and dy > 0:
                 area = max(0, min(1, r) - max(l, 0)) * max(0, min(1, t) - max(b, 0))
+                if area > 0.035 or not (t <= 0.12 or b >= 0.88):
+                    self.margin_only = False
                 images.append(
                     (area, min(w / (dx * self.width), h / (dy * self.height)) * 72)
                 )

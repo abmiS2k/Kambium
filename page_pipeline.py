@@ -1,0 +1,132 @@
+"""Bounded page preparation, model routing and exact model-input deduplication."""
+
+import hashlib
+import json
+import re
+import sqlite3
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
+from copy import copy
+
+import hermes_library as lib
+
+
+def prepared(root, index, keys, vision, check, state):
+    """One reader ahead of inference. All PDFium work stays on the reader thread."""
+    import fast_analysis
+    from retrieval import page_index
+
+    def read():
+        with closing(sqlite3.connect(root / "library.sqlite", timeout=15)) as reader:
+            reader.row_factory = sqlite3.Row
+            page_index(reader)
+            local = copy(index)
+            local.db = reader
+            timings = {"image_seconds": 0}
+            for group in fast_analysis.groups(
+                root, reader, local, keys, vision, check, timings
+            ):
+                yield group, timings["image_seconds"]
+
+    source = read()
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        try:
+            future = pool.submit(next, source, None)
+            while (result := future.result()) is not None:
+                group, state["image_seconds"] = result
+                future = pool.submit(next, source, None)
+                yield group
+        finally:
+            pool.submit(source.close).result()
+
+
+def edge(page, method, text):
+    if method == "OCR" or not text or page.marks():
+        return 1900
+    if not page.visual:
+        return 0
+    images, drawing = page.graphics
+    if drawing or re.search(
+        r"\b(?:schnitt|massstab|diagramm|detail|zeichnung|schema|skizze)\b", text, re.I
+    ):
+        return 1900
+    if len(text) > 150 and page.margin_only:
+        return 0
+    return 1600 if len(images) > 1 or len(text) < 100 else 1200
+
+
+def route(config, group):
+    light = config.get("light")
+    if (
+        light
+        and group
+        and all(
+            not img
+            and not p["standard"]
+            and len(p["text"]) < 1500
+            and not re.search(r"[=±≤≥²³%]|\d+[.,]\d+", p["text"])
+            for _, p, _, img in group
+        )
+    ):
+        return config | dict(model=light)
+    return config
+
+
+def fingerprint(config, item):
+    _, p, _, img = item
+    if len(p["text"]) < 120 and not img:
+        return None
+    h = hashlib.sha256(
+        json.dumps(
+            [config["model"], p["standard"], p["text"]], ensure_ascii=False
+        ).encode()
+    )
+    h.update(img or b"")
+    return h.digest()
+
+
+def draft(db, ref):
+    doc, n = ref.split(":")
+    return db.execute(
+        "select summary from hermes_drafts where doc=? and number=?", (doc, int(n))
+    ).fetchone()
+
+
+def process(db, config, group, check, report, state):
+    import fast_analysis
+
+    config = route(config, group)
+    unique = {}
+    copies = []
+    todo = []
+    for item in group:
+        sig = fingerprint(config, item)
+        if sig:
+            row = db.execute(
+                "select doc,number from reusable_pages where signature=?", (sig,)
+            ).fetchone()
+            source = f"{row[0]}:{row[1]}" if row else unique.get(sig)
+            if source:
+                copies.append((item[0], source))
+                continue
+            unique[sig] = item[0]
+        todo.append(item)
+    saved = fast_analysis.analyze(db, config, todo, check, report)
+    if config.get("light") == config["model"]:
+        state["light_pages"] += len(todo)
+    for sig, ref in unique.items():
+        if draft(db, ref):
+            doc, n = ref.split(":")
+            with db:
+                db.execute(
+                    "insert or replace into reusable_pages values(?,?,?)",
+                    (sig, doc, int(n)),
+                )
+    for ref, src in copies:
+        check()
+        row = draft(db, src)
+        if row:
+            lib.save(db, ref, row[0], [], model="Wiederverwendet · " + config["model"])
+            state["duplicates"] += 1
+            saved += 1
+    return saved

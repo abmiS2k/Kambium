@@ -222,7 +222,7 @@ class Window(Workspace, Organizer, QMainWindow):
         self.synonyms = option("Synonyme")
         self.synonyms.setChecked(True)
         self.synonyms.setToolTip(
-            "Auch alternative Fachbegriffe und englische Bezeichnungen finden"
+            "Auch alternative Fachbegriffe, englische Bezeichnungen und verwandte Seiten finden"
         )
         self.synonyms.toggled.connect(self.refresh)
         self.filter_box(side)
@@ -457,7 +457,8 @@ class Window(Workspace, Organizer, QMainWindow):
                     self.buckets[r["standard"]].append(r)
                     self.matches[r["doc"]] = [1]
         else:
-            pref, self.words, rows = search(
+            from hybrid import lookup
+            pref, self.words, rows = lookup(
                 self.db,
                 self.query.text(),
                 key,
@@ -522,6 +523,8 @@ class Window(Workspace, Organizer, QMainWindow):
                 desc += f"   ·   {count} Trefferseite" + ("n" if count != 1 else "")
             if self.analysis_only or (isinstance(r, dict) and r["indirect"]):
                 desc = f"Analyse · {count} Trefferseite" + ("n" if count != 1 else "")
+            if isinstance(r,dict) and r.get("related"):
+                desc = r["related"]
             item = QListWidgetItem(f"{Path(r['name']).name}\n{desc}")
             item.setToolTip(r["name"])
             self.list.addItem(item)

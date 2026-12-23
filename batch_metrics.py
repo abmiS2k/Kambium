@@ -62,7 +62,7 @@ def snapshot(state, now):
     result = {k: v for k, v in state.items() if not k.startswith("_")}
     if "attempted" not in state:
         return result
-    running = state["phase"] in {"Start", "Indexierung", "Analyse"}
+    running = state["phase"] in {"Start", "Indexierung", "Analyse", "Vernetzung"}
     elapsed = max(0, now - state["started"]) if running else state["elapsed"]
     n = state["attempted"]
     total = state["total"]
@@ -130,6 +130,10 @@ def details(s):
             else f"{minutes} min"
         )
         lines.append(f"Noch ca. {duration} · Ende ca. {end:%d.%m. %H:%M}")
+    if s.get("duplicates") or s.get("light_pages"):
+        lines.append(
+            f"{s['duplicates']} wiederverwendet · {s['light_pages']} mit Zweitmodell"
+        )
     if "image_pages" in s:
         if s["image_percent"] is not None:
             lines.append(

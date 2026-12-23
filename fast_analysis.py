@@ -106,13 +106,11 @@ def groups(root, db, index, keys, vision, check, metrics=None):
                 if pdf is not None:
                     before = time.monotonic()
                     page = pdf[key[1] - 1]
-                    if (
-                        page.visual
-                        or row["method"] == "OCR"
-                        or not text
-                        or page.marks()
-                    ):
-                        image = page.png(1400)
+                    from page_pipeline import edge
+
+                    resolution = edge(page, row["method"], text)
+                    if resolution:
+                        image = page.png(resolution)
                     if metrics is not None:
                         metrics["image_seconds"] += time.monotonic() - before
                 if group and (

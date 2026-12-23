@@ -10,6 +10,10 @@ Kambium ist eine lokale PDF-Bibliothek für Unterrichtsunterlagen, Normen und ha
 
 Die Projektleitung gibt die Anforderungen, die Gestaltung und die Prioritäten vor und testet Kambium im Alltag. OpenAI Codex hat im Auftrag der Projektleitung die Anwendung programmiert, Tests geschrieben und Releases vorbereitet. Die [Pull Requests](https://github.com/abmiS2k/Kambium/pulls?q=is%3Apr+is%3Amerged) dokumentieren die Änderungen. Für die Offline-Suche ist kein OpenAI-Konto nötig.
 
+## Entwicklung bis 0.29 · macOS
+
+Die [Schnellanalyse und das Wissensnetz](docs/Handbuch.md#wissensnetz-und-quellenprüfung) verbinden die lokale Aufbereitung mit der Offline-Suche, dem Vergleich zweier Originalseiten und der Prüfung abweichender Messwerte. Dieser Abschnitt beschreibt den Entwicklungszweig.
+
 ## Neu in 0.25.1
 
 **Einstellungen → Schnellanalyse** erkennt die lokale Hermes Runtime und listet die vom Router bereitgestellten Modelle unabhängig von der Modellfamilie auf. Kambium merkt sich die Auswahl. Bestehende manuelle Verbindungen bleiben erhalten. [Einrichtung](docs/Handbuch.md#schnellanalyse-mit-llamacpp)
