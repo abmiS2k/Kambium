@@ -6,6 +6,10 @@ Kambium ist eine lokale PDF-Bibliothek für Unterrichtsunterlagen, Normen und ha
 
 [Design und Komponenten](docs/Komponenten.md) · [Entwicklung und Freigabe](CONTRIBUTING.md)
 
+## In Entwicklung
+
+Die [Bibliothek](docs/Handbuch.md#bibliothek-verwalten) kombiniert frei benennbare Kategorien mit Kursordnern. Unter **Analyse** verarbeiten Hermes und ChatGPT standardmässig nur offene Seiten. Über **Eigener Auftrag** kannst du bestehende Analysen ersetzen. Unter **Analyse → Wissensnetz** findest du die Verknüpfungen. Die folgenden Versionshinweise beschreiben den jeweiligen damaligen Stand.
+
 ## Wer hat Kambium programmiert?
 
 Die Projektleitung gibt die Anforderungen, die Gestaltung und die Prioritäten vor und testet Kambium im Alltag. OpenAI Codex hat im Auftrag der Projektleitung die Anwendung programmiert, Tests geschrieben und Releases vorbereitet. Die [Pull Requests](https://github.com/abmiS2k/Kambium/pulls?q=is%3Apr+is%3Amerged) dokumentieren die Änderungen. Für die Offline-Suche ist kein OpenAI-Konto nötig.

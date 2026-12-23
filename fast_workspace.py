@@ -16,29 +16,23 @@ from kambium_ui import (
     named,
     option,
     panel,
-    port_input,
 )
 
 
 def screen(w):
-    dlg, box = panel(w, "Schnellanalyse", 590)
+    dlg, box = panel(w, "Hermes · Modell", 590)
     config = job.read(w.root, job.CONFIG)
     box.addWidget(
         label(
-            "Hermes Desktop verwaltet die lokalen Modelle und lädt das ausgewählte Modell bei Bedarf. Für einen eigenen Server wähle die manuelle Verbindung."
+            "Hermes Desktop verwaltet die lokalen Modelle und lädt das ausgewählte Modell bei Bedarf."
         )
     )
-    provider = Picker()
-    provider.addItems(["Hermes Runtime", "llama.cpp · manuell"])
-    provider.setCurrentIndex(1 if config and "port" in config else 0)
-    box.addLayout(Fields(Field("Verbindung", provider)))
     model = Picker()
-    if config:
+    if config.get("runtime") != "hermes":
+        config = {}
+    if config.get("model"):
         model.addItem(config["model"])
-    port = port_input(config.get("port", 8080))
-    port_field = Field("Port", port)
-    box.addLayout(Fields(Field("Lokales Modell", model), port_field))
-
+    box.addLayout(Fields(Field("Lokales Modell", model)))
     light = Picker()
     light.addItem("Immer Hauptmodell verwenden")
     if config.get("light"):
@@ -54,24 +48,18 @@ def screen(w):
         )
     )
 
-    def automatic():
-        return provider.currentIndex() == 0
-
     def selection():
-        route = dict(runtime="hermes") if automatic() else dict(port=port.value())
+        route = dict(runtime="hermes")
         if light.currentIndex() > 0 and light.currentText() != model.currentText():
             route["light"] = light.currentText()
         return dict(**route, model=model.currentText(), vision=vision.isChecked())
 
-    port_field.setVisible(not automatic())
     pool = ThreadPoolExecutor(max_workers=1)
     pending = None
 
     def scan():
         nonlocal pending
-        pending = pool.submit(
-            job.engine.discover, None if automatic() else port.value()
-        )
+        pending = pool.submit(job.engine.discover, None)
         message.setText("Modelle werden gesucht …")
         scan_btn.setEnabled(False)
         refresh()
@@ -94,7 +82,7 @@ def screen(w):
     def save():
         if not access(w.root):
             message.setText(
-                "Zuerst unter Einstellungen → Hermes-Zugriff die Bibliothek freigeben."
+                "Zuerst unter Einstellungen → Hermes die Bibliothek freigeben."
             )
             return
         if not model.currentText():
@@ -152,39 +140,24 @@ def screen(w):
             except job.engine.Problem as exc:
                 message.setText(str(exc))
             except Exception:
-                message.setText("llama.cpp nicht erreichbar. Server und Port prüfen.")
+                message.setText("Hermes Desktop starten und erneut suchen.")
             pending = None
         s = job.status(w.root)
         phase = s["phase"]
         busy = phase in job.ACTIVE
-        for control in (provider, scan_btn, port, model, light, vision, apply):
+        for control in (scan_btn, model, light, vision, apply):
             control.setEnabled(not busy and pending is None)
         apply.setEnabled(not busy and pending is None and bool(model.currentText()))
         off.setVisible(s["configured"])
         if busy:
             message.setText("Auftrag läuft. Zum Pausieren den Reiter Analyse öffnen.")
 
-    def switched():
-        port_field.setVisible(not automatic())
-        model.clear()
-        light.setCurrentIndex(0)
-        while light.count() > 1:
-            light.removeItem(1)
-        vision.setChecked(False)
-        message.clear()
-        if automatic():
-            scan()
-        else:
-            refresh()
-
-    provider.currentIndexChanged.connect(switched)
-    port.valueChanged.connect(lambda: switched())
     timer = QTimer(dlg)
     timer.timeout.connect(refresh)
     timer.start(800)
     refresh()
     actions(dlg, box, "Schliessen", cancel=False)
-    if automatic() and scan_btn.isEnabled():
+    if scan_btn.isEnabled():
         scan()
     dlg.exec()
     timer.stop()

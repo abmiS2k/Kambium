@@ -13,7 +13,7 @@ from PySide6.QtWidgets import (
 )
 
 from analysis_cloud import analyze_cloud
-from analysis_local import analyze
+from analysis_session import profile
 from batch import rebuild
 from kambium_ui import (
     Picker,
@@ -37,7 +37,7 @@ class Plan:
     key: str | None
     number: int | None
     jobs: tuple
-    provider: str
+    provider: object
     model: str
     missing: bool
     remote: tuple | None
@@ -94,16 +94,8 @@ class Plan:
                         parallel=parallel,
                     )
                 else:
-                    result = analyze(
-                        root,
-                        self.key,
-                        self.model,
-                        self.number,
-                        notify,
-                        self.provider,
-                        cancelled,
-                        emit,
-                        self.missing,
+                    result = self.provider.analyze(
+                        self.key, self.number, self.missing, notify, cancelled, emit
                     )
             elif task == "Formeln erfassen":
                 from formulas import scan
@@ -114,6 +106,28 @@ class Plan:
             else:
                 raise ValueError(task)
             results.append(result or task)
+        if not cancelled() and any(
+            t in self.jobs
+            for t in (
+                "Inhalte erschliessen",
+                "Grafik-OCR",
+                "Grafik-OCR mit Bildbeschreibung",
+                "Formeln erfassen",
+            )
+        ):
+            from knowledge import refresh
+
+            notify("Wissensnetz der Bibliothek aktualisieren …")
+
+            def check():
+                if cancelled():
+                    raise InterruptedError
+
+            try:
+                changed = refresh(root, check)
+                results.append(f"Wissensnetz · {changed} Seiten aktualisiert")
+            except InterruptedError:
+                pass
         if cancelled():
             results.append("Auftrag gestoppt")
         return "\n".join(results)
@@ -167,6 +181,13 @@ class Analysis(ScrollPage):
         self.revision = self.version()
         self.setup()
         self.show_step(0 if custom or not pages else 6)
+
+    def library_analysis(self, cloud, replace=False):
+        self.enter(custom=True)
+        self.scope = 2
+        self.cloud = cloud
+        self.missing = not replace
+        self.show_step(1)
 
     def version(self):
         db = self.w.db
@@ -358,9 +379,9 @@ class Analysis(ScrollPage):
             f.style().polish(f)
             f.layout().itemAt(2).widget().setText("✓" if selected else "")
 
-    def option(self, box, key, text, tip):
+    def option(self, box, key, text, tip, *, inverted=False):
         item = option(text)
-        item.setChecked(getattr(self, key))
+        item.setChecked(getattr(self, key) != inverted)
         item.setObjectName("job")
         box.addWidget(item)
         if tip:
@@ -369,7 +390,7 @@ class Analysis(ScrollPage):
             box.addWidget(hint)
 
         def changed(on):
-            setattr(self, key, on)
+            setattr(self, key, on != inverted)
             self.update_options()
 
         item.toggled.connect(changed)
@@ -390,16 +411,20 @@ class Analysis(ScrollPage):
         ai.setContentsMargins(24, 0, 0, 0)
         line = QHBoxLayout()
         self.methods = QButtonGroup(self.ai_box)
-        for i, (text, ic) in enumerate(
-            [("Auf diesem Mac", "server"), ("ChatGPT", "cloud")]
-        ):
+        for i, (text, ic) in enumerate([("Hermes", "server"), ("ChatGPT", "cloud")]):
             b = btn("  " + text, lambda i=i: self.method(i), ic, "method")
             b.setCheckable(True)
             b.setChecked(i == int(self.cloud))
             self.methods.addButton(b, i)
             line.addWidget(b)
         ai.addLayout(line)
-        self.option(ai, "missing", "Vorhandene KI-Entwürfe behalten", "")
+        self.option(
+            ai,
+            "missing",
+            "Vorhandene Analysen ersetzen",
+            "Ohne Auswahl werden nur offene Seiten analysiert.",
+            inverted=True,
+        )
         self.method_hint = named(label(""), "muted")
         ai.addWidget(self.method_hint)
         box.addWidget(self.ai_box)
@@ -446,10 +471,14 @@ class Analysis(ScrollPage):
         self.model_line = QHBoxLayout()
         self.local_name = label("")
         self.model_line.addWidget(self.local_name, 1)
-        self.change = btn("Modell ändern", self.w.choose_models, style="action")
+        self.change = btn("Modell ändern", self.configure_hermes, style="action")
         self.model_line.addWidget(self.change)
         self.box.addLayout(self.model_line)
         self.footer("Zur Freigabe   →", self.prepare, 0)
+        self.update_options()
+
+    def configure_hermes(self):
+        self.w.hermes_settings()
         self.update_options()
 
     def method(self, i):
@@ -472,7 +501,19 @@ class Analysis(ScrollPage):
             else "Die Inhalte bleiben auf diesem Mac."
         )
         local = self.describe or self.ink or (self.ai and not self.cloud)
-        self.local_name.setText(f"{self.w.local_provider}   ·   {self.w.local_model}")
+        self.profile = profile(self.w.root)
+        from hermes_library import access
+
+        available = (
+            access(self.w.root) and self.profile.config.get("runtime") == "hermes"
+        )
+        self.local_description = "Hermes · " + (
+            self.profile.config.get("model", "Modell wählen")
+            if available
+            else "Einrichtung erforderlich"
+        )
+        self.local_name.setText(self.local_description)
+        self.change.setText("Hermes einrichten" if not available else "Modell ändern")
         for item in (self.local_name, self.change):
             item.setVisible(local)
         self.next.setEnabled(
@@ -542,7 +583,7 @@ class Analysis(ScrollPage):
                     (
                         f"KI-Analyse für {fmt(amount)} von {fmt(total)} Seiten. "
                         if amount
-                        else "Bereits vollständig analysiert. Für eine erneute Analyse gehe zurück und deaktiviere «Vorhandene KI-Entwürfe behalten». "
+                        else "Bereits vollständig analysiert. Für eine erneute Analyse gehe zurück und aktiviere «Vorhandene Analysen ersetzen». "
                     )
                     + (
                         "Gespeicherte Entwürfe bleiben erhalten."
@@ -552,9 +593,7 @@ class Analysis(ScrollPage):
                 )
             )
         if self.describe or self.ink or (self.ai and not self.cloud):
-            box.addWidget(
-                label(f"Lokal   ·   {self.w.local_provider}   ·   {self.w.local_model}")
-            )
+            box.addWidget(label(self.local_description))
         if self.describe:
             box.addWidget(
                 label(
@@ -638,6 +677,19 @@ class Analysis(ScrollPage):
                 "Bibliothek geändert. Bitte den Umfang erneut wählen."
             )
             return
+        if self.ink or self.describe or (self.ai and not self.cloud):
+            try:
+                self.profile.check()
+                if (self.ink or self.describe) and not self.profile.config.get(
+                    "vision"
+                ):
+                    raise ValueError(
+                        "Für diese Aufgabe in Hermes Seitenbilder aktivieren."
+                    )
+            except ValueError as error:
+                self.show_step(1)
+                self.local_name.setText(str(error))
+                return
         remote = None
         if self.remote:
             if not self.consent.isChecked():
@@ -653,8 +705,8 @@ class Analysis(ScrollPage):
             self.key,
             self.number,
             tuple(self.jobs),
-            self.w.local_provider,
-            self.w.local_model,
+            self.profile,
+            self.profile.config.get("model", ""),
             self.missing,
             remote,
         )

@@ -458,6 +458,7 @@ class Window(Workspace, Organizer, QMainWindow):
                     self.matches[r["doc"]] = [1]
         else:
             from hybrid import lookup
+
             pref, self.words, rows = lookup(
                 self.db,
                 self.query.text(),
@@ -523,7 +524,7 @@ class Window(Workspace, Organizer, QMainWindow):
                 desc += f"   ·   {count} Trefferseite" + ("n" if count != 1 else "")
             if self.analysis_only or (isinstance(r, dict) and r["indirect"]):
                 desc = f"Analyse · {count} Trefferseite" + ("n" if count != 1 else "")
-            if isinstance(r,dict) and r.get("related"):
+            if isinstance(r, dict) and r.get("related"):
                 desc = r["related"]
             item = QListWidgetItem(f"{Path(r['name']).name}\n{desc}")
             item.setToolTip(r["name"])
@@ -1289,6 +1290,10 @@ class Window(Workspace, Organizer, QMainWindow):
         if self.job.error:
             Notice.warning(self, "ChatGPT", self.job.error)
             return
+        self.settings.setValue(
+            "cloud/verified", bool(self.job.result) and self.cloud_action != "logout"
+        )
+        self.provider_status()
         if self.cloud_action == "logout":
             self.statusBar().showMessage("ChatGPT-Konto getrennt")
             return

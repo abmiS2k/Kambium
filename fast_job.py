@@ -181,7 +181,7 @@ def worker(root, run):
                     tuple(r)
                     for r in db.execute(
                         """select p.doc,p.number from page_lookup p join documents d on p.doc=d.id
-                left join hermes_drafts h on p.doc=h.doc and p.number=h.number where h.doc is null
+                left join hermes_drafts h on p.doc=h.doc and p.number=h.number where h.doc is null and not exists(select 1 from other_drafts o where o.doc=p.doc and o.number=p.number)
                 order by d.standard,p.doc,p.number limit ?""",
                         (0 if state.get("graph_only") else (state["limit"] or -1),),
                     )

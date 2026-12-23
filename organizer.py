@@ -104,21 +104,11 @@ def options(parent, selection):
             "Beschriftungen in Bildern und Grafiken werden automatisch lokal per OCR erfasst."
         )
     )
-    visual = option("Abbildungen zusätzlich mit lokalem Bildmodell beschreiben")
-    layout.addWidget(visual)
-    if parent.local_provider == "Apple Intelligence":
-        visual.setEnabled(False)
-        layout.addWidget(
-            label(
-                "Für Bildbeschreibungen unter Einstellungen ein lokales Bildmodell wählen. Apple Intelligence unterstützt hier nur Text."
-            )
+    layout.addWidget(
+        label(
+            "Für Bildbeschreibungen nach dem Import unter Analyse ein Bildmodell verwenden."
         )
-    detail = label(
-        f"{parent.local_provider} · {parent.local_model} · Verarbeitet Seitenbilder für diesen Import. Nur vertrauenswürdige lokale Server ohne Weiterleitung verwenden."
     )
-    detail.hide()
-    visual.toggled.connect(detail.setVisible)
-    layout.addWidget(detail)
     actions(dialog, layout, "Importieren")
     if dialog.exec():
         return dict(
@@ -127,9 +117,6 @@ def options(parent, selection):
             keep=mode.currentIndex() == 0,
             watch=watch.isChecked(),
             workers=speed.currentData(),
-            vision=(parent.local_provider, parent.local_model)
-            if visual.isChecked()
-            else None,
         )
 
 

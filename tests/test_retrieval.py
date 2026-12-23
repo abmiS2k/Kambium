@@ -101,7 +101,7 @@ class Offline(unittest.TestCase):
         app = QApplication.instance() or QApplication([])
         with (
             patch("socket.socket.connect", side_effect=AssertionError),
-            patch("analysis_flow.analyze", side_effect=AssertionError),
+            patch("analysis_session.Profile.analyze", side_effect=AssertionError),
             patch("analysis_flow.analyze_cloud", side_effect=AssertionError),
         ):
             win = Window(self.root)

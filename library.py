@@ -93,6 +93,8 @@ def ingest(
     metrics=None,
 ):
     path = Path(path).absolute()
+    if source is not None:
+        source = str(source)
     db = connect(root)
     try:
         old = db.execute(

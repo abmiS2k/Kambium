@@ -12,6 +12,7 @@ MODEL = "Hermes · Kambium-Skill"
 
 def install(db):
     import knowledge
+
     knowledge.install(db)
     db.executescript("""
     CREATE TABLE IF NOT EXISTS reusable_pages(signature blob primary key,doc text,number integer);
@@ -42,9 +43,16 @@ def stats(db):
         "select count(*),coalesce(sum(total),0) from documents"
     ).fetchone()
     done = db.execute("select count(*) from hermes_drafts").fetchone()[0]
+    hermes_done = done
+    done += db.execute("select count(*) from other_drafts").fetchone()[0]
     links = db.execute("select count(*) from hermes_links").fetchone()[0]
     return dict(
-        documents=docs, pages=total, done=done, remaining=total - done, links=links
+        documents=docs,
+        pages=total,
+        hermes_done=hermes_done,
+        done=done,
+        remaining=total - done,
+        links=links,
     )
 
 
@@ -63,7 +71,7 @@ def page(db, ref):
     match = re.fullmatch(r"([0-9a-f]{64}):([1-9][0-9]{0,6})", ref)
     if match:
         row = db.execute(
-            """select p.rowid pid,p.doc,p.number,p.body,p.method,p.notes,d.name,d.standard,d.total
+            """select p.rowid pid,p.doc,p.number,p.body,p.method,p.notes,p.model,d.name,d.standard,d.total
         from page_lookup m join pages p on p.rowid=m.pid and p.doc=m.doc and p.number=m.number
         join documents d on d.id=p.doc where m.doc=? and m.number=?""",
             (match[1], int(match[2])),
@@ -120,7 +128,7 @@ def queue(db, doc="", offset=0):
     rows = db.execute(
         """select m.doc,m.number,d.name,d.standard from page_lookup m
       join documents d on m.doc=d.id left join hermes_drafts h on h.doc=m.doc and h.number=m.number
-      where h.doc is null and (?1='' or m.doc=?1) order by d.standard,m.doc,m.number limit 10 offset ?2""",
+      where h.doc is null and not exists(select 1 from other_drafts o where o.doc=m.doc and o.number=m.number) and (?1='' or m.doc=?1) order by d.standard,m.doc,m.number limit 10 offset ?2""",
         (doc, offset),
     )
     return [info(row) for row in rows]
@@ -153,8 +161,21 @@ def quote(body, s):
     return cleaned
 
 
-def save(db, ref, summary, links, *, model=MODEL):
-    """One atomic draft per page. Never overwrite existing notes or reviewed text."""
+def retire(db, doc, n):
+    for table in (
+        "hermes_drafts",
+        "hermes_links",
+        "reusable_pages",
+        "other_drafts",
+        "graph_pages",
+        "graph_terms",
+        "claims",
+    ):
+        db.execute(f"delete from {table} where doc=? and number=?", (doc, n))
+
+
+def save(db, ref, summary, links, *, model=MODEL, replace=False):
+    """One atomic draft per page. Only explicit local jobs may replace a draft."""
     body, topic = split_topic(plain_notes(summary))
     if len(body) < 10:
         raise ValueError("Aussagekräftige Zusammenfassung fehlt.")
@@ -163,6 +184,9 @@ def save(db, ref, summary, links, *, model=MODEL):
         db.execute("begin immediate")
         row = page(db, ref)
         key = (row["doc"], row["number"])
+        if replace:
+            retire(db, *key)
+            db.execute("delete from page_topics where doc=? and number=?", key)
         old = db.execute(
             "select summary from hermes_drafts where doc=? and number=?", key
         ).fetchone()
@@ -187,7 +211,18 @@ def save(db, ref, summary, links, *, model=MODEL):
                         quote(other["body"], link["target_quote"]),
                     ),
                 )
-        if not row["notes"] and not old:
+        db.execute("delete from other_drafts where doc=? and number=?", key)
+        if replace or (
+            (not row["notes"] or row["model"] == "Grafikanalyse") and not old
+        ):
+            import terminology
+
+            terminology.index(db, *key, row["body"], body)
+            visual = db.execute(
+                "select description from graphic_notes where doc=? and number=?", key
+            ).fetchone()
+            if visual:
+                body += "\n\n" + visual[0]
             db.execute(
                 "update pages set notes=?,model=? where rowid=?",
                 (body, model, row["pid"]),
@@ -200,5 +235,5 @@ def save(db, ref, summary, links, *, model=MODEL):
     return dict(
         saved=ref,
         linked=len(references(db, *key)),
-        existing_notes_preserved=bool(row["notes"]),
+        existing_notes_preserved=bool(row["notes"]) and not replace,
     )

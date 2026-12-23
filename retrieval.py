@@ -204,6 +204,9 @@ def update_pairs(db, doc, number, body, *, replace=False):
 
 
 def install_terms(db):
+    import terminology
+
+    terminology.install(db)
     if db.execute(
         "select 1 from sqlite_master where type='index' and name='term_abbreviations'"
     ).fetchone():
@@ -226,17 +229,145 @@ def install_terms(db):
             update_pairs(db, doc, n, text)
 
 
-def groups(db):
-    yield from BASE_TERMS
-    if db.execute(
-        "select 1 from sqlite_master where type='table' and name='term_pairs'"
-    ).fetchone():
-        yield from (
-            tuple(row)
-            for row in db.execute(
-                "select distinct term,alias from term_pairs order by term,alias"
-            )
+GIVEN = set(
+    """anna andreas alex alexander barbara beat benjamin bruno christian christoph daniel david dominik emil eva fabian felix franz fritz georg hans heinz jakob jan jean johann john jonas josef klaus laura lea lisa lukas marco marcel maria markus martin max michael nicolas nico paul peter philipp reto robert rudolf sabine sandra sara silvio simon stefan susanne thomas urs walter werner""".split()
+)
+FAMILY = set(
+    "müller mueller meier mayer maier mustermann muster schmid schmidt keller hunziker huber weber wagner zimmermann moser steiner schneider".split()
+)
+TECH = (
+    "zeit",
+    "stoff",
+    "technik",
+    "verfahren",
+    "platte",
+    "holz",
+    "maschine",
+    "bau",
+    "schutz",
+    "länge",
+    "breite",
+    "dicke",
+    "verband",
+    "norm",
+    "werk",
+    "qualität",
+    "fläche",
+    "system",
+    "verbindung",
+    "punkt",
+    "festigkeit",
+    "druck",
+    "feuchte",
+    "wert",
+    "grad",
+    "winkel",
+    "schnitt",
+    "kraft",
+    "kosten",
+    "puffer",
+    "geschwindigkeit",
+    "leistung",
+    "prüfung",
+    "ung",
+    "keit",
+    "heit",
+    "tion",
+    "board",
+    "control",
+    "management",
+    "design",
+)
+
+
+def person(name):
+    parts = name.replace("-", " ").split()
+    if not parts:
+        return True
+    if parts[0].casefold() in GIVEN or (
+        len(parts) > 1 and parts[-1].casefold() in FAMILY
+    ):
+        return True
+    if len(parts) > 1 and (
+        parts[0].rstrip(".").casefold() in {"prof", "dr", "herr", "frau"}
+        or re.match(r"^[A-ZÄÖÜ]\.", name)
+    ):
+        return True
+    if len(parts) > 1 and all(p.istitle() for p in parts):
+        return not any(p.casefold().endswith(TECH) for p in parts)
+    return False
+
+
+# Keep technical terms with distinct vowels apart unless an inflection is known.
+FORMS = {
+    form.casefold(): singular
+    for singular, forms in (
+        ("Holz", "Holzes Hölzer Hölzern"),
+        ("Brett", "Brettes Bretts Bretter Brettern"),
+        ("Tür", "Türen"),
+        ("Schraube", "Schrauben"),
+        ("Platte", "Platten"),
+        ("Balken", "Balkens"),
+        ("Klebstoff", "Klebstoffs Klebstoffes Klebstoffe Klebstoffen"),
+        ("Werkstoff", "Werkstoffs Werkstoffes Werkstoffe Werkstoffen"),
+        ("Furnier", "Furniers Furniere Furnieren"),
+        ("Säge", "Sägen"),
+        ("Nagel", "Nagels Nägel Nägeln"),
+        ("Baum", "Baumes Baums Bäume Bäumen"),
+        ("Boden", "Bodens Böden"),
+        ("Wand", "Wände Wänden"),
+        ("Stuhl", "Stuhls Stuhles Stühle Stühlen"),
+        ("Schrank", "Schranks Schrankes Schränke Schränken"),
+    )
+    for form in forms.split()
+}
+
+
+def key(word):
+    return FORMS.get(word.casefold(), word).casefold()
+
+
+def merge(base, pairs):
+    groups = [list(g) for g in base]
+    known = {key(w): i for i, g in enumerate(groups) for w in g}
+    for term, alias in sorted(pairs, key=lambda p: (len(p[0]), p[0], p[1])):
+        if person(term) or (alias and person(alias)):
+            continue
+        stem = key(term)
+        i = known.get(stem)
+        if i is None and len(stem) >= 4:
+            for suffix in ("ern", "es", "er", "en", "em", "e", "s", "n"):
+                if (
+                    stem.endswith(suffix)
+                    and len(stem) - len(suffix) >= 3
+                    and stem[: -len(suffix)] in known
+                ):
+                    i = known[stem[: -len(suffix)]]
+                    break
+        if i is None:
+            i = len(groups)
+            groups.append([])
+        known[stem] = i
+        for word in (FORMS.get(term.casefold()), term, alias):
+            if word and word not in groups[i]:
+                groups[i].append(word)
+    yield from map(tuple, groups)
+
+
+def pairs(db):
+    tables = {
+        r[0]
+        for r in db.execute(
+            "select name from sqlite_master where name in ('term_pairs','analysis_terms')"
         )
+    }
+    for name in sorted(tables):
+        yield from db.execute(f"select distinct term,alias from {name}")
+
+
+def groups(db):
+
+    yield from merge(BASE_TERMS, pairs(db))
 
 
 def directory(db):
@@ -268,6 +399,8 @@ class Terms(list):
             return
         mapping = {}
         for group in groups(db):
+            if len(group) < 2:
+                continue
             for name in group:
                 key = tuple(tokens(name))
                 mapping.setdefault(key, {}).update(

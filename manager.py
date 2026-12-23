@@ -174,31 +174,44 @@ class Manager:
         if any(not d.sources for d in self.docs.values()):
             self.source.addItem("Ohne Quelle", "missing")
         self.filters.addWidget(self.source, 2)
-        self.kind = Picker()
-        self.kind.addItem("Alle Kategorien")
-        for name in categories.choices(self.db).values():
-            self.kind.addItem(name, name)
-        self.kind.setMinimumContentsLength(14)
-        self.kind.setSizeAdjustPolicy(Picker.AdjustToMinimumContentsLengthWithIcon)
-        self.filters.addWidget(self.kind, 2)
         self.only = option("Nur Auswahl")
         self.filters.addWidget(self.only)
 
         split = split_view()
         split.setChildrenCollapsible(False)
         layout.addWidget(split, 1)
-        self.tree = folders_tree()
-        self.tree.setColumnCount(2)
-        self.tree.setHeaderLabels(["Ordner", "PDFs"])
-        self.tree.header().setStretchLastSection(False)
-        self.tree.header().setSectionResizeMode(0, QHeaderView.Stretch)
-        self.tree.header().setSectionResizeMode(1, QHeaderView.Fixed)
-        self.tree.setColumnWidth(1, 58)
-        self.tree.setMinimumWidth(218)
-        self.tree.setTextElideMode(Qt.ElideMiddle)
-        self.tree.setUniformRowHeights(True)
-        self.tree.setIndentation(14)
-        split.addWidget(self.tree)
+        sidebar = split_view()
+        sidebar.setOrientation(Qt.Vertical)
+        split.addWidget(sidebar)
+
+        def section(title):
+            tree = folders_tree()
+            tree.setColumnCount(2)
+            tree.setHeaderLabels([title, "PDFs"])
+            tree.header().setStretchLastSection(False)
+            tree.header().setSectionResizeMode(0, QHeaderView.Stretch)
+            tree.header().setSectionResizeMode(1, QHeaderView.Fixed)
+            tree.setColumnWidth(1, 52)
+            tree.setMinimumWidth(218)
+            tree.setTextElideMode(Qt.ElideRight)
+            tree.setIndentation(14)
+            sidebar.addWidget(tree)
+            return tree
+
+        self.kind = section("Kategorien")
+        self.kind.setRootIsDecorated(False)
+        totals = Counter(d.fields[4] for d in self.docs.values())
+        for name in (None, *categories.choices(self.db).values()):
+            count = totals[name] if name else len(self.docs)
+            item = QTreeWidgetItem(self.kind, [name or "Alle Kategorien", fmt(count)])
+            item.setTextAlignment(1, Qt.AlignCenter)
+            item.setForeground(1, QColor(DEFAULT.muted))
+            item.setData(0, Qt.UserRole, name)
+            item.setToolTip(0, item.text(0))
+        self.kind.setCurrentItem(self.kind.topLevelItem(0))
+        self.tree = section("Ordner")
+        sidebar.setSizes([248, 180])
+        sidebar.setStretchFactor(1, 1)
         counts = Counter()
         for d in self.docs.values():
             f = d.folder
@@ -286,7 +299,7 @@ class Manager:
         self.tree.currentItemChanged.connect(self.refresh)
         self.query.textChanged.connect(self.refresh)
         self.source.currentIndexChanged.connect(self.refresh)
-        self.kind.currentIndexChanged.connect(self.refresh)
+        self.kind.currentItemChanged.connect(self.refresh)
         self.only.toggled.connect(self.refresh)
         self.table.clicked.connect(self.toggle)
         self.table.setToolTip("Klick zum Auswählen · Umschalttaste für einen Bereich")
@@ -305,7 +318,7 @@ class Manager:
             w.setEnabled(not only)
         folder = self.tree.currentItem().data(0, Qt.UserRole)
         src = self.source.currentData()
-        kind = self.kind.currentData()
+        kind = self.kind.currentItem().data(0, Qt.UserRole)
         words = fold(self.query.text()).split()
         rows = [
             d
@@ -325,7 +338,7 @@ class Manager:
         self.visible = {d.key for d in rows}
         self.marked_here = len(self.visible.intersection(self.model.selected))
         self.summary.setText(
-            f"{fmt(len(rows))} PDFs · {fmt(sum(d.fields[3] for d in rows))} Seiten"
+            f"{fmt(len(rows))} {'PDF' if len(rows) == 1 else 'PDFs'} · {fmt(sum(d.fields[3] for d in rows))} Seiten"
         )
         self.update_status()
 

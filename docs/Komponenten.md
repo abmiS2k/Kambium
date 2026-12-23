@@ -124,3 +124,17 @@ card.setVisible(show_network)
 ```
 
 Start, Pause und Fortsetzung der Schnellanalyse gehören in die Übersicht. Die Einstellungen verwalten die Verbindung. Für Status und Umfang gelten die Werte aus `fast_job.status` und `hermes_library.stats`.
+
+## Intervalle und Bibliotheksfilter
+
+Verwende für ein direkt editierbares Intervall den `Stepper` aus `kambium_ui`. Minus und Plus folgen den Grenzen des Eingabefeldes und haben zugängliche Beschriftungen.
+
+```python
+interval = Stepper("Prüfintervall")
+interval.input.setRange(5, 1440)
+interval.input.setSuffix(" Minuten")
+interval.input.setValue(30)
+layout.addLayout(Fields(Field("Prüfintervall", interval)))
+```
+
+Die Bibliothek kombiniert zwei `folders_tree()` in einer senkrechten `split_view()`. Kategorien und Ordner bleiben unabhängig auswählbar. Für den macOS-Import öffnet `files(parent, "folder")` oder `files(parent, "open")` die native Dateiauswahl. Die anschliessende Konfiguration bleibt im Hauptfenster.

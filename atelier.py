@@ -183,41 +183,11 @@ def action_page(w, settings=False):
     if settings:
         head.addWidget(named(caption("Kambium " + VERSION), "meta"))
         layout.addWidget(named(caption("Modelle und Konto"), "subTitle"))
-        task(
-            layout,
-            "server",
-            "Lokales Modell",
-            "Hermes, Apple Intelligence, LM Studio, llama.cpp oder Ollama auf diesem Mac.",
-            "Modell wählen",
-            w.choose_models,
+        w.chat_card = task(
+            layout, "cloud", "ChatGPT", "", "Einrichten", w.account_settings
         )
-        task(
-            layout,
-            "cloud",
-            "ChatGPT und Codex",
-            "Installation auswählen und dein Konto über den Browser verknüpfen.",
-            "Einrichten",
-            w.account_settings,
-        )
-        from hermes_workspace import setup
-
-        task(
-            layout,
-            "library",
-            "Hermes-Zugriff",
-            "Direkt aus Hermes PDFs analysieren und verknüpfen.",
-            "Einrichten",
-            lambda: setup(w),
-        )
-        from fast_workspace import screen
-
-        task(
-            layout,
-            "library",
-            "Schnellanalyse",
-            "Modelle und Bildübergabe einrichten. Aufträge startest du unter Analyse.",
-            "Einrichten",
-            lambda: screen(w),
+        w.hermes_card = task(
+            layout, "server", "Hermes", "", "Einrichten", w.hermes_settings
         )
         layout.addWidget(named(caption("Anwendung"), "subTitle"))
         task(
@@ -306,7 +276,6 @@ class Workspace:
         link("Abkürzungen", "languages", lambda: self.navigate(6))
         link("Fachrechner", "calculator", lambda: self.navigate(5))
         self.links.insert(-1, self.links.pop())
-        link("Wissensnetz", "book-open", lambda: self.navigate(7))
         self.links[0].setChecked(True)
         box.addSpacing(15)
         box.addWidget(named(caption("KURSMODULE"), "caption"))
@@ -361,6 +330,8 @@ class Workspace:
             directory.load_terms()
         if n == 5:
             self.calculator.load()
+        if n == 3:
+            self.provider_status()
         if n == 7:
             self.network.load()
         self.stack.setCurrentIndex(n)
@@ -368,7 +339,7 @@ class Workspace:
             directory.term_query.setFocus()
             directory.term_query.selectAll()
         for i, b in enumerate(self.links):
-            b.setChecked(i == n)
+            b.setChecked(i == (2 if n == 7 else n))
         if n == 1 and self.manager is None:
             self.refresh_library()
         if n == 0:
@@ -403,7 +374,11 @@ class Workspace:
         self.navigate(0)
         self.clear_filters()
         self.query.clear()
-        self.select(int(doc.fields[4] == "Norm"))
+        self.select(
+            self.db.execute(
+                "select standard from documents where id=?", (doc.key,)
+            ).fetchone()[0]
+        )
         for i, row in enumerate(self.rows):
             if row["doc"] == doc.key:
                 self.list.setCurrentRow(i)
@@ -467,6 +442,47 @@ class Workspace:
         self.clear_filters()
         self.review_filter.setCurrentIndex(n)
         self.tools_toggle.setChecked(True)
+
+    def provider_status(self):
+        from account import find_cli
+        from fast_job import CONFIG, read
+        from hermes_library import access
+
+        verified = self.settings.value("cloud/verified", False, type=bool)
+        cli = find_cli(self.settings.value("cloud/codex", ""))
+        self.chat_card.description.setText(
+            (
+                "Konto zuletzt bestätigt · Anmeldung über Codex"
+                if verified
+                else "Codex gefunden · Anmeldung prüfen"
+            )
+            if cli
+            else "ChatGPT oder Codex auf diesem Mac auswählen und anmelden."
+        )
+        self.chat_card.action.setText("Konto prüfen" if cli else "Einrichten")
+        cfg = read(self.root, CONFIG)
+        enabled = access(self.root)
+        saved = cfg.get("model") if cfg.get("runtime") == "hermes" else None
+        self.hermes_card.description.setText(
+            (
+                "Eingerichtet · "
+                + saved
+                + (" · Mit Seitenbildern" if cfg.get("vision") else " · Nur Text")
+            )
+            if enabled and saved
+            else (
+                "Bibliothek freigegeben · Modell wählen"
+                if enabled
+                else "Bibliothek noch nicht freigegeben"
+            )
+        )
+        self.hermes_card.action.setText("Verwalten" if enabled else "Einrichten")
+
+    def hermes_settings(self):
+        from hermes_workspace import setup
+
+        setup(self)
+        self.provider_status()
 
     def account_settings(self):
         if self.setup_codex():
@@ -632,7 +648,11 @@ class Directory:
         self.term_alias.setText(
             ("\n".join(group[1:]))
             if self.short
-            else "Weitere Bezeichnungen\n\n" + "\n".join(group[1:])
+            else (
+                "Weitere Bezeichnungen\n\n" + "\n".join(group[1:])
+                if len(group) > 1
+                else "Im PDF erkannter Fachbegriff"
+            )
         )
         expr = " OR ".join(phrase(tokens(t)) for t in group)
         n = self.db.execute(
@@ -640,14 +660,14 @@ class Directory:
         ).fetchone()[0]
         text = ("1 Seite" if n == 1 else f"{n} Seiten") + " in der gesamten Bibliothek"
         if not base:
-            citations = self.db.execute(
-                """select name,number,doc from term_pairs join documents on id=doc
-            where term=? and alias=? order by name,number limit 3""",
-                (group[1], group[0]) if self.short else group,
-            )
-            for button, (name, number, key) in zip(self.citations, citations):
+            from terminology import sources
+
+            citations = sources(self.db, group, self.short)
+            if citations and all(r[3] for r in citations):
+                self.term_source.setText("KI-ENTWURF · IM ORIGINAL PRÜFEN")
+            for button, (name, number, key, ai) in zip(self.citations, citations):
                 self.locations.append((key, number))
-                caption = f"{Path(name).name} · S. {number}"
+                caption = ("KI · " if ai else "") + f"{Path(name).name} · S. {number}"
                 button.setText(
                     button.fontMetrics().elidedText(caption, Qt.ElideMiddle, 260)
                 )

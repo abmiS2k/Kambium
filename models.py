@@ -230,6 +230,11 @@ def discover():
 
 
 def capabilities(provider, model, request):
+    from analysis_session import Profile
+
+    if isinstance(provider, Profile):
+        provider.check()
+        return provider.config.get("vision", False)
     if not local_name(model):
         raise ValueError("Lokales Modell wählen")
     if provider == HERMES:
@@ -269,6 +274,8 @@ def generate(provider, data, request):
     messages.append(
         {"role": "user", "content": content if data.get("images") else data["prompt"]}
     )
+    from analysis_session import Profile
+
     auth = {}
     if provider == HERMES:
         port, token, _, vision = hermes_connection(data["model"])
@@ -276,18 +283,17 @@ def generate(provider, data, request):
             raise ValueError("Hermes · Bildanalyse für dieses Modell nicht aktiviert.")
         hermes_tools(port, token)
         auth = dict(port=port, token=token)
-    result = call(
-        provider,
-        "/v1/chat/completions",
-        {
-            "model": data["model"],
-            "messages": messages,
-            "temperature": 0,
-            "max_tokens": data["options"]["num_predict"],
-            "stream": False,
-        },
-        **auth,
+    payload = dict(
+        model=data["model"],
+        messages=messages,
+        temperature=0,
+        max_tokens=data["options"]["num_predict"],
+        stream=False,
     )
+    if isinstance(provider, Profile):
+        result = provider.image(payload)
+    else:
+        result = call(provider, "/v1/chat/completions", payload, **auth)
     try:
         answer = result["choices"][0]["message"]["content"]
     except (IndexError, TypeError, KeyError):
