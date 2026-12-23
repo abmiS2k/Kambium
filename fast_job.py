@@ -159,8 +159,12 @@ def worker(root, run):
 
         try:
             check()
-            if config["model"] not in engine.discover(config["port"]):
-                raise engine.Problem("Modell nicht mehr geladen. Server prüfen.")
+            if config["model"] not in engine.discover(
+                None if config.get("runtime") == "hermes" else config["port"], check
+            ):
+                raise engine.Problem(
+                    "Gewähltes Modell nicht verfügbar. Modellliste aktualisieren."
+                )
             with closing(connect(root)) as db:
                 page_index(db)
                 keys = [
