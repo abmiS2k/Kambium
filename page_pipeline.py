@@ -52,6 +52,12 @@ def edge(page, method, text):
         return 1900
     if len(text) > 150 and page.margin_only:
         return 0
+    # Keep scans, drawings and small labels sharp. Avoid enlarging a single
+    # low-resolution photo on a text-rich page beyond its native resolution.
+    if len(images) == 1 and len(text) >= 150:
+        area, dpi = images[0]
+        if area >= 0.12 and 0 < dpi <= 90:
+            return 960
     return 1600 if len(images) > 1 or len(text) < 100 else 1200
 
 
@@ -78,7 +84,8 @@ def fingerprint(config, item):
         return None
     h = hashlib.sha256(
         json.dumps(
-            [config["model"], p["standard"], p["text"]], ensure_ascii=False
+            [config.get("runtime"), config["model"], p["standard"], p["text"]],
+            ensure_ascii=False,
         ).encode()
     )
     h.update(img or b"")
@@ -96,7 +103,63 @@ def process(db, config, group, check, report, state):
     import fast_analysis
 
     if config.get("replace"):
-        return fast_analysis.analyze(db, config, group, check, report)
+        # Only answers produced during this run can replace earlier analyses.
+        if config.get("allow_light"):
+            config = route(config, group)
+        if config.get("light") == config["model"]:
+            state["light_pages"] += len(group)
+        cache = config.get("_fresh")
+        if cache is None:
+            return fast_analysis.analyze(db, config, group, check, report)
+        todo = []
+        copies = []
+        signatures = {}
+        for item in group:
+            ref, prompt, _, image = item
+            # Keep source PDF and exact comparison targets in the key.
+            sig = hashlib.sha256(
+                json.dumps(
+                    [
+                        ref.split(":")[0],
+                        [(m["ref"], excerpt) for m, excerpt in item[2]],
+                        config["model"],
+                        {k: v for k, v in prompt.items() if k != "id"},
+                    ],
+                    sort_keys=True,
+                ).encode()
+            )
+            sig.update(image or b"")
+            key = sig.digest()
+            if key in cache or key in signatures.values():
+                copies.append((ref, key))
+            else:
+                signatures[ref] = key
+                todo.append(item)
+        fresh = {}
+        saved = (
+            fast_analysis.analyze(db, config | {"_answers": fresh}, todo, check, report)
+            if todo
+            else 0
+        )
+        for ref, answer in fresh.items():
+            cache[signatures[ref]] = answer
+        for ref, key in copies:
+            check()
+            if key in cache:
+                text, links = cache[key]
+                lib.save(
+                    db,
+                    ref,
+                    text,
+                    links,
+                    replace=True,
+                    model="Wiederverwendet · " + config["model"],
+                )
+                state["duplicates"] += 1
+                saved += 1
+        while len(cache) > 256:
+            cache.pop(next(iter(cache)))
+        return saved
     config = route(config, group)
     unique = {}
     copies = []

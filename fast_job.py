@@ -90,6 +90,17 @@ def command(root, action, limit=None, scope="open"):
             )
         if previous["phase"] in ACTIVE:
             raise engine.Problem("Analyse läuft bereits.")
+        benchmark = action == "benchmark"
+        if benchmark:
+            if previous["phase"] in (
+                "Pausiert",
+                "Unterbrochen",
+                "Fehler",
+            ) and not previous.get("benchmark"):
+                raise engine.Problem(
+                    "Bitte den unterbrochenen Auftrag zuerst abschliessen."
+                )
+            action, limit = "start", 3
         graph_only = False
         task = uuid.uuid4().hex
         continuing = False
@@ -97,6 +108,8 @@ def command(root, action, limit=None, scope="open"):
         if action == "resume":
             if previous["phase"] not in ("Pausiert", "Unterbrochen", "Fehler"):
                 raise engine.Problem("Kein unterbrochener Auftrag.")
+            if previous.get("benchmark"):
+                raise engine.Problem("Vergleich bitte neu starten.")
             scope = previous.get("scope", "open")
             continuing = previous.get("queue_ready", False)
             if continuing:
@@ -120,6 +133,7 @@ def command(root, action, limit=None, scope="open"):
         (root / STOP).unlink(missing_ok=True)
         state = dict(
             phase="Start",
+            benchmark=benchmark,
             graph_only=graph_only,
             scope=scope,
             model=model,
@@ -213,6 +227,11 @@ def worker(root, run):
                 state.setdefault("scope", "open")
                 if state.get("model", config["model"]) != config["model"]:
                     raise engine.Problem("Modell geändert. Auftrag erneut starten.")
+                if state.get("benchmark"):
+                    from local_benchmark import run as trial
+
+                    trial(root, db, config, check, update, report)
+                    return
                 keys = inventory.select(db, state, config["model"])
                 update(
                     phase="Indexierung",
@@ -221,18 +240,28 @@ def worker(root, run):
                     queue_ready=True,
                 )
                 run_config = (
-                    config if state["scope"] == "open" else config | {"replace": True}
+                    config
+                    if state["scope"] == "open"
+                    else config
+                    | {
+                        "replace": True,
+                        "_fresh": {},
+                        "allow_light": bool(config.get("light_reanalysis"))
+                        and state["scope"] in ("all", "incomplete"),
+                    }
                 )
                 if keys:
                     if not {
                         config["model"],
                         config.get("light", config["model"])
-                        if state["scope"] == "open"
+                        if state["scope"] == "open" or run_config.get("allow_light")
                         else config["model"],
                     }.issubset(
                         engine.discover(
                             None
                             if config.get("runtime") == "hermes"
+                            else "rapid-mlx"
+                            if config.get("runtime") == "rapid-mlx"
                             else config["port"],
                             check,
                         )

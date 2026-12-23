@@ -33,8 +33,15 @@ class Home(unittest.TestCase):
         with patch("fast_job.command") as call:
             self.configure()
             call.assert_not_called()
-            for i, n in enumerate([3, 100, 0]):
-                h.limit.setCurrentIndex(i)
+            slider = h.limit
+            h.inventory["scopes"]["open"] = 5725
+            slider.setTotal(5725)
+            slider.resize(820, 70)
+            for i, point in enumerate(slider.points):
+                self.assertEqual(slider.pick(24 + i * slider.stepWidth() + 5), point)
+            for n in [3, 37, 100, 0]:
+                slider.setTotal(5725)
+                slider.setValue(n or slider.maximum())
                 h.primary.click()
                 call.assert_called_with(self.root, "start", n)
             call.side_effect = ValueError("Start fehlgeschlagen")
@@ -98,10 +105,12 @@ class Home(unittest.TestCase):
         h.refresh()
         self.assertEqual(h.primary.text(), "Zum Wissensnetz")
         h.scope.setCurrentIndex(h.scope.findData("other"))
-        h.limit.setCurrentIndex(1)
+        h.limit.setValue(1)
         with patch("fast_job.command") as call:
             h.primary.click()
-            call.assert_called_once_with(self.root, "start", 100, scope="other")
+            call.assert_called_once_with(
+                self.root, "start", 1 if h.limit.maximum() > 1 else 0, scope="other"
+            )
 
     def test_routes(self):
         self.w.flow.history()

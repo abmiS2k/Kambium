@@ -7,7 +7,7 @@ import analysis_inventory as inventory
 import batch_metrics
 import fast_job as job
 from hermes_library import access, stats
-from kambium_ui import Picker, btn, label, named, progress, task
+from kambium_ui import Picker, SnapSlider, btn, label, named, progress, task
 
 
 def phase_progress(state):
@@ -53,19 +53,14 @@ class Home:
         for value, title in inventory.SCOPES.items():
             self.scope.addItem(title, value)
         box.addWidget(self.scope)
-        self.limit = Picker()
+        self.limit = SnapSlider((3, 10, 25, 50, 100, 250, 500, 1000, 5000), "Seiten")
         self.limit.setAccessibleName("Umfang der Schnellanalyse")
-        for name, n in [
-            ("Test · bis zu 3 Seiten", 3),
-            ("Bis zu 100 Seiten", 100),
-            ("Alle passenden Seiten", 0),
-        ]:
-            self.limit.addItem(name, n)
+        self.limit_scope = None
+        box.addWidget(self.limit)
         self.more = btn("Laufdetails", self.details, "chevron-down")
         self.more.setCheckable(True)
         self.primary = btn("", self.execute, style="primary")
         self.results = btn("Hermes-Ergebnisse", lambda: results(self.w), style="action")
-        actions.addWidget(self.limit)
         row.insertWidget(1, self.more)
         actions.addStretch()
         actions.addWidget(self.results)
@@ -144,7 +139,11 @@ class Home:
         self.coverage.setValue(c["done"])
         self.coverage.setAccessibleName("Analysierte Seiten")
         self.results.setVisible(bool(c["hermes_done"]))
-        ready = bool(allowed and cfg.get("model") and cfg.get("runtime") == "hermes")
+        ready = bool(
+            allowed
+            and cfg.get("model")
+            and cfg.get("runtime") in ("hermes", "rapid-mlx")
+        )
         self.settings.setVisible(ready and not active)
         scope = self.scope.currentData()
         eligible = self.inventory["scopes"][scope]
@@ -155,6 +154,7 @@ class Home:
                 filter(
                     None,
                     [
+                        "Rapid-MLX" if cfg.get("runtime") == "rapid-mlx" else "",
                         cfg.get("model"),
                         cfg.get("light"),
                         "Mit Seitenbildern" if cfg.get("vision") else "Nur Text",
@@ -190,6 +190,10 @@ class Home:
             self.status.setText(
                 f"{heading}   ·   {detail}{rate}   ·   {n(s['saved'])} gespeichert"
             )
+            if s.get("benchmark"):
+                self.status.setText(
+                    f"Modellvergleich · {phase} · {n(s.get('valid', 0))} von {n(s['total'])} gültig · keine Speicherung in der Bibliothek"
+                )
             tokens = (
                 f"{n(s['input_tokens'])} Tokens ein / {n(s['output_tokens'])} aus"
                 if s["input_tokens"]
@@ -201,7 +205,7 @@ class Home:
             ]
             if s.get("embedded") is not None:
                 lines.append(f"{n(s['embedded'])} Seiten mit Sprachvektor")
-            if s["attempted"] > s["saved"]:
+            if not s.get("benchmark") and s["attempted"] > s["saved"]:
                 lines.append(
                     f"{n(s['attempted'] - s['saved'])} bearbeitete Seiten ohne Entwurf"
                 )
@@ -221,8 +225,12 @@ class Home:
                 )
         self.metrics.setText("\n".join(lines or ["Noch keine Ergebnisse."]))
         self.details()
-        resume = phase in ("Pausiert", "Unterbrochen", "Fehler") and (
-            s.get("graph_only") or not s.get("limit") or s["attempted"] < s["limit"]
+        resume = (
+            not s.get("benchmark")
+            and phase in ("Pausiert", "Unterbrochen", "Fehler")
+            and (
+                s.get("graph_only") or not s.get("limit") or s["attempted"] < s["limit"]
+            )
         )
         if (
             not active
@@ -275,13 +283,24 @@ class Home:
             and not (resume and s.get("graph_only"))
         ):
             title = "Neu analysieren" if action == "start" else "Neuanalyse fortsetzen"
-            hint = "Das Hauptmodell ersetzt vorhandene Ergebnisse erst nach einer gültigen Antwort. Bisherige Querverweise der Seite werden neu erstellt."
+            hint = (
+                (
+                    "Mit Zweitmodell für einfache Texte. "
+                    if cfg.get("light_reanalysis") and scope in ("all", "incomplete")
+                    else "Mit Hauptmodell. "
+                )
+                + "Erst gültige Antworten ersetzen bisherige Ergebnisse und ausgehende Querverweise."
+            )
         if self.w.network.timer.isActive() and not active:
             action, title = "network", "Zum Wissensnetz"
             hint = "Das Wissensnetz wird gerade aktualisiert."
         self.network_card.setVisible(action != "network")
         self.custom_card.setVisible(not active)
         self.chat_card.setVisible(not active)
+        self.limit.setTotal(eligible)
+        if self.limit_scope != scope or not eligible:
+            self.limit.setValue(3)
+            self.limit_scope = scope if eligible else None
         self.limit.setVisible(action == "start")
         self.primary.setEnabled(not pending)
         self.primary.setText(title)
@@ -308,7 +327,7 @@ class Home:
                 job.command(
                     self.root,
                     action,
-                    self.limit.currentData() if action == "start" else None,
+                    self.limit.limit() if action == "start" else None,
                     **(
                         {"scope": self.scope.currentData()}
                         if action == "start" and self.scope.currentData() != "open"

@@ -96,7 +96,7 @@ Unter **Analyse → Hermes · Schnellanalyse** zuerst die Seitengruppe wählen. 
 | Unvollständig oder Modell unbekannt | `incomplete` | Etwa fehlende Antwort, reine Grafikanalyse oder unbekannte Herkunft |
 | Alle erneut analysieren | `all` | Gesamte Bibliothek inklusive bisher unbearbeiteter Seiten |
 
-Bei Neuanalysen verwendet Kambium das Hauptmodell ohne Zweitmodell und ohne Wiederverwendung alter Antworten. Erst eine erfolgreich gespeicherte Antwort ersetzt den bisherigen Entwurf und dessen ausgehende Querverweise. **Fortsetzen** verwendet die restliche Auswahl desselben Auftrags. Bei einem neuen Auftrag mit `all` oder `current` können dieselben Seiten wieder ausgewählt werden.
+Bei Neuanalysen verwendet Kambium standardmässig das Hauptmodell. Für «Alle» und «Unvollständig» kannst du mit llama.cpp ein Zweitmodell für kurze, einfache Textseiten zulassen. Bei identischen Seiten desselben PDFs mit gleichem Modell und Vergleichskontext kann Kambium eine frische Antwort desselben Laufs übernehmen. Ältere Antworten verwendet es dafür nie. Erst eine erfolgreich gespeicherte Antwort ersetzt den bisherigen Entwurf und dessen ausgehende Querverweise. **Fortsetzen** verwendet die restliche Auswahl desselben Auftrags. Bei einem neuen Auftrag mit `all` oder `current` können dieselben Seiten wieder ausgewählt werden.
 
 **Laufdetails** zeigt die aktuelle Verteilung nach Modell und die letzten 30 Tages- und Modelleinträge. Die Tageszahlen zählen gespeicherte Ergebnisse einschliesslich erneuter Auswertung und Wiederverwendung. Ältere Ergebnisse ohne gespeicherten Zeitpunkt bleiben undatiert. Die Einstufung ist keine fachliche Qualitätsprüfung.
 
@@ -105,7 +105,7 @@ Hermes kann mit `batch` und `{"action":"status"}` die Gruppen unter `scopes`, di
 
 Öffne **Analyse**. Bei der ersten Verwendung führt dich **Hermes einrichten** zur Freigabe für alle importierten PDFs. Schliesse die Einrichtung und wähle über **Modell wählen** das lokale Modell. Die Freigabe und die Modellwahl starten noch keine Analyse.
 
-1. Wähle **Test · bis zu 3 Seiten** und dann **Starten**. Prüfe die Entwürfe über **Hermes-Ergebnisse**. Anschliessend kannst du bis zu 100 oder alle offenen Seiten verarbeiten. Die Auswahl umfasst auch Normen und gilt unabhängig von Suchfiltern.
+1. Schiebe den Regler auf **3 Seiten** und dann **Starten**. Prüfe die Entwürfe über **Hermes-Ergebnisse**. Anschliessend kannst du die Seitenzahl frei wählen. Der Regler rastet bei häufigen Werten ein. Die Pfeiltasten ändern die Auswahl um eine Seite. Ganz rechts wählst du alle passenden Seiten. Die Auswahl umfasst auch Normen und gilt unabhängig von Suchfiltern.
 2. Der obere Balken zählt analysierte Seiten aus beiden Verfahren. Ein Anbieterwechsel allein löst keine zweite Analyse aus. Der zweite Balken zeigt die aktuelle Phase. Bei der Indexierung und Vernetzung zählt die ganze Bibliothek, während der Analyse nur der gewählte Umfang. Unter **Laufdetails** findest du Zeiten, Modellaufrufe und Tokenangaben.
 3. Auch über Hermes gestartete Schnellanalysen kannst du hier pausieren und fortsetzen. Vor einem Update pausieren und auf die Bestätigung warten.
 4. Nach der Schnellanalyse wird das Wissensnetz automatisch aktualisiert. Bei manuellen Änderungen kannst du über **Netz öffnen → Netz aktualisieren** die Quellen ohne Sprachmodell neu verknüpfen.
@@ -259,11 +259,17 @@ Beim Import sucht Kambium auch auf Seiten mit digitalem Text nach Beschriftungen
 
 **Bildbeschreibungen** – Für eine inhaltliche Auswertung wähle in den Einstellungen ein lokales Modell mit Bildunterstützung. Aktiviere beim Import oder bei der Grafik-OCR die zusätzliche Bildbeschreibung. Nach der Texterkennung erhält das Modell die gerenderten Seiten mit erkannten Abbildungen. Nutze nur vertrauenswürdige lokale Server ohne externe Weiterleitung. Diese Option gilt für den aktuellen Auftrag. Automatische Quellenprüfungen starten keine KI. Die Beschreibungen sind als KI-Entwürfe durchsuchbar. Die Originalseite bleibt massgebend. Ein reines Textmodell wie das hier eingebundene Apple-Systemmodell kann keine Bilder beschreiben.
 
+### Rapid-MLX über Hermes
+
+Aktiviere im Hermes-Plugin Rapid-MLX das gewünschte MLX-Modell mit **Use** und lass den lokalen Server laufen. Wähle in Kambium unter **Einstellungen → Hermes → Modell wählen** die Laufzeit **Hermes · Rapid-MLX**. Kambium erkennt das aktive Modell und liest den lokalen Schlüssel aus dem Hermes-Profil. Aktiviere Seitenbilder nur bei einem bildfähigen Modell und speichere die Auswahl. Beim Wechsel der Laufzeit musst du die Bildoption neu setzen.
+
+Mit **Hauptmodell vergleichen** misst du bis zu drei feste Seiten der Bibliothek ohne Änderungen an Entwürfen und Verknüpfungen. Wiederhole den Test mit der anderen Laufzeit und derselben Bildoption. Die Messung schliesst die Indexvorbereitung aus. Einzelne Seiten können stark vom Bibliotheksdurchschnitt abweichen.
+
 ### Schnellanalyse mit llama.cpp
 
 1. Zuerst **Einstellungen → Hermes** freigeben. Bei einer neuen Verbindung die nächsten Schritte im Abschnitt unten ausführen. Bei vorhandener Verbindung im Terminal `hermes mcp configure kambium` ausführen, die bisherigen Werkzeuge behalten und `batch` aktivieren. Hermes neu starten. Über **Auftrag für Hermes kopieren** den Skill im Chat aktualisieren lassen und Änderungen prüfen.
 2. Hermes Desktop mit lokaler Runtime öffnen. In **Einstellungen → Hermes → Modell wählen** die lokalen Modelle prüfen. Kambium sucht automatisch. Über **Modelle suchen** aktualisierst du die Auswahl. Gewünschtes lokales Chatmodell auswählen und **Für Hermes freigeben und speichern** anklicken. Das Modell kann vom Chatmodell in Hermes abweichen. Die Freigabe gilt für alle importierten Unterlagen.
-3. Unter **Analyse → Test · bis zu 3 Seiten → Starten** testen oder im neuen Hermes-Chat `/kambium-bibliothek Starte die Schnellanalyse per batch für 3 offene Seiten.` Danach **Analyse → Hermes-Ergebnisse** kontrollieren. Mit `/kambium-bibliothek Starte batch für alle offenen Seiten.` fortfahren. Fortschritt unter **Analyse**, alternativ Hermes nach dem batch-Status fragen. Keine laufenden Abfragen nötig.
+3. Unter **Analyse → Regler auf 3 Seiten → Starten** testen oder im neuen Hermes-Chat `/kambium-bibliothek Starte die Schnellanalyse per batch für 3 offene Seiten.` Danach **Analyse → Hermes-Ergebnisse** kontrollieren. Mit `/kambium-bibliothek Starte batch für alle offenen Seiten.` fortfahren. Fortschritt unter **Analyse**, alternativ Hermes nach dem batch-Status fragen. Keine laufenden Abfragen nötig.
 4. Vor dem Update pausieren. Der Hintergrundprozess läuft nach Schliessen des Fensters und des Chats weiter. Eine laufende Anfrage kann bis zum Timeout nachlaufen. Pausieren kann eine noch ungespeicherte Antwort verwerfen. **Fortsetzen** verarbeitet offene Seiten. Bereits vorhandene Hermes-Entwürfe werden übersprungen. Fehler und unlesbare Seiten bleiben offen. Neue Aufträge beginnen mit eigenen Zählern. Beim Widerruf der Bibliotheksfreigabe wird der Zugriff bei der nächsten Prüfung gestoppt.
 
 **Modell wechseln** — Laufenden Auftrag pausieren, die Pause abwarten, neues Modell wählen und erneut speichern. Bildübergabe nur für geeignete Modelle aktivieren. Bereits gespeicherte Entwürfe bleiben erhalten. Für die Analyse muss das Modell strukturierte JSON-Antworten liefern können. Ein Modell im Dropdown ist keine Garantie dafür.

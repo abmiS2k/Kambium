@@ -44,10 +44,50 @@ class Pipeline(unittest.TestCase):
             )
             self.assertEqual(state, dict(duplicates=1, light_pages=1))
 
+    def test_reanalysis_cache(self):
+        page_index(self.db)
+        doc = self.db.execute("select id from documents").fetchone()[0]
+        group = [
+            (
+                f"{doc}:{n}",
+                dict(id=n, text="Holz und Leim", standard=False, comparison=[]),
+                [],
+                None,
+            )
+            for n in (1, 2)
+        ]
+        state = dict(duplicates=0, light_pages=0)
+        cfg = dict(
+            model="Hauptmodell",
+            light="Klein",
+            replace=True,
+            allow_light=True,
+            _fresh={},
+        )
+        with patch(
+            "fast_analysis.infer",
+            return_value={1: dict(summary="Eine neue Analyse", links=[])},
+        ) as infer:
+            self.assertEqual(
+                pipe.process(self.db, cfg, group, lambda: None, None, state), 2
+            )
+            self.assertEqual(len(infer.call_args.args[1]), 1)
+            self.assertEqual(infer.call_args.args[0]["model"], "Klein")
+            self.assertEqual(state["duplicates"], 1)
+        self.assertEqual(
+            self.db.execute(
+                "select count(*) from pages where notes='Eine neue Analyse'"
+            ).fetchone()[0],
+            2,
+        )
+
     def test_margin(self):
         page = SimpleNamespace(
             visual=True, marks=lambda: [], graphics=([1], False), margin_only=True
         )
         self.assertEqual(pipe.edge(page, "PDF", "Holz " * 50), 0)
+        page.margin_only = False
+        page.graphics = ([(0.3, 72)], False)
+        self.assertEqual(pipe.edge(page, "PDF", "Holz " * 50), 960)
         self.assertEqual(pipe.edge(page, "OCR", "Holz " * 50), 1900)
         self.assertEqual(pipe.edge(page, "PDF", "Zeichnung " * 50), 1900)

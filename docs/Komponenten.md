@@ -138,3 +138,7 @@ layout.addLayout(Fields(Field("Prüfintervall", interval)))
 ```
 
 Die Bibliothek kombiniert zwei `folders_tree()` in einer senkrechten `split_view()`. Kategorien und Ordner bleiben unabhängig auswählbar. Für den macOS-Import öffnet `files(parent, "folder")` oder `files(parent, "open")` die native Dateiauswahl. Die anschliessende Konfiguration bleibt im Hauptfenster.
+
+## SnapSlider
+
+Für Auftragsgrössen mit stark unterschiedlichen Werten. Übergib die Rastpunkte und die Einheit, aktualisiere die Obergrenze mit `setTotal`. `value()` liefert die genaue Zahl, `limit()` am rechten Ende 0 für alle. Pfeiltasten ändern um eins, das Mausrad scrollt die Seite.

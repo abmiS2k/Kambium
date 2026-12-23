@@ -78,6 +78,45 @@ class Runtime(unittest.TestCase):
         self.path.write_text(json.dumps(self.state))
         self.path.chmod(0o600)
 
+    def test_rapid(self):
+        cli = hr.rapid_path() / "runtime" / "1.0.2" / "bin" / "rapid-mlx"
+        cli.parent.mkdir(parents=True)
+        (cli.parents[1] / "hermes-install.json").write_text(
+            json.dumps({"interpreter_executable": self.proc.exe()})
+        )
+        server = hr.rapid_path() / "server.json"
+        state = self.state.copy()
+        del state["api_key"]
+        server.write_text(json.dumps(state | dict(model="Gemma")))
+        self.server.token = "test-rapid-key-123456"
+        (hr.profile_path() / ".env").write_text(
+            'HERMES_RAPID_MLX_LOCAL_API_KEY="' + self.server.token + '"\n'
+        )
+        args = [
+            "python",
+            str(cli),
+            "serve",
+            "Gemma",
+            "--host",
+            "127.0.0.1",
+            "--port",
+            str(self.server.server_port),
+        ]
+        with patch.object(psutil.Process, "cmdline", return_value=args):
+            self.assertEqual(engine.discover("rapid-mlx"), ["Gemma"])
+            hr.run(dict(model="Gemma", cache_prompt=True), rapid=True)
+            self.assertEqual(
+                self.server.received,
+                ["/v1/models", "/v1/models", "/v1/chat/completions"],
+            )
+            self.assertFalse(self.server.requested["enable_thinking"])
+            self.assertNotIn("cache_prompt", self.server.requested)
+            args[5] = "0.0.0.0"
+            self.assertFalse(hr.verified(*hr.read_state(True)))
+        server.write_text(json.dumps(state | dict(base_url="https://example.org")))
+        with self.assertRaises(hr.RuntimeIssue):
+            hr.read_state(True)
+
     def test_dynamic(self):
         self.assertEqual(engine.discover(None), ["Gemma", "Mistral"])
         old = self.server

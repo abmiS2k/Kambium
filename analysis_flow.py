@@ -504,8 +504,9 @@ class Analysis(ScrollPage):
         self.profile = profile(self.w.root)
         from hermes_library import access
 
-        available = (
-            access(self.w.root) and self.profile.config.get("runtime") == "hermes"
+        available = access(self.w.root) and self.profile.config.get("runtime") in (
+            "hermes",
+            "rapid-mlx",
         )
         self.local_description = "Hermes · " + (
             self.profile.config.get("model", "Modell wählen")
