@@ -87,6 +87,22 @@ class Home(unittest.TestCase):
             h.primary.click()
             call.assert_called_with(self.root, "resume", None)
 
+    def test_reanalysis(self):
+        self.configure()
+        h = self.home
+        with self.db:
+            self.db.execute(
+                "insert into hermes_drafts select doc,number,'Entwurf' from pages"
+            )
+            self.db.execute("update analysis_source set model='ChatGPT',partial=0")
+        h.refresh()
+        self.assertEqual(h.primary.text(), "Zum Wissensnetz")
+        h.scope.setCurrentIndex(h.scope.findData("other"))
+        h.limit.setCurrentIndex(1)
+        with patch("fast_job.command") as call:
+            h.primary.click()
+            call.assert_called_once_with(self.root, "start", 100, scope="other")
+
     def test_routes(self):
         self.w.flow.history()
         self.w.flow.show_step(self.w.flow.previous)

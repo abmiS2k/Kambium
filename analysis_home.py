@@ -3,6 +3,7 @@
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QHBoxLayout
 
+import analysis_inventory as inventory
 import batch_metrics
 import fast_job as job
 from hermes_library import access, stats
@@ -47,12 +48,17 @@ class Home:
         ]:
             box.addWidget(control)
         actions = QHBoxLayout()
+        self.scope = Picker()
+        self.scope.setAccessibleName("Seiten nach bisheriger Analyse auswählen")
+        for value, title in inventory.SCOPES.items():
+            self.scope.addItem(title, value)
+        box.addWidget(self.scope)
         self.limit = Picker()
-        self.limit.setAccessibleName("Offene Seiten für die Schnellanalyse")
+        self.limit.setAccessibleName("Umfang der Schnellanalyse")
         for name, n in [
             ("Test · bis zu 3 Seiten", 3),
             ("Bis zu 100 Seiten", 100),
-            ("Alle offenen Seiten", 0),
+            ("Alle passenden Seiten", 0),
         ]:
             self.limit.addItem(name, n)
         self.more = btn("Laufdetails", self.details, "chevron-down")
@@ -96,6 +102,7 @@ class Home:
         )
         self.timer = QTimer(flow.widget_parent)
         self.timer.timeout.connect(self.refresh)
+        self.scope.currentIndexChanged.connect(self.refresh)
         self.timer.start(1000)
         self.refresh()
 
@@ -118,22 +125,30 @@ class Home:
         active = phase in job.ACTIVE
         cfg = job.read(self.root, job.CONFIG)
         allowed = access(self.root)
-        revision = self.flow.version()
+        revision = self.flow.version(), cfg.get("model")
         if revision != self.snapshot:
             self.snapshot = revision
             self.counts = stats(self.w.db)
+            self.inventory = inventory.summary(self.w.db, cfg.get("model", ""))
+            for i, (value, title) in enumerate(inventory.SCOPES.items()):
+                self.scope.setItemText(
+                    i, f"{title}  ·  {self.fmt(self.inventory['scopes'][value])}"
+                )
         c = self.counts
         n = self.fmt
-        remaining = c["remaining"]
+        remaining = self.inventory["scopes"]["open"]
         self.library.setText(
-            f"{n(c['done'])} von {n(c['pages'])} Seiten analysiert   ·   {n(remaining)} offen   ·   {n(c['links'])} Querverweise"
+            f"{n(c['done'])} von {n(c['pages'])} Seiten mit Entwurf   ·   {n(remaining)} noch nie analysiert   ·   {n(c['links'])} Querverweise"
         )
         self.coverage.setRange(0, max(c["pages"], 1))
         self.coverage.setValue(c["done"])
         self.coverage.setAccessibleName("Analysierte Seiten")
         self.results.setVisible(bool(c["hermes_done"]))
         ready = bool(allowed and cfg.get("model") and cfg.get("runtime") == "hermes")
-        self.settings.setVisible(ready and not active and bool(remaining))
+        self.settings.setVisible(ready and not active)
+        scope = self.scope.currentData()
+        eligible = self.inventory["scopes"][scope]
+        self.scope.setVisible(not active and bool(c["pages"]))
         self.model.setVisible(ready)
         self.model.setText(
             "  ·  ".join(
@@ -149,7 +164,8 @@ class Home:
         )
         self.status.setVisible("total" in s)
         self.bar.setVisible(active)
-        self.more.setVisible("total" in s)
+        self.more.setVisible(bool(c["pages"]) or "total" in s)
+        lines = []
         if "total" in s:
             done, total = phase_progress(s)
             self.bar.setRange(0, total)
@@ -158,12 +174,17 @@ class Home:
             heading = (
                 "Aktueller Lauf · " + phase if active else "Letzter Lauf · " + phase
             )
+            heading += (
+                " · " + inventory.SCOPES.get(s.get("scope"), "")
+                if s.get("scope") and s["scope"] != "open"
+                else ""
+            )
             detail = (
                 f"{n(done)} von {n(total)} Seiten"
                 if total
                 else "Vorbereitung"
                 if active
-                else "Keine offenen Seiten"
+                else "Keine passenden Seiten"
             )
             rate = f" · {100 * done / total:.0f} %" if total else ""
             self.status.setText(
@@ -184,11 +205,42 @@ class Home:
                 lines.append(
                     f"{n(s['attempted'] - s['saved'])} bearbeitete Seiten ohne Entwurf"
                 )
-            self.metrics.setText("\n".join(lines))
+        if self.inventory["models"]:
+            lines.append("Gespeicherte Ergebnisse · letzte Speicherung")
+            for entry in self.inventory["models"]:
+                stamp = entry["last"]
+                when = stamp[:16].replace("T", " ") if stamp else "Datum unbekannt"
+                lines.append(
+                    f"{entry['model']} · {n(entry['pages'])} Seiten · {when} · {inventory.SCOPES[entry['scope']]}"
+                )
+        if self.inventory["history"]:
+            lines.append("Zuletzt gespeichert · einschliesslich Neuanalysen")
+            for entry in self.inventory["history"]:
+                lines.append(
+                    f"{entry['day']} · {entry['model']} · {n(entry['count'])} Seiten"
+                )
+        self.metrics.setText("\n".join(lines or ["Noch keine Ergebnisse."]))
         self.details()
         resume = phase in ("Pausiert", "Unterbrochen", "Fehler") and (
             s.get("graph_only") or not s.get("limit") or s["attempted"] < s["limit"]
         )
+        if (
+            not active
+            and not resume
+            and s.get("run") != getattr(self, "finished", None)
+        ):
+            self.finished = s.get("run")
+            if phase == "Beendet" and scope != "open":
+                self.scope.setCurrentIndex(0)
+                return
+        if resume:
+            selected = self.scope.findData(s.get("scope", "open"))
+            if selected >= 0 and selected != self.scope.currentIndex():
+                self.scope.blockSignals(True)
+                self.scope.setCurrentIndex(selected)
+                self.scope.blockSignals(False)
+            scope = self.scope.currentData()
+        self.scope.setEnabled(not resume)
         pending = active and (self.root / job.STOP).exists()
         if active:
             action, title = "pause", "Pause angefordert" if pending else "Pausieren"
@@ -198,9 +250,9 @@ class Home:
                     f"Noch ca. {max(1, round(s['estimated_remaining_seconds'] / 60))} Min. · "
                     + hint
                 )
-        elif not remaining and not resume:
+        elif not eligible and not resume:
             action, title = "network", "Zum Wissensnetz"
-            hint = "Alle Seiten sind analysiert. Prüfe die Verknüpfungen und vergleiche die Quellen."
+            hint = "Keine passenden Seiten. Wähle eine andere Gruppe, um bestehende Ergebnisse neu zu analysieren."
         elif not allowed:
             action, title = "access", "Hermes einrichten"
             hint = "Gib zuerst die Bibliothek für Hermes frei. Anschliessend wählst du das lokale Modell."
@@ -212,11 +264,18 @@ class Home:
             hint = (
                 "Vernetzung ohne weitere Modellaufrufe fortsetzen."
                 if s.get("graph_only")
-                else "Bereits gespeicherte Hermes-Entwürfe bleiben erhalten."
+                else "Nur die restlichen Seiten des Auftrags bearbeiten."
             )
         else:
             action, title = "start", "Starten"
             hint = "Offene Seiten aus allen PDFs inklusive Normen. Am Ende wird das Wissensnetz aktualisiert."
+        if (
+            action in ("start", "resume")
+            and scope != "open"
+            and not (resume and s.get("graph_only"))
+        ):
+            title = "Neu analysieren" if action == "start" else "Neuanalyse fortsetzen"
+            hint = "Das Hauptmodell ersetzt vorhandene Ergebnisse erst nach einer gültigen Antwort. Bisherige Querverweise der Seite werden neu erstellt."
         if self.w.network.timer.isActive() and not active:
             action, title = "network", "Zum Wissensnetz"
             hint = "Das Wissensnetz wird gerade aktualisiert."
@@ -227,7 +286,7 @@ class Home:
         self.primary.setEnabled(not pending)
         self.primary.setText(title)
         self.hint.setText((s.get("error", "") + "\n" if s.get("error") else "") + hint)
-        self.selection = action, s.get("run"), cfg
+        self.selection = action, s.get("run"), cfg, scope
 
     def execute(self):
         from hermes_workspace import setup
@@ -250,6 +309,11 @@ class Home:
                     self.root,
                     action,
                     self.limit.currentData() if action == "start" else None,
+                    **(
+                        {"scope": self.scope.currentData()}
+                        if action == "start" and self.scope.currentData() != "open"
+                        else {}
+                    ),
                 )
             except (OSError, ValueError) as exc:
                 self.error.setText(str(exc))

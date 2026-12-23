@@ -204,9 +204,11 @@ def update_pairs(db, doc, number, body, *, replace=False):
 
 
 def install_terms(db):
+    import analysis_inventory
     import terminology
 
     terminology.install(db)
+    analysis_inventory.install(db)
     if db.execute(
         "select 1 from sqlite_master where type='index' and name='term_abbreviations'"
     ).fetchone():

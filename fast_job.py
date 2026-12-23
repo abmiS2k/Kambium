@@ -10,6 +10,7 @@ from contextlib import closing, contextmanager
 from pathlib import Path
 from threading import Thread
 
+import analysis_inventory as inventory
 import batch_metrics as metrics
 import fast_analysis as engine
 import hermes_library as lib
@@ -63,10 +64,21 @@ def status(root):
     }
 
 
-def command(root, action, limit=None):
+def command(root, action, limit=None, scope="open"):
+    if scope not in inventory.SCOPES or (action != "start" and scope != "open"):
+        raise engine.Problem("Ungültige Seitenauswahl.")
+
     if action == "status":
         current = status(root)
-        return current | {"performance": metrics.details(current)}
+        from library import connect
+
+        model = read(root, CONFIG).get("model", "")
+        with closing(connect(root)) as db:
+            return current | {
+                "performance": metrics.details(current),
+                "current_model": model,
+                **inventory.summary(db, model),
+            }
     with lock(root, "llama-control.lock"):
         previous = status(root)
         if action == "pause":
@@ -79,9 +91,24 @@ def command(root, action, limit=None):
         if previous["phase"] in ACTIVE:
             raise engine.Problem("Analyse läuft bereits.")
         graph_only = False
+        task = uuid.uuid4().hex
+        continuing = False
+        model = read(root, CONFIG).get("model", "")
         if action == "resume":
             if previous["phase"] not in ("Pausiert", "Unterbrochen", "Fehler"):
                 raise engine.Problem("Kein unterbrochener Auftrag.")
+            scope = previous.get("scope", "open")
+            continuing = previous.get("queue_ready", False)
+            if continuing:
+                task = previous["task"]
+            if (
+                scope != "open"
+                and previous.get("model") != model
+                and not previous.get("graph_only")
+            ):
+                raise engine.Problem(
+                    "Modell geändert. Für eine Neuanalyse bitte das ursprüngliche Modell wählen."
+                )
             limit = previous["limit"]
             graph_only = previous.get("graph_only", False)
             if limit and not graph_only:
@@ -94,6 +121,11 @@ def command(root, action, limit=None):
         state = dict(
             phase="Start",
             graph_only=graph_only,
+            scope=scope,
+            model=model,
+            task=task,
+            continue_queue=continuing,
+            queue_ready=continuing,
             started=time.time(),
             limit=limit,
             attempted=0,
@@ -177,22 +209,26 @@ def worker(root, run):
             check()
             with closing(connect(root)) as db:
                 page_index(db)
-                keys = [
-                    tuple(r)
-                    for r in db.execute(
-                        """select p.doc,p.number from page_lookup p join documents d on p.doc=d.id
-                left join hermes_drafts h on p.doc=h.doc and p.number=h.number where h.doc is null and not exists(select 1 from other_drafts o where o.doc=p.doc and o.number=p.number)
-                order by d.standard,p.doc,p.number limit ?""",
-                        (0 if state.get("graph_only") else (state["limit"] or -1),),
-                    )
-                ]
+                state.setdefault("task", run)
+                state.setdefault("scope", "open")
+                if state.get("model", config["model"]) != config["model"]:
+                    raise engine.Problem("Modell geändert. Auftrag erneut starten.")
+                keys = inventory.select(db, state, config["model"])
                 update(
-                    phase="Indexierung", total=len(keys), library=lib.stats(db)["pages"]
+                    phase="Indexierung",
+                    total=len(keys),
+                    library=lib.stats(db)["pages"],
+                    queue_ready=True,
+                )
+                run_config = (
+                    config if state["scope"] == "open" else config | {"replace": True}
                 )
                 if keys:
                     if not {
                         config["model"],
-                        config.get("light", config["model"]),
+                        config.get("light", config["model"])
+                        if state["scope"] == "open"
+                        else config["model"],
                     }.issubset(
                         engine.discover(
                             None
@@ -216,7 +252,11 @@ def worker(root, run):
                     ):
                         check()
                         saved = page_pipeline.process(
-                            db, config, group, check, report, state
+                            db, run_config, group, check, report, state
+                        )
+                        pos = state["attempted"]
+                        inventory.finish_group(
+                            db, keys[pos : pos + max(1, len(group))], state["task"]
                         )
                         now = time.monotonic()
                         metrics.completed(state, group, now - last)
@@ -235,7 +275,7 @@ def worker(root, run):
 
                 update(phase="Vernetzung", indexed=0, graph_only=True)
                 knowledge.rebuild(db, check, lambda n: update(indexed=n))
-                update(phase="Beendet")
+                update(phase="Beendet", graph_only=False, network_updated=True)
         except Pause:
             update(phase="Pausiert")
         except engine.Problem as e:

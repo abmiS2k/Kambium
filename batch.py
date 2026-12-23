@@ -121,11 +121,13 @@ def _save(db, title, page, result, topic):
             "delete from page_topics where doc=? and number=?",
             (ident, n),
         )
+        import analysis_inventory
         import terminology
         from hermes_library import retire
 
         retire(db, ident, n)
-        db.execute("insert into other_drafts values(?,?)",(ident,n))
+        analysis_inventory.record(db, ident, n, title)
+        db.execute("insert into other_drafts values(?,?)", (ident, n))
         terminology.index(db, ident, n, page.body, result)
         index_page(db, ident, n, page.body, result)
         if topic:
