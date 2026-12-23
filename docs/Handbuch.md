@@ -246,6 +246,14 @@ Beim ersten Auftrag wird die ganze Bibliothek lokal indexiert. SQLite speichert 
 
 Kambium fordert über die Chatvorlage deaktiviertes Denken und Prompt-Caching an. Die Unterstützung hängt vom Server und Modell ab. Die Anzeige zählt die vom Server zurückgemeldeten Tokens im aktuellen Lauf. Hermes-Verbrauch, fehlende Nutzungsangaben und Cache-Effekte sind darin nicht separat ausgewiesen. Die Laufzeit schliesst die Indexierung ein. Für vergleichbare Messungen nach dem ersten Lauf erneut gleichartige Seiten testen.
 
+#### Laufzeit und Restzeit
+
+Kambium berechnet den Gesamtschnitt pro bearbeiteter Seite einschliesslich Start und Indexierung. Die Anzahl gespeicherter Entwürfe wird separat angezeigt. Für 24 bearbeitete Seiten in 814 Sekunden ergibt das 33,92 s/Seite und 106,1 Seiten/h. Der aktuelle Durchsatz und die Prognose beziehen sich auf maximal zwölf zuletzt bearbeitete Seiten nach der Indexierung. Die Restzeit gilt für den gewählten Auftrag. Vor der ersten Gruppe, bei Pause oder überholter Prognose fehlt der Endzeitpunkt.
+
+Text und Bild werden pro Seite gezählt, auch bei Wiederholungen. Eine Seite mit Bild und Text zählt als Bildseite. Seiten ohne verwertbaren Inhalt werden separat ausgewiesen. Bildaufbereitung umfasst die Prüfung auf Grafiken und das Rendern. Modellanfragen umfassen die Wartezeit auf den Router und den Server. Darin enthaltene Inferenzzeit (Prompt und Generierung) sowie die Ausgaberate werden nur aus passenden Servermessungen berechnet. Die Anzeige nennt die Zahl der berücksichtigten Aufrufe. Bei Fortsetzung beginnt ein neuer Messlauf.
+
+Hermes erhält mit `batch` und `action=status` dieselben Werte sowie den fertig formatierten Text im Feld `performance`.
+
 ### Kambium aus Hermes steuern
 
 Diese Richtung eignet sich für die Analyse der gesamten Bibliothek. Hermes steuert den Ablauf und verwendet sein konfiguriertes Modell. Kambium liefert den beim Import erkannten Text, Originalseiten und die Suche. Bereits importierte PDFs bleiben verwendbar.

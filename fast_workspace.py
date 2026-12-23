@@ -4,6 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from PySide6.QtCore import QTimer
 
+import batch_metrics
 import fast_job as job
 from hermes_library import access
 from kambium_ui import (
@@ -103,7 +104,8 @@ def screen(w):
     box.addWidget(apply)
     box.addWidget(off)
     box.addWidget(message)
-    box.addWidget(named(label("Auftrag"), "subtitle"))
+    heading = named(label("Auftrag"), "subtitle")
+    box.addWidget(heading)
     summary = label("")
     box.addWidget(summary)
     bar = progress()
@@ -158,6 +160,11 @@ def screen(w):
         s = job.status(w.root)
         phase = s["phase"]
         busy = phase in job.ACTIVE
+        if busy and box.indexOf(heading) != 1:
+            for pos, widget in enumerate((heading, bar, summary, pause, resume), 1):
+                box.removeWidget(widget)
+                box.insertWidget(pos, widget)
+            dlg.verticalScrollBar().setValue(0)
         for control in (provider, scan_btn, port, model, vision, apply):
             control.setEnabled(not busy and pending is None)
         apply.setEnabled(not busy and pending is None and bool(model.currentText()))
@@ -180,10 +187,18 @@ def screen(w):
             )
             bar.setRange(0, max(total, 1))
             bar.setValue(done)
-            text += f" · {done} von {total} Seiten · {s['saved']} gespeichert · {s['attempted'] - s['saved']} offen im Lauf"
+            text += f" · {done} von {total} Seiten"
+            if total:
+                text += f" ({100 * done / total:.1f} %)"
+            if not indexing:
+                text += (
+                    f"\n{s['saved']} gespeichert · {s['remaining_pages']} ausstehend"
+                )
+                if s["attempted"] > s["saved"]:
+                    text += f" · {s['attempted'] - s['saved']} ohne Entwurf"
             text += f"\n{s['calls']} Modellaufrufe · {s['elapsed']:.0f} s"
-            if s["saved"]:
-                text += f" · Ø {s['elapsed'] / s['saved']:.1f} s/Seite"
+            if extra := batch_metrics.details(s):
+                text += "\n" + extra
             text += (
                 f"\nTokens laut Server · {s['input_tokens']} ein / {s['output_tokens']} aus"
                 if s["input_tokens"]

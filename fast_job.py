@@ -10,6 +10,7 @@ from contextlib import closing, contextmanager
 from pathlib import Path
 from threading import Thread
 
+import batch_metrics as metrics
 import fast_analysis as engine
 import hermes_library as lib
 from semantic_index import Index
@@ -54,12 +55,17 @@ def status(root):
                     data["phase"] = "Unterbrochen"
         except engine.Problem:
             pass
-    return {"phase": "Bereit", "configured": bool(read(root, CONFIG)), **data}
+    return {
+        "phase": "Bereit",
+        "configured": bool(read(root, CONFIG)),
+        **metrics.snapshot(data, time.time()),
+    }
 
 
 def command(root, action, limit=None):
     if action == "status":
-        return status(root)
+        current = status(root)
+        return current | {"performance": metrics.details(current)}
     with lock(root, "llama-control.lock"):
         previous = status(root)
         if action == "pause":
@@ -95,6 +101,7 @@ def command(root, action, limit=None):
             indexed=0,
             total=0,
             run=uuid.uuid4().hex,
+            **metrics.initial(),
         )
         write(root, STATE, state)
         args = [sys.executable]
@@ -115,7 +122,7 @@ def command(root, action, limit=None):
             )
             raise
         Thread(target=child.wait, daemon=True).start()
-        return state
+        return metrics.snapshot(state, time.time())
 
 
 class Pause(Exception):
@@ -145,10 +152,13 @@ def worker(root, run):
             write(root, STATE, state)
 
         def checkpoint(n):
+            state["index_seconds"] = time.monotonic() - index_start
             check()
             update(indexed=n)
 
         def report(usage):
+            metrics.server_sample(state, usage)
+            state["request_seconds"] += usage["request_seconds"]
             update(
                 calls=state["calls"] + 1,
                 input_tokens=state["input_tokens"]
@@ -180,19 +190,24 @@ def worker(root, run):
                     phase="Indexierung", total=len(keys), library=lib.stats(db)["pages"]
                 )
                 if keys:
+                    index_start = time.monotonic()
                     index = Index(db, checkpoint)
                     update(
                         phase="Analyse", embedded=sum(map(len, index.signs.values()))
                     )
                     failures = 0
+                    last = time.monotonic()
                     for group in engine.groups(
-                        root, db, index, keys, config["vision"], check
+                        root, db, index, keys, config["vision"], check, state
                     ):
                         check()
                         saved = engine.analyze(db, config, group, check, report)
+                        now = time.monotonic()
+                        metrics.completed(state, group, now - last)
+                        last = now
                         update(
                             saved=state["saved"] + saved,
-                            attempted=state["attempted"] + max(1, len(group)),
+                            _last_elapsed=time.time() - state["started"],
                         )
                         if group:
                             failures = 0 if saved else failures + 1
