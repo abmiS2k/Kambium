@@ -26,23 +26,39 @@ def screen(w):
     config = job.read(w.root, job.CONFIG)
     box.addWidget(
         label(
-            "Hermes steuert den Auftrag. Kambium sendet kurze Seitenpakete direkt an llama.cpp auf 127.0.0.1. Verwende einen lokalen Server ohne Weiterleitung."
+            "Hermes Desktop verwaltet die lokalen Modelle und lädt das ausgewählte Modell bei Bedarf. Für einen eigenen Server wähle die manuelle Verbindung."
         )
     )
+    provider = Picker()
+    provider.addItems(["Hermes Runtime", "llama.cpp · manuell"])
+    provider.setCurrentIndex(1 if config and "port" in config else 0)
+    box.addLayout(Fields(Field("Verbindung", provider)))
     model = Picker()
     if config:
         model.addItem(config["model"])
     port = port_input(config.get("port", 8080))
-    box.addLayout(Fields(Field("llama.cpp · Modell", model), Field("Port", port)))
+    port_field = Field("Port", port)
+    box.addLayout(Fields(Field("Lokales Modell", model), port_field))
+
+    def automatic():
+        return provider.currentIndex() == 0
+
+    def selection():
+        route = dict(runtime="hermes") if automatic() else dict(port=port.value())
+        return dict(**route, model=model.currentText(), vision=vision.isChecked())
+
+    port_field.setVisible(not automatic())
     pool = ThreadPoolExecutor(max_workers=1)
     pending = None
 
     def scan():
         nonlocal pending
-        pending = pool.submit(job.engine.discover, port.value())
+        pending = pool.submit(
+            job.engine.discover, None if automatic() else port.value()
+        )
         message.setText("Modelle werden gesucht …")
         scan_btn.setEnabled(False)
-        port.setEnabled(False)
+        refresh()
 
     scan_btn = btn("Modelle suchen", scan, style="action")
     box.addWidget(scan_btn)
@@ -71,9 +87,7 @@ def screen(w):
         job.write(
             w.root,
             job.CONFIG,
-            dict(
-                port=port.value(), model=model.currentText(), vision=vision.isChecked()
-            ),
+            selection(),
         )
         message.setText("Gespeichert. Hermes kann jetzt mit batch starten.")
         refresh()
@@ -126,32 +140,36 @@ def screen(w):
             model.clear()
             try:
                 model.addItems(pending.result())
-                model.setCurrentText(selected)
+                if selected and model.findText(selected) >= 0:
+                    model.setCurrentText(selected)
+                elif selected or model.count() > 1:
+                    model.setCurrentIndex(-1)
+                    model.setPlaceholderText("Modell auswählen …")
                 message.setText(
                     "Modell auswählen und speichern."
                     if model.count()
                     else "Keine lokalen Modelle gefunden."
                 )
+            except job.engine.Problem as exc:
+                message.setText(str(exc))
             except Exception:
                 message.setText("llama.cpp nicht erreichbar. Server und Port prüfen.")
             pending = None
         s = job.status(w.root)
         phase = s["phase"]
         busy = phase in job.ACTIVE
-        for control in (scan_btn, port, model, vision, apply):
+        for control in (provider, scan_btn, port, model, vision, apply):
             control.setEnabled(not busy and pending is None)
+        apply.setEnabled(not busy and pending is None and bool(model.currentText()))
         enabled = s["configured"] and access(w.root)
         off.setVisible(s["configured"])
         start.setVisible(enabled and not busy)
         start.setEnabled(
-            job.read(w.root, job.CONFIG)
-            == dict(
-                port=port.value(), model=model.currentText(), vision=vision.isChecked()
-            )
-            and pending is None
+            job.read(w.root, job.CONFIG) == selection() and pending is None
         )
         pause.setVisible(busy)
         resume.setVisible(enabled and phase in ("Pausiert", "Fehler", "Unterbrochen"))
+        resume.setEnabled(start.isEnabled())
         text = phase
         if "total" in s:
             indexing = phase == "Indexierung"
@@ -178,12 +196,25 @@ def screen(w):
         bar.setVisible("total" in s)
         summary.setText(text)
 
+    def switched():
+        port_field.setVisible(not automatic())
+        model.clear()
+        vision.setChecked(False)
+        message.clear()
+        if automatic():
+            scan()
+        else:
+            refresh()
+
+    provider.currentIndexChanged.connect(switched)
     port.valueChanged.connect(lambda: model.clear())
     timer = QTimer(dlg)
     timer.timeout.connect(refresh)
     timer.start(800)
     refresh()
     actions(dlg, box, "Schliessen", cancel=False)
+    if automatic() and scan_btn.isEnabled():
+        scan()
     dlg.exec()
     timer.stop()
     pool.shutdown(wait=False)
