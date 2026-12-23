@@ -39,11 +39,14 @@ class Local(BaseHTTPRequestHandler):
     def do_POST(self):
         data = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         self.server.calls.append(data)
-        prompts = json.loads(data["messages"][1]["content"])
+        content = data["messages"][1]["content"]
+        prompts = json.loads(
+            content if isinstance(content, str) else content[0]["text"]
+        )
         pages = []
         for p in prompts:
             links = []
-            if p["comparison"]:
+            if p.get("comparison"):
                 links = [
                     dict(
                         target=1,
@@ -260,6 +263,46 @@ class Fast(unittest.TestCase):
         self.assertEqual(
             self.db.execute("select count(*) from model_activity").fetchone()[0], 0
         )
+
+    def test_compact_batch_and_graph(self):
+        import knowledge
+
+        self.assertTrue(engine.compact_mode(dict(runtime="rapid-mlx")))
+        self.assertFalse(engine.compact_mode(dict(runtime="rapid-mlx", ai_links=True)))
+        job.write(self.root, job.CONFIG, self.config | dict(lean=True))
+        with patch.object(job.subprocess, "Popen"):
+            state = job.command(self.root, "start", 4)
+        with patch.object(engine, "candidates", side_effect=AssertionError):
+            job.worker(self.root, state["run"])
+        result = job.status(self.root)
+        self.assertEqual((result["saved"], result["calls"]), (4, 1), result)
+        prompts = json.loads(self.server.calls[0]["messages"][1]["content"])
+        self.assertEqual(len(prompts), 4)
+        self.assertFalse(any("comparison" in p for p in prompts))
+        self.assertEqual(sum("pdf" in p for p in prompts), 1)
+        key = self.db.execute("select doc,number from hermes_drafts limit 1").fetchone()
+        self.assertTrue(knowledge.related(self.db, *key))
+
+    def test_paired_benchmark(self):
+        import local_benchmark
+
+        before = self.bridge.run("status", {})
+        job.write(self.root, job.CONFIG, self.config | dict(vision=True, lean=True))
+        with patch.object(job.subprocess, "Popen"):
+            state = job.command(self.root, "benchmark")
+        job.worker(self.root, state["run"])
+        result = job.status(self.root)
+        self.assertEqual(
+            (result["saved"], result["valid"], result["calls"]), (0, 6, 6), result
+        )
+        self.assertEqual(self.bridge.run("status", {}), before)
+        payloads = [c["messages"][1]["content"] for c in self.server.calls]
+        self.assertEqual(
+            sorted(p for p in payloads if isinstance(p, str)),
+            sorted(p[0]["text"] for p in payloads if isinstance(p, list)),
+        )
+        self.assertIn("Mit Bild", local_benchmark.results(self.root))
+        self.assertIn("Nur Text", local_benchmark.results(self.root))
 
     def test_guards(self):
         for args in (

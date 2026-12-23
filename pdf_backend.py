@@ -116,6 +116,8 @@ class Page:
     @cached_property
     def graphics(self):
         self.margin_only = True
+        self.art_bounds = []
+        self.nested_art = False
         images = []
         drawing = False
         paths = 0
@@ -124,11 +126,24 @@ class Page:
         for obj in self.page.get_objects(
             filter=[raw.FPDF_PAGEOBJ_IMAGE, raw.FPDF_PAGEOBJ_PATH]
         ):
+            self.nested_art |= bool(getattr(obj, "level", 0))
+            if (
+                len(self.art_bounds) < 512
+                or obj.type == raw.FPDF_PAGEOBJ_IMAGE
+                or paths < 12
+            ):
+                bounds = self.norm(obj.get_bounds())
+                if len(self.art_bounds) < 512:
+                    self.art_bounds.append(bounds)
+                else:
+                    self.nested_art = True
+            else:
+                self.nested_art = True
             if obj.type == raw.FPDF_PAGEOBJ_PATH:
                 drawing = True
                 paths += 1
                 if not substantial and paths < 12:
-                    x, y, u, v = self.norm(obj.get_bounds())
+                    x, y, u, v = bounds
                     # Thin axes and bars may only form a diagram together.
                     if max(u - x, v - y) > 0.04 and min(u - x, v - y) < 0.04:
                         strokes.append((x, y, u, v))
@@ -136,7 +151,7 @@ class Page:
                         0.012 < (u - x) * (v - y) < 0.92 and min(u - x, v - y) > 0.04
                     )
                 continue
-            l, b, r, t = self.norm(obj.get_bounds())
+            l, b, r, t = bounds
             w, h = obj.get_px_size()
             if self.rotation in (90, 270):
                 w, h = h, w

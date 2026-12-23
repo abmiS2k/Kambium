@@ -66,21 +66,27 @@ class Profile:
                 return "Keine offenen Seiten."
             notify("Bibliothek für den Vergleich vorbereiten …")
             index = Index(db, lambda _: check())
+            lean = fast_analysis.compact_mode(self.config)
             saved = done = 0
             for group in fast_analysis.groups(
-                self.root, db, index, keys, self.config["vision"], check
+                self.root, db, index, keys, self.config["vision"], check, lean=lean
             ):
                 check()
                 notify(f"Hermes · {done} von {len(keys)} Seiten")
                 saved += fast_analysis.analyze(
                     db,
-                    self.config | dict(replace=not missing),
+                    self.config | dict(replace=not missing, lean=lean),
                     group,
                     check,
                     lambda _: None,
                 )
                 done += max(len(group), 1)
                 emit(done * 100 // len(keys), None)
+            if saved and lean:
+                import knowledge
+
+                notify("Wissensnetz lokal aktualisieren …")
+                knowledge.rebuild(db, check)
             return f"Hermes · {saved} von {len(keys)} gespeichert · {len(keys) - saved} ohne neue Antwort"
 
 

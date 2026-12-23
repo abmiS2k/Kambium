@@ -11,7 +11,7 @@ from copy import copy
 import hermes_library as lib
 
 
-def prepared(root, index, keys, vision, check, state):
+def prepared(root, index, keys, vision, check, state, lean=False):
     """One reader ahead of inference. All PDFium work stays on the reader thread."""
     import fast_analysis
     from retrieval import page_index
@@ -24,7 +24,7 @@ def prepared(root, index, keys, vision, check, state):
             local.db = reader
             timings = {"image_seconds": 0}
             for group in fast_analysis.groups(
-                root, reader, local, keys, vision, check, timings
+                root, reader, local, keys, vision, check, timings, lean=lean
             ):
                 yield group, timings["image_seconds"]
 
@@ -59,6 +59,48 @@ def edge(page, method, text):
         if area >= 0.12 and 0 < dpi <= 90:
             return 960
     return 1600 if len(images) > 1 or len(text) < 100 else 1200
+
+
+def illustration(page, method, text, lean):
+    import pdf_backend
+
+    resolution = edge(page, method, text)
+    if not lean:
+        return page.png(resolution) if resolution else None
+    if method == "OCR" or not text or page.marks():
+        return page.png(1900)
+    page.graphics
+    if page.nested_art:
+        return page.png(max(resolution, 1900))
+    if not resolution:
+        return None
+    if len(text) < 150 or not page.art_bounds:
+        return page.png(resolution)
+    # Keep all artwork together with nearby labels. Only discard marginal
+    # decoration when the entire graphic layer sits in the header/footer.
+    boxes = page.art_bounds
+    if all(b[3] <= 0.095 or b[1] >= 0.905 for b in boxes):
+        if not re.search(
+            r"diagramm|zeichnung|schema|skizze|massstab|schnitt", text, re.I
+        ):
+            return None
+        return page.png(resolution)
+    xs, ys, xe, ye = zip(*boxes)
+    left, top = max(0, min(xs) - 0.08), max(0, min(ys) - 0.08)
+    right, bottom = min(1, max(xe) + 0.08), min(1, max(ye) + 0.08)
+    if left >= right or top >= bottom or (right - left) * (bottom - top) > 0.70:
+        return page.png(resolution)
+    image = page.render(resolution / max(page.width, page.height))
+    return pdf_backend.png(
+        image.crop(
+            (
+                int(left * image.width),
+                int(top * image.height),
+                min(image.width, int(right * image.width) + 1),
+                min(image.height, int(bottom * image.height) + 1),
+            )
+        )
+    )
 
 
 def route(config, group):
@@ -153,6 +195,7 @@ def process(db, config, group, check, report, state):
                     text,
                     links,
                     replace=True,
+                    keep_links=config.get("lean", False),
                     model="Wiederverwendet · " + config["model"],
                 )
                 state["duplicates"] += 1

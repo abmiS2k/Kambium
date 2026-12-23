@@ -161,7 +161,7 @@ def quote(body, s):
     return cleaned
 
 
-def retire(db, doc, n):
+def retire(db, doc, n, *, keep_links=False):
     for table in (
         "hermes_drafts",
         "hermes_links",
@@ -171,10 +171,12 @@ def retire(db, doc, n):
         "graph_terms",
         "claims",
     ):
+        if keep_links and table == "hermes_links":
+            continue
         db.execute(f"delete from {table} where doc=? and number=?", (doc, n))
 
 
-def save(db, ref, summary, links, *, model=MODEL, replace=False):
+def save(db, ref, summary, links, *, model=MODEL, replace=False, keep_links=False):
     """One atomic draft per page. Only explicit local jobs may replace a draft."""
     body, topic = split_topic(plain_notes(summary))
     if len(body) < 10:
@@ -185,7 +187,7 @@ def save(db, ref, summary, links, *, model=MODEL, replace=False):
         row = page(db, ref)
         key = (row["doc"], row["number"])
         if replace:
-            retire(db, *key)
+            retire(db, *key, keep_links=keep_links)
             db.execute("delete from page_topics where doc=? and number=?", key)
         old = db.execute(
             "select summary from hermes_drafts where doc=? and number=?", key
