@@ -121,6 +121,54 @@ class Workflow(unittest.TestCase):
             db.execute("select * from graph_terms where term='holz'").fetchone()
         )
 
+    def test_inventory_upgrade(self):
+        import sqlite3
+        from contextlib import closing
+
+        import analysis_inventory as inv
+
+        with closing(sqlite3.connect(":memory:")) as db:
+            db.row_factory = sqlite3.Row
+            db.executescript("""
+            create table documents(id,standard,total);
+            insert into documents values('a',0,5725);
+            create table pages(doc,number,model,notes);
+            create table hermes_drafts(doc,number,summary);
+            create table other_drafts(doc,number);
+            """)
+            db.executemany(
+                "insert into pages values('a',?,?,'Ausführliche Zusammenfassung')",
+                (
+                    (n, "llama.cpp · Qwen" if n <= 145 else "ChatGPT · Beispiel")
+                    for n in range(1, 5726)
+                ),
+            )
+            db.execute(
+                "insert into hermes_drafts select doc,number,notes from pages where number<=145"
+            )
+            db.execute(
+                "insert into other_drafts select doc,number from pages where number>145"
+            )
+            db.commit()
+            inv.install(db)
+            page_index(db)
+            data = inv.summary(db, "Qwen")
+            self.assertEqual(
+                data["scopes"],
+                dict(open=0, other=5580, current=145, incomplete=0, all=5725),
+            )
+            self.assertTrue(all(m["last"] is None for m in data["models"]))
+            state = dict(scope="other", limit=100, task="test")
+            keys = inv.select(db, state, "Qwen")
+            self.assertEqual(keys, [("a", n) for n in range(146, 246)])
+            with db:
+                inv.record(db, *keys[0], "llama.cpp · Qwen")
+            inv.finish_group(db, keys[:2], "test")
+            self.assertEqual(
+                inv.select(db, state | dict(continue_queue=True), "Qwen"), keys[2:]
+            )
+            self.assertEqual(inv.summary(db, "Qwen")["scopes"]["incomplete"], 1)
+
     def test_controls(self):
         app = QApplication.instance() or QApplication([])
         parent = QWidget()

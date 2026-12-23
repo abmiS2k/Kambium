@@ -6,6 +6,10 @@ Kambium ist eine lokale PDF-Bibliothek für Unterrichtsunterlagen, Normen und ha
 
 [Design und Komponenten](docs/Komponenten.md) · [Entwicklung und Freigabe](CONTRIBUTING.md)
 
+## In Entwicklung
+
+Die [Hermes-Schnellanalyse](docs/Handbuch.md#schnellanalyse-und-wissensnetz) kann Seiten nach bisherigem Modell und Bearbeitungsstand auswählen. Laufdetails zeigen die Verteilung und neue Tageszahlen.
+
 ## Neu in 0.30.0
 
 Die [Bibliothek](docs/Handbuch.md#bibliothek-verwalten) kombiniert frei benennbare Kategorien mit Kursordnern. Unter **Analyse** verarbeiten Hermes und ChatGPT standardmässig nur offene Seiten. Über **Eigener Auftrag** kannst du bestehende Analysen ersetzen. Unter **Analyse → Wissensnetz** findest du die Verknüpfungen. Die folgenden Versionshinweise beschreiben den jeweiligen damaligen Stand.
