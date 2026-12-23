@@ -26,7 +26,10 @@ class Profile:
             raise ValueError(
                 "Hermes-Freigabe oder Modell geändert. Bitte erneut prüfen."
             )
-        if not self.config.get("model") or self.config.get("runtime") != "hermes":
+        if not self.config.get("model") or self.config.get("runtime") not in (
+            "hermes",
+            "rapid-mlx",
+        ):
             raise ValueError("Unter Einstellungen → Hermes ein lokales Modell wählen.")
 
     def image(self, payload):
@@ -35,7 +38,9 @@ class Profile:
         self.check()
         if not self.config.get("vision"):
             raise ValueError("Seitenbilder für Hermes sind deaktiviert.")
-        result = hermes_runtime.run(payload, self.check)
+        result = hermes_runtime.run(
+            payload, self.check, rapid=self.config.get("runtime") == "rapid-mlx"
+        )
         self.check()
         return result
 

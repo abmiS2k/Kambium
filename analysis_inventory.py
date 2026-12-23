@@ -12,7 +12,7 @@ SCOPES = {
 
 
 def model_name(label):
-    for prefix in ("Wiederverwendet · ", "llama.cpp · "):
+    for prefix in ("Wiederverwendet · ", "llama.cpp · ", "Rapid-MLX · "):
         if label.startswith(prefix):
             return label[len(prefix) :].strip()
     if label in ("Hermes · Kambium-Skill", "Grafikanalyse"):

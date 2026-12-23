@@ -50,11 +50,15 @@ def request(port, path, data=None):
 
 
 def discover(port, check=None):
-    if port is None:
+    if port is None or port == "rapid-mlx":
         import hermes_runtime
 
         try:
-            return hermes_runtime.run(check=check)
+            return (
+                hermes_runtime.run(check=check, rapid=True)
+                if port
+                else hermes_runtime.run(check=check)
+            )
         except hermes_runtime.RuntimeIssue as e:
             raise Problem(str(e)) from None
     return [
@@ -213,11 +217,15 @@ def infer(config, prompts, image, report, check=None):
         chat_template_kwargs={"enable_thinking": False},
     )
     started = time.monotonic()
-    if config.get("runtime") == "hermes":
+    if config.get("runtime") in ("hermes", "rapid-mlx"):
         import hermes_runtime
 
         try:
-            answer = hermes_runtime.run(payload, check)
+            answer = (
+                hermes_runtime.run(payload, check, rapid=True)
+                if config["runtime"] == "rapid-mlx"
+                else hermes_runtime.run(payload, check)
+            )
         except hermes_runtime.RuntimeIssue as e:
             raise Problem(str(e)) from None
     else:
@@ -326,13 +334,23 @@ def analyze(db, config, group, check, report):
         check()
         summary = "\n".join(p[0] for p in parts)
         links = [link for _, items in parts for link in items][:6]
+        if config.get("_benchmark"):
+            saved += 1
+            continue
         lib.save(
             db,
             ref,
             summary,
             links,
-            model="llama.cpp · " + config["model"],
+            model=(
+                "Rapid-MLX · "
+                if config.get("runtime") == "rapid-mlx"
+                else "llama.cpp · "
+            )
+            + config["model"],
             replace=config.get("replace", False),
         )
+        if "_answers" in config:
+            config["_answers"][ref] = (summary, links)
         saved += 1
     return saved

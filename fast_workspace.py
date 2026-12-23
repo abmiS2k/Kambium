@@ -24,11 +24,17 @@ def screen(w):
     config = job.read(w.root, job.CONFIG)
     box.addWidget(
         label(
-            "Hermes Desktop verwaltet die lokalen Modelle und lädt das ausgewählte Modell bei Bedarf."
+            "Bei Rapid-MLX zuerst das Modell im Hermes-Plugin mit «Use» aktivieren. Kambium prüft den lokalen Server und verwendet den zugehörigen Hermes-Schlüssel aus dem Profil."
         )
     )
+    runtime = Picker()
+    runtime.addItem("Hermes · llama.cpp", "hermes")
+    runtime.addItem("Hermes · Rapid-MLX", "rapid-mlx")
+    if config.get("runtime") == "rapid-mlx":
+        runtime.setCurrentIndex(1)
+    box.addLayout(Fields(Field("Laufzeit", runtime)))
     model = Picker()
-    if config.get("runtime") != "hermes":
+    if config.get("runtime") not in ("hermes", "rapid-mlx"):
         config = {}
     if config.get("model"):
         model.addItem(config["model"])
@@ -38,20 +44,26 @@ def screen(w):
     if config.get("light"):
         light.addItem(config["light"])
         light.setCurrentIndex(1)
-    box.addLayout(
-        Fields(
-            Field(
-                "Kurze Textseiten · optional",
-                light,
-                "Für einfache Seiten kannst du ein schnelleres Modell wählen. Normen, Bilder und komplexe Seiten bleiben beim Hauptmodell.",
-            )
-        )
+    light_field = Field(
+        "Kurze Textseiten · optional",
+        light,
+        "Normen, Bilder und komplexe Seiten bleiben beim Hauptmodell.",
     )
+    box.addLayout(Fields(light_field))
+    again = option("Zweitmodell auch bei «Alle» und «Unvollständig» einsetzen")
+    again.setChecked(bool(config.get("light_reanalysis")))
+    box.addWidget(again)
 
     def selection():
-        route = dict(runtime="hermes")
-        if light.currentIndex() > 0 and light.currentText() != model.currentText():
+        route = dict(runtime=runtime.currentData())
+        if (
+            runtime.currentIndex() == 0
+            and light.currentIndex() > 0
+            and light.currentText() != model.currentText()
+        ):
             route["light"] = light.currentText()
+            if again.isChecked():
+                route["light_reanalysis"] = True
         return dict(**route, model=model.currentText(), vision=vision.isChecked())
 
     pool = ThreadPoolExecutor(max_workers=1)
@@ -59,7 +71,9 @@ def screen(w):
 
     def scan():
         nonlocal pending
-        pending = pool.submit(job.engine.discover, None)
+        pending = pool.submit(
+            job.engine.discover, "rapid-mlx" if runtime.currentIndex() else None
+        )
         message.setText("Modelle werden gesucht …")
         scan_btn.setEnabled(False)
         refresh()
@@ -114,6 +128,38 @@ def screen(w):
         )
     )
 
+    from local_benchmark import results
+
+    def compare():
+        try:
+            if selection() != job.read(w.root, job.CONFIG):
+                raise ValueError("Bitte zuerst die Modellwahl speichern.")
+            job.command(w.root, "benchmark")
+            refresh()
+        except (ValueError, OSError) as exc:
+            message.setText(str(exc))
+
+    trial = btn("Hauptmodell vergleichen · bis zu 3 Seiten", compare, style="action")
+    box.addWidget(trial)
+    box.addWidget(
+        named(
+            label(
+                "Gleiche Stichprobe ohne Änderung der Entwürfe. Für die zweite Messung Laufzeit wechseln, speichern und nochmals testen."
+            ),
+            "muted",
+        )
+    )
+    scores = label("")
+    box.addWidget(scores)
+
+    def switch():
+        model.clear()
+        light.setCurrentIndex(0)
+        vision.setChecked(False)
+        scan()
+
+    runtime.currentIndexChanged.connect(switch)
+
     def refresh():
         nonlocal pending
         if pending and pending.done():
@@ -145,11 +191,22 @@ def screen(w):
         s = job.status(w.root)
         phase = s["phase"]
         busy = phase in job.ACTIVE
-        for control in (scan_btn, model, light, vision, apply):
+        light_field.setVisible(runtime.currentIndex() == 0)
+        again.setVisible(not runtime.currentIndex() and light.currentIndex() > 0)
+        scores.setText(results(w.root))
+        scores.setVisible(bool(scores.text()))
+        trial.setEnabled(
+            not busy and pending is None and selection() == job.read(w.root, job.CONFIG)
+        )
+        for control in (runtime, scan_btn, model, light, vision, apply, again):
             control.setEnabled(not busy and pending is None)
         apply.setEnabled(not busy and pending is None and bool(model.currentText()))
         off.setVisible(s["configured"])
-        if busy:
+        if s.get("benchmark") and not busy and s.get("error"):
+            message.setText(s["error"])
+        elif s.get("benchmark") and busy:
+            message.setText(f"Vergleich läuft · {s.get('attempted', 0)} Seiten geprüft")
+        elif busy:
             message.setText("Auftrag läuft. Zum Pausieren den Reiter Analyse öffnen.")
 
     timer = QTimer(dlg)

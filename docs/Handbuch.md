@@ -96,7 +96,7 @@ Unter **Analyse → Hermes · Schnellanalyse** zuerst die Seitengruppe wählen. 
 | Unvollständig oder Modell unbekannt | `incomplete` | Etwa fehlende Antwort, reine Grafikanalyse oder unbekannte Herkunft |
 | Alle erneut analysieren | `all` | Gesamte Bibliothek inklusive bisher unbearbeiteter Seiten |
 
-Bei Neuanalysen verwendet Kambium das Hauptmodell ohne Zweitmodell und ohne Wiederverwendung alter Antworten. Erst eine erfolgreich gespeicherte Antwort ersetzt den bisherigen Entwurf und dessen ausgehende Querverweise. **Fortsetzen** verwendet die restliche Auswahl desselben Auftrags. Bei einem neuen Auftrag mit `all` oder `current` können dieselben Seiten wieder ausgewählt werden.
+Bei Neuanalysen verwendet Kambium standardmässig das Hauptmodell. Für «Alle» und «Unvollständig» kannst du mit llama.cpp ein Zweitmodell für kurze, einfache Textseiten zulassen. Bei identischen Seiten desselben PDFs mit gleichem Modell und Vergleichskontext kann Kambium eine frische Antwort desselben Laufs übernehmen. Ältere Antworten verwendet es dafür nie. Erst eine erfolgreich gespeicherte Antwort ersetzt den bisherigen Entwurf und dessen ausgehende Querverweise. **Fortsetzen** verwendet die restliche Auswahl desselben Auftrags. Bei einem neuen Auftrag mit `all` oder `current` können dieselben Seiten wieder ausgewählt werden.
 
 **Laufdetails** zeigt die aktuelle Verteilung nach Modell und die letzten 30 Tages- und Modelleinträge. Die Tageszahlen zählen gespeicherte Ergebnisse einschliesslich erneuter Auswertung und Wiederverwendung. Ältere Ergebnisse ohne gespeicherten Zeitpunkt bleiben undatiert. Die Einstufung ist keine fachliche Qualitätsprüfung.
 
@@ -258,6 +258,12 @@ Beim Import sucht Kambium auch auf Seiten mit digitalem Text nach Beschriftungen
 **Einzelbilder** – Ziehe PNG- oder JPEG-Dateien in die Bibliothek oder wähle sie unter **Importieren → PDFs oder Bilder importieren**. Jedes Einzelbild bis 40 Megapixel wird als eigene lokale PDF-Seite gespeichert. Die Quelldatei bleibt unverändert. Auch bei einer gemischten Auswahl gilt «Verknüpfen» nur für PDFs. Der rekursive Ordnerimport berücksichtigt weiterhin ausschliesslich PDFs.
 
 **Bildbeschreibungen** – Für eine inhaltliche Auswertung wähle in den Einstellungen ein lokales Modell mit Bildunterstützung. Aktiviere beim Import oder bei der Grafik-OCR die zusätzliche Bildbeschreibung. Nach der Texterkennung erhält das Modell die gerenderten Seiten mit erkannten Abbildungen. Nutze nur vertrauenswürdige lokale Server ohne externe Weiterleitung. Diese Option gilt für den aktuellen Auftrag. Automatische Quellenprüfungen starten keine KI. Die Beschreibungen sind als KI-Entwürfe durchsuchbar. Die Originalseite bleibt massgebend. Ein reines Textmodell wie das hier eingebundene Apple-Systemmodell kann keine Bilder beschreiben.
+
+### Rapid-MLX über Hermes
+
+Aktiviere im Hermes-Plugin Rapid-MLX das gewünschte MLX-Modell mit **Use** und lass den lokalen Server laufen. Wähle in Kambium unter **Einstellungen → Hermes → Modell wählen** die Laufzeit **Hermes · Rapid-MLX**. Kambium erkennt das aktive Modell und liest den lokalen Schlüssel aus dem Hermes-Profil. Aktiviere Seitenbilder nur bei einem bildfähigen Modell und speichere die Auswahl. Beim Wechsel der Laufzeit musst du die Bildoption neu setzen.
+
+Mit **Hauptmodell vergleichen** misst du bis zu drei feste Seiten der Bibliothek ohne Änderungen an Entwürfen und Verknüpfungen. Wiederhole den Test mit der anderen Laufzeit und derselben Bildoption. Die Messung schliesst die Indexvorbereitung aus. Einzelne Seiten können stark vom Bibliotheksdurchschnitt abweichen.
 
 ### Schnellanalyse mit llama.cpp
 
