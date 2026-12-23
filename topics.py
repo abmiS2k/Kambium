@@ -29,6 +29,7 @@ THEMES = {
     "Kompetenzentwicklung": "kompetenzentwicklung selbstkompetenz standortbestimmung",
 }
 INSTRUCTION = (
+    " Nenne bis zu fünf zentrale Fachbegriffe wörtlich aus dem Quelltext auf einer Zeile «Fachbegriffe: Begriff, Begriff». Keine Namen, Autoren oder Personen."
     " Übernimm nur ausdrücklich sichtbare Gleichungen als eigene Zeilen vor dem Thema mit dem Präfix «Formel: » und einem Gleichheitszeichen. Nutze * für Multiplikation und / für Division. Keine Formeln erfinden. "
     " Verwende Klartext ohne Markdown. Gib nie nur ein Thema aus. Ergänze nach der Inhaltsangabe genau eine letzte Zeile «Thema: …» mit dem "
     "treffendsten dieser Begriffe oder «Thema: -» bei unklarem Schwerpunkt. "

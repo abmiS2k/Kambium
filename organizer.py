@@ -8,16 +8,17 @@ from PySide6.QtWidgets import (
     QListWidgetItem,
 )
 
+import categories
 from dialogs import Notice, confirm_removal, edit_value
 from imports import synchronize
 from kambium_ui import (
     Field,
     Fields,
     Picker,
+    Stepper,
     actions,
     btn,
     label,
-    number_input,
     option,
     panel,
     records,
@@ -47,6 +48,11 @@ def options(parent, selection):
     layout.addLayout(
         Fields(Field("Ziel in Kambium", targets, "Unterordner werden übernommen."))
     )
+    category = Picker()
+    category.addItem("Automatisch nach Dateiname", None)
+    for key, title in categories.choices(parent.db).items():
+        category.addItem(title, key)
+    layout.addLayout(Fields(Field("Kategorie für neue Dateien", category)))
     mode = Picker()
     mode.addItems(["Lokale Kopie in Kambium", "Am Originalort belassen und verknüpfen"])
     layout.addLayout(
@@ -83,6 +89,12 @@ def options(parent, selection):
             "select * from sources where path=?", (str(selection.resolve()),)
         ).fetchone()
         if saved:
+            assigned = parent.db.execute(
+                "select category from source_category where path=?",
+                (str(selection.resolve()),),
+            ).fetchone()
+            if assigned:
+                category.setCurrentIndex(max(0, category.findData(assigned[0])))
             targets.setCurrentIndex(max(0, targets.findData(saved["folder"])))
             mode.setCurrentIndex(int(not saved["keep"]))
             watch.setChecked(bool(saved["enabled"]))
@@ -92,31 +104,19 @@ def options(parent, selection):
             "Beschriftungen in Bildern und Grafiken werden automatisch lokal per OCR erfasst."
         )
     )
-    visual = option("Abbildungen zusätzlich mit lokalem Bildmodell beschreiben")
-    layout.addWidget(visual)
-    if parent.local_provider == "Apple Intelligence":
-        visual.setEnabled(False)
-        layout.addWidget(
-            label(
-                "Für Bildbeschreibungen unter Einstellungen ein lokales Bildmodell wählen. Apple Intelligence unterstützt hier nur Text."
-            )
+    layout.addWidget(
+        label(
+            "Für Bildbeschreibungen nach dem Import unter Analyse ein Bildmodell verwenden."
         )
-    detail = label(
-        f"{parent.local_provider} · {parent.local_model} · Verarbeitet Seitenbilder für diesen Import. Nur vertrauenswürdige lokale Server ohne Weiterleitung verwenden."
     )
-    detail.hide()
-    visual.toggled.connect(detail.setVisible)
-    layout.addWidget(detail)
     actions(dialog, layout, "Importieren")
     if dialog.exec():
         return dict(
+            category=category.currentData(),
             folder=targets.currentData(),
             keep=mode.currentIndex() == 0,
             watch=watch.isChecked(),
             workers=speed.currentData(),
-            vision=(parent.local_provider, parent.local_model)
-            if visual.isChecked()
-            else None,
         )
 
 
@@ -181,13 +181,14 @@ class Organizer:
             item.setData(Qt.UserRole, row["path"])
             item.setCheckState(Qt.Checked if row["enabled"] else Qt.Unchecked)
             items.addItem(item)
-        minutes = number_input("Prüfintervall")
+        interval = Stepper("Prüfintervall")
+        minutes = interval.input
         minutes.setRange(0, 1440)
         minutes.setSuffix(" Minuten")
         minutes.setSpecialValueText("Nur manuell")
         minutes.setValue(self.db.execute("select minutes from settings").fetchone()[0])
         layout.addLayout(
-            Fields(Field("Prüfintervall für alle aktiven Quellen", minutes))
+            Fields(Field("Prüfintervall für alle aktiven Quellen", interval))
         )
         remove = btn(
             "Ausgewählte Quelle vergessen · Dokumente behalten", style="action"

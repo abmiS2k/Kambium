@@ -29,6 +29,7 @@ class Network:
         self.w = w
         self.db = w.db
         self.view, box, head = page("Wissensnetz")
+        head.addWidget(btn("Analyse", lambda: w.navigate(2), "chevron-left"))
         self.refresh = btn("Netz aktualisieren", self.start)
         head.addWidget(btn("Werte prüfen", lambda: review(w)))
         head.addWidget(self.refresh)

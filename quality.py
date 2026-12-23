@@ -286,7 +286,7 @@ def transcribe(root, key, number, model, notify, provider="Ollama"):
             db.execute(
                 """update review set draft=?,kind=?,checked=0
                   where doc=? and number=?""",
-                (draft, "Handschrift · " + provider, key, number),
+                (draft, "Handschrift · " + str(provider), key, number),
             )
         return "Vorschlag mit dem Original vergleichen"
     finally:

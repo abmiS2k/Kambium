@@ -27,7 +27,7 @@ class Home:
         self.fmt = fmt
         box = flow.card()
         row = QHBoxLayout()
-        row.addWidget(named(label("Schnellanalyse"), "subTitle"), 1)
+        row.addWidget(named(label("Hermes · Schnellanalyse"), "subTitle"), 1)
         self.settings = btn("Modell ändern", self.configure, "settings-2")
         row.addWidget(self.settings)
         box.addLayout(row)
@@ -70,6 +70,14 @@ class Home:
         self.error.hide()
         box.addWidget(self.metrics)
         box.addWidget(self.error)
+        self.chat_card = task(
+            flow.box,
+            "cloud",
+            "ChatGPT",
+            "Bibliothek über dein ChatGPT-Konto analysieren. Vor der Übertragung wählst du Modell und Umfang der Freigabe.",
+            "Analyse planen",
+            lambda: flow.library_analysis(True),
+        )
         self.network_card = task(
             flow.box,
             "book-open",
@@ -82,7 +90,7 @@ class Home:
             flow.box,
             "file-search",
             "Eigener Auftrag",
-            "Seite, PDF oder Bibliothek auswählen. OCR, Handschrift, Formeln, Seitenprüfung, lokale oder Cloud-Analyse kombinieren.",
+            "Seite, PDF oder Bibliothek neu analysieren. Wähle «Vorhandene Analysen ersetzen» oder ergänze OCR und Handschrift.",
             "Auftrag planen",
             flow.custom,
         )
@@ -118,13 +126,13 @@ class Home:
         n = self.fmt
         remaining = c["remaining"]
         self.library.setText(
-            f"{n(c['done'])} von {n(c['pages'])} Seiten mit Hermes-Entwurf   ·   {n(remaining)} offen   ·   {n(c['links'])} Querverweise"
+            f"{n(c['done'])} von {n(c['pages'])} Seiten analysiert   ·   {n(remaining)} offen   ·   {n(c['links'])} Querverweise"
         )
         self.coverage.setRange(0, max(c["pages"], 1))
         self.coverage.setValue(c["done"])
-        self.coverage.setAccessibleName("Bibliothek mit Hermes-Entwurf")
-        self.results.setVisible(bool(c["done"]))
-        ready = bool(allowed and cfg.get("model"))
+        self.coverage.setAccessibleName("Analysierte Seiten")
+        self.results.setVisible(bool(c["hermes_done"]))
+        ready = bool(allowed and cfg.get("model") and cfg.get("runtime") == "hermes")
         self.settings.setVisible(ready and not active and bool(remaining))
         self.model.setVisible(ready)
         self.model.setText(
@@ -192,7 +200,7 @@ class Home:
                 )
         elif not remaining and not resume:
             action, title = "network", "Zum Wissensnetz"
-            hint = "Alle Seiten haben einen Hermes-Entwurf. Prüfe die Verknüpfungen und vergleiche die Quellen."
+            hint = "Alle Seiten sind analysiert. Prüfe die Verknüpfungen und vergleiche die Quellen."
         elif not allowed:
             action, title = "access", "Hermes einrichten"
             hint = "Gib zuerst die Bibliothek für Hermes frei. Anschliessend wählst du das lokale Modell."
@@ -214,6 +222,7 @@ class Home:
             hint = "Das Wissensnetz wird gerade aktualisiert."
         self.network_card.setVisible(action != "network")
         self.custom_card.setVisible(not active)
+        self.chat_card.setVisible(not active)
         self.limit.setVisible(action == "start")
         self.primary.setEnabled(not pending)
         self.primary.setText(title)

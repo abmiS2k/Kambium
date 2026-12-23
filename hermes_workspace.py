@@ -61,16 +61,24 @@ def setup(w):
     box.addWidget(state)
     toggle = btn("", change, style="action")
     box.addWidget(toggle)
-    buttons = []
+    from fast_workspace import screen
+
+    box.addWidget(named(label("02   Lokales Modell"), "subtitle"))
+    configure = btn("Modell wählen", lambda: screen(w), style="action")
+    box.addWidget(configure)
+    buttons = [configure]
+    box.addWidget(
+        named(label("Optional · Aufträge aus dem Hermes-Chat starten"), "muted")
+    )
     for title, detail, action, value in [
         (
-            "02   Hermes verbinden",
+            "03   Hermes verbinden",
             "Kambium zuerst in Programme installieren. Befehl im Terminal ausführen und alle acht Werkzeuge auswählen. Bei bestehender Verbindung im Terminal «hermes mcp configure kambium» ausführen und batch aktivieren.",
             "Terminalbefehl kopieren",
             command,
         ),
         (
-            "03   Skill erstellen oder aktualisieren",
+            "04   Skill erstellen oder aktualisieren",
             "Hermes neu starten, Auftrag im Chat einfügen und das Anlegen des Skills bestätigen. Danach in einem neuen Chat testen.\n/kambium-bibliothek Analysiere die nächsten 3 offenen Seiten",
             "Auftrag für Hermes kopieren",
             PROMPT,
@@ -179,7 +187,7 @@ def results(w, current=False):
             summary.setText(
                 "Keine Treffer."
                 if q
-                else "Noch keine Hermes-Entwürfe. Unter Einstellungen → Hermes-Zugriff einrichten."
+                else "Noch keine Hermes-Entwürfe. Unter Einstellungen → Hermes einrichten."
             )
             links.hide()
             follow.hide()

@@ -53,6 +53,7 @@ def import_batch(
     workers=None,
     metrics=None,
     vision=None,
+    category=None,
 ):
     start = monotonic()
     workers = worker_count() if workers is None else max(1, min(workers, 12))
@@ -100,6 +101,12 @@ def import_batch(
                         "insert or replace into sources values(?,?,?,?,?)",
                         (str(base), target, int(keep), int(watch), int(directory)),
                     )
+                    db.execute("delete from source_category where path=?", (str(base),))
+                    if category is not None:
+                        db.execute(
+                            "insert into source_category values(?,?)",
+                            (str(base), category),
+                        )
             files = discover(base, library, progress, blocked) if directory else [base]
             for path in files:
                 label = str(path.relative_to(base.parent)) if directory else path.name

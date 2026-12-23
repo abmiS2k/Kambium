@@ -75,9 +75,9 @@ class ManagerTests(unittest.TestCase):
         m = self.m
         m.tree.setCurrentItem(m.nodes["Bau"])
         self.assertEqual(m.visible, {"a", "b"})
-        m.kind.setCurrentIndex(2)
+        m.kind.setCurrentItem(m.kind.topLevelItem(2))
         self.assertEqual(m.visible, {"b"})
-        m.kind.setCurrentIndex(0)
+        m.kind.setCurrentItem(m.kind.topLevelItem(0))
         m.query.setText("boden /A/X")
         self.assertEqual(m.visible, {"a"})
         m.select_all()
