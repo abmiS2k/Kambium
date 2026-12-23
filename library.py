@@ -8,6 +8,7 @@ import zipfile
 from pathlib import Path
 from time import monotonic
 
+import categories
 import formulas
 import pdf_backend as pdf
 from quality import inspect_page, install, record
@@ -35,6 +36,7 @@ def connect(root):
     if version == 2:
         install(db)
         install_terms(db)
+        categories.install(db)
         formulas.install(db)
         return db
     if version == 1:
@@ -48,6 +50,7 @@ def connect(root):
         migrate(db)
         install(db)
         install_terms(db)
+        categories.install(db)
         formulas.install(db)
         return db
     db.execute("pragma journal_mode=WAL")
@@ -57,6 +60,7 @@ def connect(root):
  PRAGMA user_version=1;
  """)
     migrate(db)
+    categories.install(db)
     install(db)
     install_terms(db)
     formulas.install(db)
@@ -151,6 +155,14 @@ def ingest(
                         "insert into placement values(?,?,?)",
                         (key, target, prior["manual"] if prior else 0),
                     )
+                    previous_type = db.execute(
+                        "select category from classification where doc=?", (previous,)
+                    ).fetchone()
+                    source_type = db.execute(
+                        "select category from source_category where path=?", (source,)
+                    ).fetchone()
+                    if selected_type := previous_type or source_type:
+                        categories.assign(db, [key], selected_type[0])
                     for i in range(1, len(doc) + 1):
                         notify(f"{path.name} · Seite {i} / {len(doc)}")
                         if plan and plan.total:

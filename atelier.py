@@ -107,12 +107,43 @@ def guide(w, first=False):
         w.navigate(1)
 
 
+def edit_category(w, rename):
+    import categories
+    from dialogs import Notice, edit_value
+
+    key = None
+    name = ""
+    if rename:
+        names = categories.choices(w.db)
+        name, ok = edit_value(
+            w, "Kategorie umbenennen", "Kategorie", choices=list(names.values())
+        )
+        if not ok:
+            return
+        key = next(k for k, v in names.items() if v == name)
+    name, ok = edit_value(
+        w,
+        "Kategorie umbenennen" if rename else "Neue Kategorie",
+        "Die Normenpriorität bleibt erhalten." if key == 2 else "Name",
+        name,
+    )
+    if ok:
+        try:
+            categories.change(w.db, name, key)
+        except ValueError as exc:
+            Notice.warning(w, "Kategorie", str(exc))
+        else:
+            w.refresh_library()
+
+
 def library_page(w):
     view, layout, head = page("Bibliothek")
     head.addWidget(
         menu_button(
-            "Ordner",
+            "Gliederung",
             [
+                ("Neue Kategorie …", lambda: edit_category(w, False)),
+                ("Kategorie umbenennen …", lambda: edit_category(w, True)),
                 ("Modulübersicht auswählen …", lambda: choose_guide(w)),
                 ("Kursmodule vorschlagen …", w.course_folders),
                 ("Neuer Ordner …", lambda: w.folder_action("new")),
@@ -244,6 +275,7 @@ class Workspace:
         self.abbreviations = Directory(self, short=True)
         self.stack.addWidget(self.abbreviations.view)
         from knowledge_ui import Network
+
         self.network = Network(self)
         self.stack.addWidget(self.network.view)
         self.manager = None

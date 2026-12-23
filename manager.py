@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
     QTreeWidgetItem,
 )
 
+import categories
 from brand import symbol
 from dialogs import confirm_removal, edit_value
 from kambium_ui import (
@@ -30,7 +31,6 @@ from kambium_ui import (
     option,
     panel,
     search_input,
-    segments,
     split_view,
 )
 from structure import folders, under
@@ -61,8 +61,8 @@ def catalog(db):
     paths = defaultdict(list)
     for path, key in db.execute("select path,doc from originals order by path"):
         paths[key].append(path)
-    for key, name, standard, total, folder in db.execute(
-        "select id,name,standard,total,coalesce(folder,'') from documents left join placement on doc=id"
+    for key, name, category, total, folder in db.execute(
+        "select d.id,d.name,c.name,d.total,coalesce(folder,'') from documents d join classification k on k.doc=d.id join categories c on c.id=k.category left join placement p on p.doc=d.id"
     ):
         sources = set()
         for path in paths[key]:
@@ -74,7 +74,7 @@ def catalog(db):
             folder or "Oberste Ebene",
             names or "Ohne Quelle",
             total,
-            "Norm" if standard else "Unterlage",
+            category,
         )
         yield Document(
             key,
@@ -87,7 +87,7 @@ def catalog(db):
 
 
 class Documents(QAbstractTableModel):
-    titles = ("PDF", "Ordner", "Quelle", "Seiten", "Typ")
+    titles = ("PDF", "Ordner", "Quelle", "Seiten", "Kategorie")
 
     def __init__(self, parent):
         super().__init__(parent)
@@ -175,11 +175,12 @@ class Manager:
             self.source.addItem("Ohne Quelle", "missing")
         self.filters.addWidget(self.source, 2)
         self.kind = Picker()
-        self.kind.addItem("Alle Typen")
-        self.kind.addItem("Unterlagen", "Unterlage")
-        self.kind.addItem("Normen", "Norm")
-        self.type_options = segments(self.kind)
-        self.filters.addWidget(self.type_options)
+        self.kind.addItem("Alle Kategorien")
+        for name in categories.choices(self.db).values():
+            self.kind.addItem(name, name)
+        self.kind.setMinimumContentsLength(14)
+        self.kind.setSizeAdjustPolicy(Picker.AdjustToMinimumContentsLengthWithIcon)
+        self.filters.addWidget(self.kind, 2)
         self.only = option("Nur Auswahl")
         self.filters.addWidget(self.only)
 
@@ -270,7 +271,7 @@ class Manager:
         self.status = label("")
         line.addWidget(self.status, 1)
         if embedded:
-            self.type_button = button(line, "Typ ändern", self.switch_type)
+            self.type_button = button(line, "Kategorie ändern", self.switch_type)
             self.open_button = button(
                 line,
                 "Öffnen",
@@ -300,7 +301,7 @@ class Manager:
 
     def refresh(self):
         only = self.only.isChecked()
-        for w in (self.tree, self.query, self.kind, self.type_options, self.source):
+        for w in (self.tree, self.query, self.kind, self.source):
             w.setEnabled(not only)
         folder = self.tree.currentItem().data(0, Qt.UserRole)
         src = self.source.currentData()
@@ -343,7 +344,7 @@ class Manager:
         for b in (self.move, self.remove, self.clear):
             b.setEnabled(bool(count))
         if self.owner:
-            self.type_button.setEnabled(count == 1)
+            self.type_button.setEnabled(bool(count))
             self.open_button.setEnabled(count == 1)
         self.all.setEnabled(len(self.visible) > self.marked_here)
 
@@ -404,11 +405,21 @@ class Manager:
             self.finish(None)
 
     def switch_type(self):
-        if len(self.model.selected) == 1:
+        if not self.model.selected:
+            return
+        names = categories.choices(self.db)
+        name, ok = edit_value(
+            self.owner,
+            "Kategorie ändern",
+            self.detail + " · auch ausgeblendete Auswahl",
+            choices=list(names.values()),
+        )
+        if ok:
             with self.db:
-                self.db.execute(
-                    "update documents set standard=1-standard where id=?",
-                    (next(iter(self.model.selected)),),
+                categories.assign(
+                    self.db,
+                    self.model.selected,
+                    next(k for k, v in names.items() if v == name),
                 )
             self.owner.reload()
 
