@@ -1,7 +1,8 @@
-Kambium 0.24.0 für Apple Silicon ab macOS 15
+Kambium 0.25.0 für Apple Silicon ab macOS 15
 
-- Starte die Bibliotheksanalyse direkt in Hermes. Unter **Einstellungen → Hermes-Zugriff** findest du die Freigabe, den Terminalbefehl und den Auftrag zur Skill-Erstellung. Ein Gateway-Schlüssel entfällt für diese Verbindung.
-- Hermes kann OCR-Texte durchsuchen und mit einem bildfähigen Modell Originalseiten untersuchen. Die Modellwahl in Hermes bestimmt, ob Inhalte an einen Cloud-Anbieter gelangen.
-- **Analyse → Hermes-Ergebnisse** zeigt gespeicherte Entwürfe, offene Seiten und Verknüpfungen mit Zitaten aus beiden PDFs. Nach einem Unterbruch kannst du die offenen Seiten erneut anfordern.
+- Schnellanalyse über den lokalen llama.cpp-Server. Bis zu drei Seiten aus einem PDF teilen sich eine Anfrage. Erkannte Bildseiten werden bei aktivierter Bildübergabe einzeln verarbeitet.
+- Lokaler Index vergleichbarer Seiten mit macOS-Sprachvektoren und Fachbegriffen. Entwürfe und belegte Querverweise bleiben in Hermes-Ergebnisse verfügbar.
+- Laufzeit, Aufrufe und vom Server gemeldete Token pro Durchlauf. Pausieren und Fortsetzen auch über Hermes.
+- Bestehende Verbindung mit `hermes mcp configure kambium` um das Werkzeug `batch` ergänzen und den Skill über den kopierbaren Auftrag unter Hermes-Zugriff aktualisieren. Zur Einrichtung unter Einstellungen → Schnellanalyse das lokale Modell auswählen und speichern.
 
 **Installation** – Beende laufende Aufträge und Kambium, öffne Kambium.dmg und ersetze die App unter Programme. Die Bibliothek bleibt erhalten. Diese Version ist nicht von Apple notarisiert.

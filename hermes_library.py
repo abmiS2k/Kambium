@@ -146,7 +146,7 @@ def quote(body, s):
     return cleaned
 
 
-def save(db, ref, summary, links):
+def save(db, ref, summary, links, *, model=MODEL):
     """One atomic draft per page. Never overwrite existing notes or reviewed text."""
     body, topic = split_topic(plain_notes(summary))
     if len(body) < 10:
@@ -183,7 +183,7 @@ def save(db, ref, summary, links):
         if not row["notes"] and not old:
             db.execute(
                 "update pages set notes=?,model=? where rowid=?",
-                (body, MODEL, row["pid"]),
+                (body, model, row["pid"]),
             )
             index_page(db, *key, row["body"], body)
             if topic:

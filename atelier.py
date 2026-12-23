@@ -178,6 +178,16 @@ def action_page(w, settings=False):
             "Einrichten",
             lambda: setup(w),
         )
+        from fast_workspace import screen
+
+        task(
+            layout,
+            "library",
+            "Schnellanalyse",
+            "Seiten direkt mit llama.cpp verarbeiten und den Fortschritt verfolgen.",
+            "Einrichten",
+            lambda: screen(w),
+        )
         layout.addWidget(named(caption("Anwendung"), "subTitle"))
         task(
             layout,

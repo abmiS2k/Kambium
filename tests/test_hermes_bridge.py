@@ -120,7 +120,7 @@ class LibrarySkill(unittest.TestCase):
         out = io.BytesIO()
         serve(self.root, stdin, out)
         data = [json.loads(line)["result"] for line in out.getvalue().splitlines()]
-        self.assertEqual(len(data[1]["tools"]), 7)
+        self.assertEqual(len(data[1]["tools"]), 8)
         self.assertTrue(data[-1]["isError"])
 
     def test_ui(self):
