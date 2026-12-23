@@ -91,3 +91,43 @@ class Pipeline(unittest.TestCase):
         self.assertEqual(pipe.edge(page, "PDF", "Holz " * 50), 960)
         self.assertEqual(pipe.edge(page, "OCR", "Holz " * 50), 1900)
         self.assertEqual(pipe.edge(page, "PDF", "Zeichnung " * 50), 1900)
+
+    def test_visual_focus(self):
+        import io
+
+        from PIL import Image
+
+        page = SimpleNamespace(
+            visual=True,
+            marks=lambda: [],
+            graphics=([(0.05, 160)], True),
+            nested_art=False,
+            art_bounds=[(0.2, 0.2, 0.5, 0.5)],
+            width=800,
+            height=1000,
+            render=lambda scale: Image.new("RGB", (800, 1000)),
+            png=lambda size: size,
+        )
+        text = "Fachwissen " * 30
+        img = pipe.illustration(page, "PDF", text, True)
+        with Image.open(io.BytesIO(img)) as crop:
+            self.assertLess(crop.height, 500)
+            self.assertGreater(crop.height, 300)
+        page.art_bounds = [(0.05, 0.02, 0.15, 0.08)]
+        self.assertIsNone(pipe.illustration(page, "PDF", text, True))
+        self.assertEqual(pipe.illustration(page, "OCR", text, True), 1900)
+        page.marks = lambda: ["Ink"]
+        self.assertEqual(pipe.illustration(page, "PDF", text, True), 1900)
+
+    def test_shared_margins(self):
+        import fast_analysis
+
+        header = "Weiterbildung Produktion und Planung"
+        footer = "Lehrmittel nur für den Unterricht"
+        prompts = [
+            dict(id=n, text=f"{header}\nHolz\nLänge {n} mm\n{footer}") for n in range(3)
+        ]
+        wire = fast_analysis.compact_pages(prompts)
+        self.assertEqual(str(wire).count(header), 1)
+        self.assertEqual(str(wire).count(footer), 1)
+        self.assertTrue(all(f"Länge {n} mm" in p["text"] for n, p in enumerate(wire)))
