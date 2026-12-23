@@ -149,6 +149,7 @@ class SingleWindow(unittest.TestCase):
         folder.submit()
         self.assertEqual(folder.paths, [str(self.root.resolve())])
 
+    @patch("sys.platform", "linux")
     def test_menu_opens_embedded_form(self):
         w = self.w
         button = next(

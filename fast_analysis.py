@@ -326,6 +326,13 @@ def analyze(db, config, group, check, report):
         check()
         summary = "\n".join(p[0] for p in parts)
         links = [link for _, items in parts for link in items][:6]
-        lib.save(db, ref, summary, links, model="llama.cpp · " + config["model"])
+        lib.save(
+            db,
+            ref,
+            summary,
+            links,
+            model="llama.cpp · " + config["model"],
+            replace=config.get("replace", False),
+        )
         saved += 1
     return saved

@@ -1,9 +1,16 @@
 """Form building blocks. Layouts propagate height directly to the scrolling page."""
 
-from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QLineEdit, QSpinBox, QVBoxLayout
+from PySide6.QtWidgets import (
+    QGridLayout,
+    QHBoxLayout,
+    QLineEdit,
+    QSpinBox,
+    QVBoxLayout,
+    QWidget,
+)
 
 from .controls import number_input, text_input
-from .primitives import label, named
+from .primitives import btn, label, named
 from .theme import DEFAULT
 
 
@@ -80,3 +87,33 @@ class Steps(QHBoxLayout):
                 item.style().polish(item)
                 item.updateGeometry()
                 item.update()
+
+
+class Stepper(QWidget):
+    """Keyboard-editable number with accessible Kambium step buttons."""
+
+    def __init__(self, title):
+        super().__init__()
+        self.input = number_input(title)
+        self.input.setButtonSymbols(QSpinBox.NoButtons)
+        self.setFocusProxy(self.input)
+        line = QHBoxLayout(self)
+        line.setContentsMargins(0, 0, 0, 0)
+        line.addWidget(self.input, 1)
+        self.buttons = []
+        for icon, text, fn in [
+            ("minus", "Verringern", self.input.stepDown),
+            ("plus", "Erhöhen", self.input.stepUp),
+        ]:
+            b = btn("", fn, icon, "action")
+            b.setAccessibleName(title + " · " + text)
+            b.setToolTip(text)
+            b.setAutoRepeat(True)
+            line.addWidget(b)
+            self.buttons.append(b)
+        self.input.valueChanged.connect(self.update_limits)
+        self.update_limits()
+
+    def update_limits(self):
+        self.buttons[0].setEnabled(self.input.value() > self.input.minimum())
+        self.buttons[1].setEnabled(self.input.value() < self.input.maximum())

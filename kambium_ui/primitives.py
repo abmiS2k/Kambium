@@ -78,10 +78,13 @@ def task(layout, ic, title, description, action, fn):
     line.addWidget(tile)
     text = QVBoxLayout()
     text.addWidget(named(QLabel(title), "subtitle"))
-    text.addWidget(named(label(description), "muted"))
+    frame.description = named(label(description), "muted")
+    text.addWidget(frame.description)
     line.addLayout(text, 1)
-    line.addWidget(btn(action, fn, style="action"))
+    frame.action = btn(action, fn, style="action")
+    line.addWidget(frame.action)
     layout.addWidget(frame)
+    return frame
 
 
 class ImagePane(QWidget):

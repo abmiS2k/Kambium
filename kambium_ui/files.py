@@ -212,5 +212,24 @@ class FilePage(Form):
 
 
 def files(parent, mode):
+    import sys
+
+    if sys.platform == "darwin" and mode in ("open", "folder"):
+        from PySide6.QtWidgets import QFileDialog
+
+        start = str(getattr(parent, "last_folder", None) or Path.home())
+        if mode == "folder":
+            folder = QFileDialog.getExistingDirectory(
+                parent, "Hauptordner auswählen", start
+            )
+            paths = [folder] if folder else []
+        else:
+            patterns = " ".join("*" + ext for ext in (".pdf", *IMAGE_SUFFIXES))
+            paths, _ = QFileDialog.getOpenFileNames(
+                parent, "PDFs oder Bilder auswählen", start, f"Unterlagen ({patterns})"
+            )
+        if paths:
+            parent.last_folder = Path(paths[0]).parent
+        return paths
     page = FilePage(parent, mode)
     return page.paths if page.exec() else []

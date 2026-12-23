@@ -17,7 +17,7 @@ from .controls import (
     surface,
     text_input,
 )
-from .fields import Field, Fields, Steps, port_input, secret_input
+from .fields import Field, Fields, Stepper, Steps, port_input, secret_input
 from .forms import Form, actions, panel
 from .primitives import ImagePane, PageImage, btn, caption, label, named, page, task
 from .rows import DocumentRow, FormulaRow
@@ -58,6 +58,7 @@ __all__ = [
     "Field",
     "Fields",
     "Steps",
+    "Stepper",
     "port_input",
     "secret_input",
     "Form",

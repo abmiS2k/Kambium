@@ -260,6 +260,7 @@ class Workbench(unittest.TestCase):
         self.assertTrue(w.read_analysis.isVisible())
         self.assertGreaterEqual(w.read_analysis.x() - w.source.geometry().right(), 12)
         w.navigate(2)
+        w.flow.custom()
         w.flow.choices.button(0).click()
         self.assertEqual(w.flow.summary[2].text(), "0")
         w.flow.choices.button(1).click()

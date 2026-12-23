@@ -22,12 +22,12 @@ def install(db):
     """)
 
 
-def refresh(root):
+def refresh(root, check=lambda: None):
     from library import connect
 
     with closing(connect(root)) as db:
-        Index(db, lambda _: None)
-        return rebuild(db)
+        Index(db, lambda _: check())
+        return rebuild(db, check)
 
 
 def describe(body, summary, formula, pairs):
@@ -62,7 +62,8 @@ def rebuild(db, check=lambda: None, progress=lambda _: None):
         rows = db.execute(
             """select p.rowid,p.doc,p.number,p.body,coalesce(h.summary,p.notes,''),p.method,g.digest,
         coalesce((select group_concat(formula,' | ') from equations where doc=p.doc and number=p.number),''),
-        coalesce((select group_concat(term||'|'||alias,'|') from term_pairs where doc=p.doc and number=p.number),'')
+        coalesce((select group_concat(term||'|'||alias,'|') from term_pairs where doc=p.doc and number=p.number),'') ||
+        coalesce((select group_concat('|'||term||'|'||alias,'|') from analysis_terms where doc=p.doc and number=p.number),'')
         from pages p left join hermes_drafts h on h.doc=p.doc and h.number=p.number
         left join graph_pages g on g.doc=p.doc and g.number=p.number
         where p.rowid>? order by p.rowid limit 96""",

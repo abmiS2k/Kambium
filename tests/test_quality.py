@@ -107,6 +107,7 @@ class Quality(unittest.TestCase):
         self.addCleanup(w.close)
         w.show()
         w.navigate(2)
+        w.flow.custom()
         return w.flow
 
     def test_graphics_only(self):

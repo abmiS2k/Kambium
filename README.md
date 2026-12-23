@@ -6,6 +6,10 @@ Kambium ist eine lokale PDF-Bibliothek für Unterrichtsunterlagen, Normen und ha
 
 [Design und Komponenten](docs/Komponenten.md) · [Entwicklung und Freigabe](CONTRIBUTING.md)
 
+## Neu in 0.30.0
+
+Die [Bibliothek](docs/Handbuch.md#bibliothek-verwalten) kombiniert frei benennbare Kategorien mit Kursordnern. Unter **Analyse** verarbeiten Hermes und ChatGPT standardmässig nur offene Seiten. Über **Eigener Auftrag** kannst du bestehende Analysen ersetzen. Unter **Analyse → Wissensnetz** findest du die Verknüpfungen. Die folgenden Versionshinweise beschreiben den jeweiligen damaligen Stand.
+
 ## Wer hat Kambium programmiert?
 
 Die Projektleitung gibt die Anforderungen, die Gestaltung und die Prioritäten vor und testet Kambium im Alltag. OpenAI Codex hat im Auftrag der Projektleitung die Anwendung programmiert, Tests geschrieben und Releases vorbereitet. Die [Pull Requests](https://github.com/abmiS2k/Kambium/pulls?q=is%3Apr+is%3Amerged) dokumentieren die Änderungen. Für die Offline-Suche ist kein OpenAI-Konto nötig.
@@ -20,7 +24,7 @@ Die [Schnellanalyse und das Wissensnetz](docs/Handbuch.md#wissensnetz-und-quelle
 
 ## Neu in 0.25.0
 
-Die [Schnellanalyse](docs/Handbuch.md#schnellanalyse-mit-llamacpp) verarbeitet offene Seiten in einem eigenen Prozess über llama.cpp. Hermes startet oder pausiert den Auftrag. Die lokale Vorauswahl nutzt verfügbare macOS-Sprachvektoren, Fachbegriffe und Synonyme. Unter **Einstellungen → Schnellanalyse** findest du den Testlauf und die Verbrauchsanzeige.
+Die [Schnellanalyse](docs/Handbuch.md#schnellanalyse-mit-llamacpp) verarbeitet offene Seiten in einem eigenen Prozess über llama.cpp. Hermes startet oder pausiert den Auftrag. Die lokale Vorauswahl nutzt verfügbare macOS-Sprachvektoren, Fachbegriffe und Synonyme. Unter **Analyse** findest du den Testlauf und die Verbrauchsanzeige.
 
 ## Neu in 0.24.0
 
@@ -66,7 +70,7 @@ Wenn Kambium sofort wieder schliesst, lade **Kambium.dmg** direkt herunter und e
 
 ## Neu in 0.18.0
 
-- Kambium liest Beschriftungen in eingebetteten Bildern auch auf PDF-Seiten mit digitalem Text. Für bestehende PDFs wähle **Analyse → Gesamte Bibliothek → Aufgaben wählen → Bilder und Grafiken lesen**. Einzelne PNG- und JPEG-Dateien lassen sich ebenfalls importieren.
+- Kambium liest Beschriftungen in eingebetteten Bildern auch auf PDF-Seiten mit digitalem Text. Für bestehende PDFs wähle **Analyse → Auftrag planen → Gesamte Bibliothek → Aufgaben wählen → Bilder und Grafiken lesen**. Einzelne PNG- und JPEG-Dateien lassen sich ebenfalls importieren.
 - Optional beschreibt ein lokales Bildmodell Abbildungen und Vektorzeichnungen. Es erhält ein Bild der ganzen Seite. Verwende nur vertrauenswürdige lokale Server. Vergleiche KI-Entwürfe mit dem Original.
 - Im Fachrechner kannst du für jede Eingabe und das Ergebnis passende Einheiten wählen. Bei Formeln aus Unterlagen oder Screenshots gib zuerst die in der Quelle verwendeten Einheiten an.
 - Wähle automatisch oder 0 bis 10 Nachkommastellen. Nur die Ausgabe wird gerundet. Ein gerundetes Ergebnis trägt **≈** und den Hinweis **Gerundet**. Exakte Ergebnisse behalten **=**.
@@ -75,7 +79,7 @@ Wenn Kambium sofort wieder schliesst, lade **Kambium.dmg** direkt herunter und e
 
 - Die Suche aktualisiert die Treffer beim Tippen. Die PDF-Vorschau rendert mit höherer Pixeldichte. Mausradbewegungen werden geglättet.
 - Der Fachrechner zeigt Gegeben, Gesucht, Lösungsweg und Ergebnis. Er enthält acht Grundformeln. Gleichungen aus PDFs und lokal eingefügten Screenshots stehen vor den Grundformeln.
-- Wähle für bereits importierte PDFs **Analyse → Gesamte Bibliothek → Aufgaben wählen → Formeln erfassen**. Deaktiviere «Inhalte erschliessen», wenn du nur die lokale Formelsuche möchtest. Prüfe erkannte Formeln und Einheiten am Original.
+- Wähle für bereits importierte PDFs **Analyse → Auftrag planen → Gesamte Bibliothek → Aufgaben wählen → Formeln erfassen**. Deaktiviere «Inhalte erschliessen», wenn du nur die lokale Formelsuche möchtest. Prüfe erkannte Formeln und Einheiten am Original.
 - Unter **Bibliothek → Ordner → Modulübersicht auswählen** kannst du ein importiertes PDF als Leitlinie festlegen. Vorschläge berücksichtigen auch den Speicherort.
 - Die Analyse zeigt den Bearbeitungsstand. Über das Stiftsymbol auf der Seite kannst du Vorschläge annehmen, bearbeiten oder ablehnen. KI-Entwürfe werden als Klartext angezeigt.
 
@@ -150,7 +154,7 @@ Unter **Bibliothek** lassen sich PDFs nach Ordner, Quelle und Typ filtern, gemei
 - **Seiten prüfen** arbeitet parallel mit Fortschritt und geschätzter Restzeit.
 - **Bibliothek** ermöglicht das Entfernen mehrerer PDFs oder eines Ordners. [Auswirkungen auf Index und Quellen](docs/Handbuch.md#bibliothek-verwalten)
 - Einheitliche Dialoge für Import, Verwaltung, Dateiauswahl und Analyse.
-- **Analyse → Gesamte Bibliothek** für lokale Analyse, Cloud-Analyse, Neuaufbau des Index und Bestandsprüfung aller PDFs.
+- **Analyse → Auftrag planen → Gesamte Bibliothek** für lokale Analyse, Cloud-Analyse, Neuaufbau des Index und Bestandsprüfung aller PDFs.
 - [Cloud-Analyse](docs/Handbuch.md#cloud-analyse) mit ChatGPT über Codex, Modellauswahl aus der Liste und Freigabe pro Auftrag.
 
 ## Entwicklung

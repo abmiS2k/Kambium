@@ -113,3 +113,28 @@ QT_QPA_PLATFORM=offscreen python app.py --self-test
 ```
 
 Die [Fenstertests](../tests/test_import_dialogs.py) prüfen Auswahl, Navigation und Abbruch. [Seitenprüfung](../tests/test_quality.py) testet Original, Zoom und Suchindex. Prüfe ausserdem bei schmalem Fenster und mit langen Pfaden, ob Beschriftungen, Fokus und Aktionen erreichbar bleiben.
+
+### Aufgaben im Analysebereich
+
+`task(layout, icon, title, description, action, fn)` fügt eine Aufgabenkarte ein und gibt den Rahmen zurück. So lassen sich ganze Einträge abhängig vom laufenden Auftrag einblenden. Beispiel aus der Analyseübersicht
+
+```python
+card = task(box, "book-open", "Wissensnetz", "Quellen vergleichen", "Netz öffnen", open_network)
+card.setVisible(show_network)
+```
+
+Start, Pause und Fortsetzung der Schnellanalyse gehören in die Übersicht. Die Einstellungen verwalten die Verbindung. Für Status und Umfang gelten die Werte aus `fast_job.status` und `hermes_library.stats`.
+
+## Intervalle und Bibliotheksfilter
+
+Verwende für ein direkt editierbares Intervall den `Stepper` aus `kambium_ui`. Minus und Plus folgen den Grenzen des Eingabefeldes und haben zugängliche Beschriftungen.
+
+```python
+interval = Stepper("Prüfintervall")
+interval.input.setRange(5, 1440)
+interval.input.setSuffix(" Minuten")
+interval.input.setValue(30)
+layout.addLayout(Fields(Field("Prüfintervall", interval)))
+```
+
+Die Bibliothek kombiniert zwei `folders_tree()` in einer senkrechten `split_view()`. Kategorien und Ordner bleiben unabhängig auswählbar. Für den macOS-Import öffnet `files(parent, "folder")` oder `files(parent, "open")` die native Dateiauswahl. Die anschliessende Konfiguration bleibt im Hauptfenster.

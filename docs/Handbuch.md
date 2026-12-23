@@ -24,17 +24,21 @@ Für eine lokale App mit Installationsabbild im Projektordner `./Build.command` 
 
 ## Bibliothek verwalten
 
-Unter **Bibliothek** zeigt der Ordnerbaum die Anzahl PDFs inklusive Unterordnern. Quelle, Typ und Suchbegriffe lassen sich kombinieren. Die Suche berücksichtigt Dateinamen, Ordner und Originalpfade. Einzelimporte werden nach Herkunftsordner gruppiert. Identische PDFs zählen einmal und erscheinen unter jeder verknüpften Quelle.
+Lehrmittel, Normen, Skripts und Zusatzunterlagen stehen über dem Ordnerbaum. Eine Kategorie lässt sich mit Kursordner, Quelle und Suchtext kombinieren. Die Zahlen links zeigen den Gesamtbestand der jeweiligen Gruppe. Identische PDFs zählen einmal.
+
+Unter **Bibliothek → Gliederung** legst du Kategorien an oder benennst sie um. Normen behalten dabei ihre Suchpriorität. Wähle ein oder mehrere PDFs und **Kategorie ändern**, um die Zuordnung zu korrigieren. Kontrolliere mit **Nur Auswahl** auch ausgeblendete PDFs. Bei der ersten Zuordnung werden bisherige Normen übernommen und andere PDFs nach Dateinamen eingeteilt. Ohne erkennbaren Hinweis landen sie unter Zusatzunterlagen. Beim Import kannst du die Kategorie für neue Dateien der Quelle selbst wählen. Die Originaldateien bleiben unverändert.
 
 Ein Klick markiert ein PDF, ⇧ + Klick einen Bereich. **Alle Treffer auswählen** oder ⌘A in der Tabelle fügt alle gefilterten PDFs hinzu, auch ausserhalb des sichtbaren Ausschnitts. Beim Filterwechsel bleiben Markierungen erhalten. Mit **Nur Auswahl** vor dem Entfernen oder Verschieben alle markierten PDFs prüfen. **Auswahl aufheben** leert die gesamte Auswahl. Verschieben ändert nur den Bibliotheksordner. Entfernen betrifft alle Verknüpfungen des gewählten PDFs.
 
-**Bibliothek → Ordner → Entfernen** bezieht sich auf den aktuell gewählten Bibliotheksordner mit allen Unterordnern, unabhängig vom Suchbegriff. Direkt zugeordnete Importquellen werden pausiert.
+**Bibliothek → Gliederung → Entfernen** bezieht sich auf den aktuell gewählten Bibliotheksordner mit allen Unterordnern, unabhängig vom Suchbegriff. Direkt zugeordnete Importquellen werden pausiert.
 
 Das Entfernen löscht die Indexeinträge, Prüfungen, manuellen Ergänzungen und KI-Entwürfe. Es gibt keine Rückgängig-Funktion. Bei Bedarf vorher die Bibliothek exportieren. Originale, frühere Exporte und interne PDF-Kopien bleiben bestehen. Die automatische Quellenprüfung ignoriert entfernte Dateipfade, auch wenn sich der Inhalt ändert. Ein expliziter Neuimport der Datei oder eines übergeordneten Ordners hebt die Ausnahme für erfolgreich importierte Pfade auf. Ein neuer Dateipfad gilt als neue Quelle.
 
 **Seiten prüfen** arbeitet ausschliesslich an bisher ungeprüften Seiten. Die App erfasst den Index einmal und verteilt die Arbeit auf bis zu acht Prozesse. Abgeschlossene Blöcke bleiben bei einem Abbruch gespeichert. Die Restzeit ist eine Schätzung. Sind alle Seiten geprüft, werden nur noch die offenen Hinweise angezeigt.
 
 ## Fachbegriffe und Synonyme
+
+Kambium berücksichtigt auch Begriffe aus den Analysen, wenn sie im erfassten Seitentext vorkommen. Typische Namensmuster werden herausgefiltert und erkannte Wortformen wie Brett, Brettes und Brettern zusammen angezeigt. Diese Regeln können mehrdeutige Namen und seltene Wortformen übersehen.
 
 In der Seitenleiste öffnet **Fachbegriffe** das durchsuchbare Verzeichnis. Es enthält deutsche, schweizerische und englische Bezeichnungen sowie Abkürzungen. Die Detailansicht zählt die Seiten mit mindestens einer der aufgeführten Bezeichnungen in der gesamten Bibliothek. Jede Seite zählt einmal. Die eigentliche Suche berücksichtigt zusätzlich aktive Filter und Wortanfänge.
 
@@ -68,7 +72,7 @@ python3 retrieval.py library.sqlite "Faserrichtung" --limit 10
 
 ## Unterlagen nach Kursmodulen ordnen
 
-Unter **Bibliothek → Ordner → Kursmodule vorschlagen** öffnest du die Vorschau für alle Unterlagen, unabhängig von aktiven Filtern. Sie ist auch über **Stapelverarbeitung** erreichbar. Als Norm gekennzeichnete PDFs und manuell verschobene Unterlagen bleiben ausgenommen.
+Unter **Bibliothek → Gliederung → Kursmodule vorschlagen** öffnest du die Vorschau für alle Unterlagen, unabhängig von aktiven Filtern. Sie ist auch über **Stapelverarbeitung** erreichbar. Als Norm gekennzeichnete PDFs und manuell verschobene Unterlagen bleiben ausgenommen.
 
 1. Analysiere die Unterlagen bei Bedarf lokal oder nach Freigabe in der Cloud. Neue Analysen können pro Seite ein Thema aus 22 Fachthemen liefern. Kambium speichert es getrennt vom Suchtext. Für frühere Analysen wertet Kambium Fachbegriffe im gespeicherten Entwurf aus. Die Vorschau funktioniert offline ohne Modellaufruf.
 2. Prüfe die Spalten **Ziel in Kambium** und **Grundlage**. Eine Modulkennung besteht aus einem Buchstaben und zwei Ziffern. Kambium gleicht Dateinamen, Ordner und die ersten Zeilen der ersten beiden Seiten ab. Ein eindeutiger Dateiname erlaubt eine Vorauswahl. Konflikte und fehlende Module bleiben zur Prüfung offen.
@@ -80,18 +84,29 @@ Unter **Bibliothek → Ordner → Kursmodule vorschlagen** öffnest du die Vorsc
 
 Die Suche funktioniert sofort nach dem Import. Die Analyse ist optional und verändert die Originale nicht.
 
-1. Öffne ein Dokument in der Suche. Unter **Analyse** wählst du die aktuelle Seite, das ganze PDF oder die gesamte Bibliothek. Die letzte Option umfasst auch Normen und ignoriert Suchfilter.
+### Schnellanalyse und Wissensnetz
+
+Öffne **Analyse**. Bei der ersten Verwendung führt dich **Hermes einrichten** zur Freigabe für alle importierten PDFs. Schliesse die Einrichtung und wähle über **Modell wählen** das lokale Modell. Die Freigabe und die Modellwahl starten noch keine Analyse.
+
+1. Wähle **Test · bis zu 3 Seiten** und dann **Starten**. Prüfe die Entwürfe über **Hermes-Ergebnisse**. Anschliessend kannst du bis zu 100 oder alle offenen Seiten verarbeiten. Die Auswahl umfasst auch Normen und gilt unabhängig von Suchfiltern.
+2. Der obere Balken zählt analysierte Seiten aus beiden Verfahren. Ein Anbieterwechsel allein löst keine zweite Analyse aus. Der zweite Balken zeigt die aktuelle Phase. Bei der Indexierung und Vernetzung zählt die ganze Bibliothek, während der Analyse nur der gewählte Umfang. Unter **Laufdetails** findest du Zeiten, Modellaufrufe und Tokenangaben.
+3. Auch über Hermes gestartete Schnellanalysen kannst du hier pausieren und fortsetzen. Vor einem Update pausieren und auf die Bestätigung warten.
+4. Nach der Schnellanalyse wird das Wissensnetz automatisch aktualisiert. Bei manuellen Änderungen kannst du über **Netz öffnen → Netz aktualisieren** die Quellen ohne Sprachmodell neu verknüpfen.
+
+### Eigener Auftrag
+
+1. Öffne ein Dokument in der Suche. Unter **Analyse → Auftrag planen** wählst du die aktuelle Seite, das ganze PDF oder die gesamte Bibliothek. Die letzte Option umfasst auch Normen und ignoriert Suchfilter.
 2. Kombiniere die Aufgaben nach Bedarf. **Inhalte erschliessen** erstellt durchsuchbare KI-Entwürfe auf dem Mac oder über ChatGPT. **Seiten prüfen** ergänzt fehlende technische Prüfungen ohne Sprachmodell. Für die aktuelle Seite kannst du mit einem lokalen Bildmodell **Handschrift lesen**. Unter **Gesamte Bibliothek** lässt sich ausserdem bei Suchproblemen der Index erneuern.
-3. Prüfe Umfang und Aufgaben unter **Freigabe**. Vorhandene KI-Entwürfe bleiben standardmässig erhalten. Wenn du die Option abwählst, ersetzen erfolgreiche Antworten bisherige Entwürfe. Bei einem Abbruch bleiben gespeicherte Ergebnisse erhalten. Für die Fortsetzung den Auftrag mit aktivierter Option erneut starten.
+3. Prüfe Umfang und Aufgaben unter **Freigabe**. Standardmässig verarbeitet Kambium offene Seiten. Aktiviere **Vorhandene Analysen ersetzen** nur für eine bewusste Neuauswertung. Jede erfolgreiche Antwort ersetzt den bisherigen Entwurf der jeweiligen Seite. Bei einem Abbruch bleiben bereits gespeicherte Ergebnisse erhalten. Das Wissensnetz wird nach dem Lauf aktualisiert. Fachrechner, Suche und Verzeichnisse verwenden die gespeicherten Ergebnisse offline. Prüfe KI-Formeln am Original.
 4. Vergleiche Vorschläge mit dem Original. Für die ganze Bibliothek kannst du danach Kursmodule vorschlagen lassen. Die Vorschau ist auch über **Bibliothek → Ordner** erreichbar.
 
 ## Cloud-Analyse
 
-Unter **Einstellungen → ChatGPT und Codex** den gefundenen Pfad prüfen. Bei abweichendem Installationsort über **Installation auswählen** die originale ChatGPT.app, Codex.app oder das ausführbare Programm codex wählen. Kambium erkennt auch die in ChatGPT integrierte Codex CLI. Mit **Automatisch suchen** und **Übernehmen** zur automatischen Erkennung zurückkehren. Falls die App keine CLI enthält und Homebrew installiert ist, im Terminal `brew install --cask codex` ausführen.
+Unter **Einstellungen → ChatGPT** den gefundenen Pfad prüfen. Bei abweichendem Installationsort über **Installation auswählen** die originale ChatGPT.app, Codex.app oder das ausführbare Programm codex wählen. Kambium erkennt auch die in ChatGPT integrierte Codex CLI. Mit **Automatisch suchen** und **Übernehmen** zur automatischen Erkennung zurückkehren. Falls die App keine CLI enthält und Homebrew installiert ist, im Terminal `brew install --cask codex` ausführen.
 
-Bei einer ChatGPT-App mit integrierter Codex CLI entfällt die separate Installation der [Codex CLI](https://developers.openai.com/codex/cli/). Ein ChatGPT-Konto mit Codex-Zugriff ist erforderlich. Unter **Einstellungen → ChatGPT und Codex** den Anmeldelink anfordern. Über **Anmeldelink kopieren** unten im Fenster den Link kopieren und in einem Browser auf demselben Mac öffnen. Den Link vertraulich behandeln. Nach der Anmeldung kehrt Kambium zum Auftrag zurück. Das Modell wählst du bei der Freigabe im Assistenten. Die Auswahl stammt vom Codex-Client. Zugriff und Nutzungslimits hängen vom Konto ab. Der frühere Schlüsselzugang für OpenAI und Gemini entfällt. Über **Konto trennen** meldest du die separate Codex-Sitzung wieder ab. Codex verwaltet die Anmeldung unter `~/Library/Application Support/Kambium/ChatGPT` ausserhalb der Bibliothek. Zugangsdaten gehören nicht in einen Export.
+Bei einer ChatGPT-App mit integrierter Codex CLI entfällt die separate Installation der [Codex CLI](https://developers.openai.com/codex/cli/). Ein ChatGPT-Konto mit Codex-Zugriff ist erforderlich. Unter **Einstellungen → ChatGPT** den Anmeldelink anfordern. Über **Anmeldelink kopieren** unten im Fenster den Link kopieren und in einem Browser auf demselben Mac öffnen. Den Link vertraulich behandeln. Nach der Anmeldung kehrt Kambium zum Auftrag zurück. Das Modell wählst du bei der Freigabe im Assistenten. Die Auswahl stammt vom Codex-Client. Zugriff und Nutzungslimits hängen vom Konto ab. Der frühere Schlüsselzugang für OpenAI und Gemini entfällt. Über **Konto trennen** meldest du die separate Codex-Sitzung wieder ab. Codex verwaltet die Anmeldung unter `~/Library/Application Support/Kambium/ChatGPT` ausserhalb der Bibliothek. Zugangsdaten gehören nicht in einen Export.
 
-Eine Seite oder eine ganze PDF auswählen. Für alle PDFs **Analyse → Gesamte Bibliothek** verwenden. Erst nach Zustimmung erhält OpenAI pro Seite den erfassten Text einschliesslich bestätigter Ergänzungen. Optional werden bei bildfähigen Modellen Seitenbilder samt sichtbaren Notizen übertragen. Ohne Bilder werden textlose Seiten übersprungen. Übermittle nur freigegebene Inhalte. Es gelten die Datenverarbeitungsbedingungen deines Kontos. Jede Seite nutzt eine eigene temporäre Sitzung. Grosse Aufträge können das Codex-Kontingent ausschöpfen. Bei einem Modellfehler stoppt der Lauf.
+Eine Seite oder eine ganze PDF auswählen. Für alle PDFs **Analyse → Auftrag planen → Gesamte Bibliothek** verwenden. Erst nach Zustimmung erhält OpenAI pro Seite den erfassten Text einschliesslich bestätigter Ergänzungen. Optional werden bei bildfähigen Modellen Seitenbilder samt sichtbaren Notizen übertragen. Ohne Bilder werden textlose Seiten übersprungen. Übermittle nur freigegebene Inhalte. Es gelten die Datenverarbeitungsbedingungen deines Kontos. Jede Seite nutzt eine eigene temporäre Sitzung. Grosse Aufträge können das Codex-Kontingent ausschöpfen. Bei einem Modellfehler stoppt der Lauf.
 
 Für den ersten Durchlauf empfiehlt Kambium **GPT-5.4 mini**, sofern das Konto es anbietet. Lass **Vorhandene KI-Entwürfe behalten** aktiv und Seitenbilder ausgeschaltet. Bei reiner Textanalyse verwendet Kambium die niedrige Denkstufe, falls das Modell sie unterstützt. Prüfe anschliessend gezielt Scans, Zeichnungen und Handschriften mit Seitenbildern. Für eine bereits analysierte Seite wähle nur diese Seite und deaktiviere das Behalten der Entwürfe.
 
@@ -101,19 +116,19 @@ Gespeicherte Entwürfe lassen sich offline ohne weitere KI durchsuchen. Die Orig
 
 ## Bibliothek aufbauen
 
-Über **Bibliothek → Importieren → Ordner importieren …** erscheint die Dateiauswahl im Hauptfenster. Öffne Ordner per Doppelklick oder gib den Pfad ein und drücke Enter. Alternativ ziehst du einen Hauptordner oder mehrere PDFs aus dem Finder in Kambium. Wähle den Hauptordner für den rekursiven Import. Über **PDFs oder Bilder importieren …** kannst du mit gedrückter ⌘-Taste mehrere Dateien auswählen. Anschliessend legst du in Kambium den Bibliotheksordner und die Ablage als Kopie oder Verknüpfung fest. Bei Abbruch der Auswahl startet kein Import.
+Über **Bibliothek → Importieren** öffnet sich auf dem Mac die native Dateiauswahl für Hauptordner oder einzelne Dateien.
 
 1. Über **PDFs importieren** eine oder mehrere Dateien auswählen. Die Originale bleiben unverändert. Optionale Kopien und der Seitenindex liegen in `~/Library/Application Support/Werkblatt/`. Identische Dateien werden anhand von SHA-256 übersprungen.
 2. SIA-, DIN-, ISO- und SN_-Dateinamen werden als Normen vorbelegt. Die Auswahl oben links auf ein Dokument setzen und bei Bedarf **Typ ändern**. Zurück auf **Alle Dokumente** wechseln.
 3. **Klebstoffe** priorisiert Unterlagen, **Normen Klebstoffe** priorisiert Normen. Beide Gruppen zeigen die Anzahl Dokumente. Menü und Ergebnisse lassen sich über die Trennlinie verbreitern. Goldgelbe Markierungen liegen über der Vorschau.
-4. Optional Ollama für macOS installieren, lokale Verarbeitung in Ollama aktivieren und vorab `ollama pull gemma3:4b` ausführen. Ollama muss laufen. Für den ersten Versuch **Seite analysieren** auswählen. **PDF analysieren** überspringt bereits mit demselben Modell bearbeitete Seiten. Die Seitenanalyse kann mehrere Minuten dauern. Für einen erneuten Versuch auf einer Seite die Einzelanalyse verwenden.
+4. Optional **Einstellungen → Hermes** oder **Einstellungen → ChatGPT** einrichten. Die Suche funktioniert auch ohne Modell.
 5. **Bibliothek exportieren** erzeugt eine unverschlüsselte Datei mit Endung `.kambium`. Sie enthält alle PDFs und KI-Entwürfe. Ausschliesslich auf eigene, vertrauenswürdige Geräte kopieren.
 
 ## Technik und Grenzen
 
 PDFium extrahiert Text und Wortpositionen. Bei grossen Bildflächen, fehlendem Text mit Grafikinhalt oder auffälligen Steuerzeichen nutzt die App eingebettete Tesseract-OCR auf Deutsch und Englisch. Kleine eingebettete Bilder, mehrspaltige Tabellen, getrennte Wörter und Handschrift können unvollständig sein. Bei einem lokalen Bildmodell wird die Seite einschliesslich Anmerkungen als Bild mitgegeben. Bei Ollama ist PDF-Text auf 10 000 Zeichen pro KI-Aufruf begrenzt. Modellantworten können Fehler enthalten. Zahlen und Normziffern am Original prüfen.
 
-Der Ollama-Adapter verwendet 127.0.0.1:11434. Alternativ stehen Apple Intelligence, Hermes, LM Studio und llama.cpp zur Verfügung. Die lokale Analyse lehnt erkannte Cloud-Modelle ab. Eine externe Analyse wird ausschliesslich über den gesonderten Cloud-Dialog gestartet. Für strikt lokalen Betrieb in Ollama Cloud-Funktionen deaktivieren und das Gerät nach dem Download vom Netz trennen. Kein API-Schlüssel erforderlich. Die Suche nutzt SQLite FTS5 und Wortanfänge. Sie findet auch KI-Entwürfe, die getrennt vom Original angezeigt werden. Semantische Suche und automatische Überprüfung der Antworten sind noch offen.
+Die Suche nutzt SQLite FTS5 und Wortanfänge. Sie findet auch KI-Entwürfe, die getrennt vom Original angezeigt werden.
 
 ## Datenaustausch v1
 
@@ -175,7 +190,7 @@ Bei neuen Importen prüft Kambium jede Seite automatisch. **Seiten prüfen** unt
 
 - **Prüfen · offen** zeigt mögliche Lücken sowie Stift- und Stempelmarkierungen. Hinweise entstehen bei fehlendem oder sehr kurzem Text, ungewöhnlichen Zeichen, geringer Bildauflösung und starkem Textverlust gegenüber der PDF-Textebene. Grafiken und Titelblätter können solche Hinweise auslösen. Die Prüfung kann fehlenden Text übersehen.
 - **Handschrift · offen** grenzt die Auswahl auf mögliche handschriftliche Ergänzungen ein. Kambium setzt die Stift- und Stempelmarkierungen einer Seite zu einem separaten Bild zusammen. Apple Vision versucht lokal, den Text zu lesen. Auch Skizzen oder normale Stempel können hier auftauchen. Im Menü der Trefferseiten lässt sich zwischen Fundstellen wechseln.
-- **Handschrift lesen** erzeugt bei Bedarf einen neuen Vorschlag mit dem ausgewählten lokalen Bildmodell, beispielsweise gemma3:4b. Dieses muss bereits installiert und Ollama gestartet sein. Ohne separate Stift- oder Stempelmarkierungen verarbeitet es die ganze Seite. So lassen sich auch fest ins Seitenbild eingebettete Ergänzungen gezielt untersuchen. Vorhandene Vorschläge werden bei Erfolg ersetzt.
+- **Handschrift lesen** erzeugt bei Bedarf einen neuen Vorschlag mit dem ausgewählten Hermes-Bildmodell. Aktiviere dafür die Seitenbilder. Ohne separate Stift- oder Stempelmarkierungen verarbeitet es die ganze Seite. So lassen sich auch fest ins Seitenbild eingebettete Ergänzungen gezielt untersuchen. Vorhandene Vorschläge werden bei Erfolg ersetzt.
 - **Mit Original vergleichen** zeigt den erfassten Text und ein Feld für die Ergänzung. Zahlen, Einheiten und Fachbegriffe mit dem Original vergleichen. Nur bestätigte Ergänzungen fliessen zusätzlich in den Suchindex ein. Leeres Bestätigen schliesst einen Hinweis ohne Ergänzung und entfernt eine frühere Ergänzung. Die normale Texterkennung und bestehende KI-Notizen bleiben unabhängig davon erhalten. Für manuell ergänzte Wörter liegen keine exakten Markierungspositionen vor.
 - **Noch ungeprüft** zeigt Seiten ohne technische Prüfung. **Bestätigt** zeigt manuell geprüfte Seiten. Mit **Alle Seiten** lässt sich der Filter wieder aufheben.
 
@@ -195,7 +210,7 @@ Der Grundwortschatz umfasst unter anderem Holzwerkstoffe, Arbeitssicherheit und 
 
 ## Fachrechner
 
-Neue PDF-Importe und KI-Entwürfe werden nach Gleichungen durchsucht. Wähle für ältere Bestände **Analyse → Gesamte Bibliothek → Aufgaben wählen → Formeln erfassen**. Für die rein lokale Erfassung schaltest du «Inhalte erschliessen» aus. Bei schlecht lesbaren Seiten kann ein Bildmodell helfen. Der Rechner sortiert PDF-Fundstellen und Screenshots vor KI-Vorschlägen und Grundformeln. Über «Originalseite öffnen» kannst du Schreibweise und Einheiten prüfen.
+Neue PDF-Importe und KI-Entwürfe werden nach Gleichungen durchsucht. Wähle für ältere Bestände **Analyse → Auftrag planen → Gesamte Bibliothek → Aufgaben wählen → Formeln erfassen**. Für die rein lokale Erfassung schaltest du «Inhalte erschliessen» aus. Bei schlecht lesbaren Seiten kann ein Bildmodell helfen. Der Rechner sortiert PDF-Fundstellen und Screenshots vor KI-Vorschlägen und Grundformeln. Über «Originalseite öffnen» kannst du Schreibweise und Einheiten prüfen.
 
 Ziehe ein PNG oder JPEG in den Rechner oder kopiere ein Bild und wähle «Screenshot einfügen». Vergleiche die lokale Texterkennung mit dem Bild, berichtige die Formel und speichere sie. Pro Screenshot wird eine Gleichung gespeichert. Über «Entfernen» löschst du Bild und Formel gemeinsam.
 
@@ -213,7 +228,7 @@ Wähle die Einheiten deiner Messwerte und die gewünschte Ergebniseinheit. Für 
 
 ## Struktur und Prüfung
 
-Importiere die Modulübersicht als PDF mit einem Code und Titel pro Zeile (z. B. «L01 Klebstoffe»). Wähle sie in **Bibliothek → Ordner → Modulübersicht auswählen**. «Kursmodule vorschlagen» nutzt bei unklaren Zuordnungen die ursprünglichen Ordner und die Leitlinie. Prüfe diese Vorschläge und setze das Häkchen selbst. Die Originale bleiben unverändert.
+Importiere die Modulübersicht als PDF mit einem Code und Titel pro Zeile (z. B. «L01 Klebstoffe»). Wähle sie in **Bibliothek → Gliederung → Modulübersicht auswählen**. «Kursmodule vorschlagen» nutzt bei unklaren Zuordnungen die ursprünglichen Ordner und die Leitlinie. Prüfe diese Vorschläge und setze das Häkchen selbst. Die Originale bleiben unverändert.
 
 Unter **Analyse** siehst du den Stand für Seite, PDF oder Bibliothek. Offene KI-Entwürfe schliessen Seiten ohne erkannten Text ein. Diese erfordern gegebenenfalls ein Bildmodell. Das Stiftsymbol am Original öffnet die Prüfung. Bei vorhandenen Koordinaten markiert Kambium die erkannten Stift- oder Stempelbereiche. Ein Vorschlag kann mehrere Markierungen derselben Seite zusammenfassen. «Annehmen» übernimmt ihn in die Suche. Für Korrekturen ändere den Text und bestätige ihn. «Ablehnen» verwirft den Entwurf und behält bestehende Bestätigungen. Bei einem reinen Warnhinweis vergleiche die Seite und wähle «Als geprüft quittieren». «Später» lässt die Prüfung offen.
 
@@ -229,16 +244,16 @@ Beim Import sucht Kambium auch auf Seiten mit digitalem Text nach Beschriftungen
 
 ### Schnellanalyse mit llama.cpp
 
-1. Zuerst **Einstellungen → Hermes-Zugriff** freigeben. Bei einer neuen Verbindung die nächsten Schritte im Abschnitt unten ausführen. Bei vorhandener Verbindung im Terminal `hermes mcp configure kambium` ausführen, die bisherigen Werkzeuge behalten und `batch` aktivieren. Hermes neu starten. Über **Auftrag für Hermes kopieren** den Skill im Chat aktualisieren lassen und Änderungen prüfen.
-2. Hermes Desktop mit lokaler Runtime öffnen. In **Einstellungen → Schnellanalyse** die Verbindung **Hermes Runtime** wählen. Kambium sucht automatisch. Über **Modelle suchen** aktualisierst du die Auswahl. Gewünschtes lokales Chatmodell auswählen und **Für Hermes freigeben und speichern** anklicken. Das Modell kann vom Chatmodell in Hermes abweichen. Die Freigabe gilt für alle importierten Unterlagen.
-3. **3 offene Seiten testen** oder im neuen Hermes-Chat `/kambium-bibliothek Starte die Schnellanalyse per batch für 3 offene Seiten.` Danach **Analyse → Hermes-Ergebnisse** kontrollieren. Mit `/kambium-bibliothek Starte batch für alle offenen Seiten.` fortfahren. Fortschritt über **Schnellanalyse**, alternativ Hermes nach dem batch-Status fragen. Keine laufenden Abfragen nötig.
+1. Zuerst **Einstellungen → Hermes** freigeben. Bei einer neuen Verbindung die nächsten Schritte im Abschnitt unten ausführen. Bei vorhandener Verbindung im Terminal `hermes mcp configure kambium` ausführen, die bisherigen Werkzeuge behalten und `batch` aktivieren. Hermes neu starten. Über **Auftrag für Hermes kopieren** den Skill im Chat aktualisieren lassen und Änderungen prüfen.
+2. Hermes Desktop mit lokaler Runtime öffnen. In **Einstellungen → Hermes → Modell wählen** die lokalen Modelle prüfen. Kambium sucht automatisch. Über **Modelle suchen** aktualisierst du die Auswahl. Gewünschtes lokales Chatmodell auswählen und **Für Hermes freigeben und speichern** anklicken. Das Modell kann vom Chatmodell in Hermes abweichen. Die Freigabe gilt für alle importierten Unterlagen.
+3. Unter **Analyse → Test · bis zu 3 Seiten → Starten** testen oder im neuen Hermes-Chat `/kambium-bibliothek Starte die Schnellanalyse per batch für 3 offene Seiten.` Danach **Analyse → Hermes-Ergebnisse** kontrollieren. Mit `/kambium-bibliothek Starte batch für alle offenen Seiten.` fortfahren. Fortschritt unter **Analyse**, alternativ Hermes nach dem batch-Status fragen. Keine laufenden Abfragen nötig.
 4. Vor dem Update pausieren. Der Hintergrundprozess läuft nach Schliessen des Fensters und des Chats weiter. Eine laufende Anfrage kann bis zum Timeout nachlaufen. Pausieren kann eine noch ungespeicherte Antwort verwerfen. **Fortsetzen** verarbeitet offene Seiten. Bereits vorhandene Hermes-Entwürfe werden übersprungen. Fehler und unlesbare Seiten bleiben offen. Neue Aufträge beginnen mit eigenen Zählern. Beim Widerruf der Bibliotheksfreigabe wird der Zugriff bei der nächsten Prüfung gestoppt.
 
 **Modell wechseln** — Laufenden Auftrag pausieren, die Pause abwarten, neues Modell wählen und erneut speichern. Bildübergabe nur für geeignete Modelle aktivieren. Bereits gespeicherte Entwürfe bleiben erhalten. Für die Analyse muss das Modell strukturierte JSON-Antworten liefern können. Ein Modell im Dropdown ist keine Garantie dafür.
 
 **Verbindung** — Die automatische Auswahl liest die Routerdaten aus `~/.hermes/runtimes/llamacpp/server.json` oder dem über HERMES_HOME bestimmten Stammverzeichnis. Vor der Übertragung prüft Kambium den lokalen Prozess und den Port. Der Schlüssel bleibt in Hermes und wird für Anfragen im Arbeitsspeicher verwendet. Kambium speichert ihn nicht. Der laufende Hermes-Router lädt auch entladene Modelle bei Bedarf und steuert die Speicherfreigabe. Nach kurzen Unterbrechungen sucht Kambium den Router erneut. Bei längerem Ausfall Hermes starten und **Fortsetzen** wählen.
 
-**Manueller Betrieb** — Eine gespeicherte Verbindung aus 0.25.0 bleibt als **llama.cpp · manuell** ausgewählt. Hier ist weiterhin ein vertrauenswürdiger lokaler Server ohne Schlüssel und ohne externe Weiterleitung erforderlich. Für die automatische Verbindung einmal zu **Hermes Runtime** wechseln und speichern. Bestehende Nutzer des Werkzeugs `batch` müssen den Skill nicht erneut einrichten.
+Bei einem Wechsel von einer früheren manuellen Serververbindung das Modell einmal über **Einstellungen → Hermes → Modell wählen** neu speichern.
 
 Für jede Seite nutzt Kambium vorhandenen PDF- und OCR-Text. Aktivierte Bildübergabe erfordert einen passenden Bildprojektor in llama.cpp. Dann erhält das Modell bei Grafik-, Scan- und markierten Seiten zusätzlich das Originalbild. Bei reinem Textbetrieb bleiben leere Seiten offen. Bei umfangreichen Abschnitten sind mehrere Aufrufe möglich. Das Modell erhält bis zu drei Vergleichsausschnitte pro Quellseite. Zitate werden am Text geprüft. Die fachliche Aussage bleibt ein Vorschlag.
 
@@ -258,7 +273,7 @@ Hermes erhält mit `batch` und `action=status` dieselben Werte sowie den fertig 
 
 Diese Richtung eignet sich für die Analyse der gesamten Bibliothek. Hermes steuert den Ablauf und verwendet sein konfiguriertes Modell. Kambium liefert den beim Import erkannten Text, Originalseiten und die Suche. Bereits importierte PDFs bleiben verwendbar.
 
-1. Installiere Kambium in Programme und öffne es einmal. Wähle **Einstellungen → Hermes-Zugriff → Einrichten → Zugriff erlauben**. Das erlaubt den Zugriff auf alle importierten PDFs. Die Verbindung läuft lokal über die Standardein- und -ausgabe (MCP), ohne Gateway oder Schlüssel. Ein Cloud-Modell in Hermes kann dennoch Inhalte erhalten. Für vertrauliche Unterlagen ein vertrauenswürdiges lokales Modell ohne Weiterleitung und ein eigenes Hermes-Profil mit möglichst wenigen Werkzeugen verwenden.
+1. Installiere Kambium in Programme und öffne es einmal. Wähle **Einstellungen → Hermes → Einrichten → Zugriff erlauben**. Das erlaubt den Zugriff auf alle importierten PDFs. Die Verbindung läuft lokal über die Standardein- und -ausgabe (MCP), ohne Gateway oder Schlüssel. Ein Cloud-Modell in Hermes kann dennoch Inhalte erhalten. Für vertrauliche Unterlagen ein vertrauenswürdiges lokales Modell ohne Weiterleitung und ein eigenes Hermes-Profil mit möglichst wenigen Werkzeugen verwenden.
 2. Wähle **Terminalbefehl kopieren**. Führe ihn im Terminal im gewünschten Hermes-Profil aus und aktiviere alle acht Kambium-Werkzeuge. Bei Standardinstallation lautet der Befehl
 
    ```sh
@@ -274,40 +289,15 @@ Diese Richtung eignet sich für die Analyse der gesamten Bibliothek. Hermes steu
 
 **Probleme und Widerruf** — Mit `hermes mcp test kambium` prüfen, ob der App-Pfad stimmt. Bei fehlenden Werkzeugen das aktive Profil prüfen und Hermes neu starten. Wenn der Skill fehlt, die Verfügbarkeit von `skill_manage` und `skill_view` prüfen. Unter **Hermes-Zugriff → Zugriff ausschalten** sperrst du weitere Bibliotheksanfragen. `hermes mcp remove kambium` entfernt die Verbindung aus dem Profil. Bereits gelesene Inhalte im Hermes-Verlauf und eigenständige Dateizugriffe anderer Hermes-Werkzeuge sind davon unabhängig.
 
-### Hermes einrichten
-
-1. Stelle im Hermes-Analyseprofil ein lokales Modell ohne Cloud-Fallback ein. Deaktiviere auch MCP-Server und externe Erweiterungen. Ergänze in der vorhandenen `config.yaml` unter `platform_toolsets` den Eintrag `api_server: []`. Andere Einträge kannst du belassen.
-2. Aktiviere im selben Profil in `.env` die Option `API_SERVER_ENABLED=true` und setze einen eigenen starken `API_SERVER_KEY`. Belasse die Bindung auf `127.0.0.1`. Starte das Gateway mit `hermes gateway` oder starte den laufenden Dienst neu.
-3. Wähle in Kambium **Einstellungen → Lokales Modell → Hermes**, gib den lokalen Schlüssel ein und klicke auf **Verbinden**. Wähle das Modell, bestätige die lokale Verarbeitung und aktiviere die Bildoption nur für ein Bildmodell. Aktiviere bei Bedarf **Schlüssel im macOS-Schlüsselbund speichern** und bestätige mit **Modell verwenden**. Ohne Häkchen gilt die Eingabe nur für die Sitzung.
-
-Nach dem Neustart bei demselben Port das Feld leer lassen und **Verbinden** wählen. macOS kann die Freigabe des Schlüsselbunds anfordern. Die Modell- und Werkzeugprüfung bleibt aktiv. Zum Wechseln den neuen Schlüssel eingeben und nach erfolgreicher Prüfung **Gespeicherten Schlüssel ersetzen** auswählen. **Gespeicherten Schlüssel entfernen** löscht den Eintrag für diesen Port sofort. Eine bereits verbundene Sitzung bleibt bis zum Beenden oder Anbieterwechsel aktiv.
-
-#### Wenn Hermes trotz leerer Werkzeugliste mobile_device meldet
-
-Das Mobile-Plugin kann auf der API aktiv sein, bis Hermes es als bereits angeboten kennt. Bei genau dieser Gruppe erscheint **Mobile-Plugin für die API deaktivieren …**. Wähle diese Aktion nur für das Standardprofil unter `~/.hermes/config.yaml`. Nach Bestätigung legt Kambium dort eine private Sicherung `config.kambium-….bak` an und ergänzt `mobile_device` in der Liste `known_plugin_toolsets.api_server`. Bereits vorhandene Einträge bleiben bestehen. Die Datei kann Zugangsdaten enthalten. Bewahre die Sicherung privat auf. Zum Rückgängigmachen bei gestopptem Gateway die Sicherung anstelle von config.yaml verwenden, sofern keine späteren Änderungen verloren gehen.
-
-Bei einem anderen Profil den folgenden Eintrag dort von Hand ergänzen. Bestehende Abschnitte zusammenführen. Die übrigen Plattformen beibehalten.
-
-```yaml
-platform_toolsets:
-  api_server: []
-known_plugin_toolsets:
-  api_server: [mobile_device]
-```
-
-Danach das laufende Gateway neu starten und in Kambium **Verbinden** wählen. Bei einem Dienst `hermes gateway restart` verwenden, bei manuellem Start im Terminal mit Ctrl+C beenden und `hermes gateway` erneut starten. HTTP 401 bedeutet, dass der Zugriff abgewiesen wurde. Im Schlüsselfeld nur den Wert nach dem Gleichheitszeichen aus der aktiven .env einfügen.
-
-Kambium fragt die Modellliste und die Werkzeugkonfiguration ab. Die Hermes-Version muss `/v1/models`, `/v1/toolsets` und `/v1/chat/completions` unterstützen. Bei gemeldeten aktiven Werkzeugen blockiert Kambium die Analyse. Die Modellliste kann einen Agentennamen wie `hermes-agent` enthalten. Kambium kann den tatsächlichen Anbieter hinter einem solchen Namen nicht überprüfen. [Hermes-Dokumentation](https://github.com/NousResearch/hermes-agent/blob/main/apps/docs/content/en/user-guide/features/api-server.md)
-
 ## Wissensnetz und Quellenprüfung
 
-**Ab 0.29.0 für macOS.** Bestehende Bibliotheken lassen sich über **Wissensnetz → Netz aktualisieren** erschliessen. Dafür brauchst du weder eine Freigabe für Hermes noch eine neue KI-Analyse. Der lokale Index nutzt verfügbare Sprachvektoren und Fachbegriffe. Nach einem Import, einer manuellen Korrektur oder einem externen Hermes-Auftrag das Netz aktualisieren. Die Schnellanalyse startet diesen Schritt automatisch.
+**Ab 0.29.0 für macOS.** Bestehende Bibliotheken lassen sich über **Analyse → Wissensnetz → Netz aktualisieren** erschliessen. Dafür brauchst du weder eine Freigabe für Hermes noch eine neue KI-Analyse. Der lokale Index nutzt verfügbare Sprachvektoren und Fachbegriffe. Nach einem Import, einer manuellen Korrektur oder einem externen Hermes-Auftrag das Netz aktualisieren. Die Schnellanalyse startet diesen Schritt automatisch.
 
 ### 0.26 · Schnellanalyse
 
 Kambium bereitet die nächste Seitengruppe während der Modellantwort vor. Bei eingeschalteter Bildübergabe erhalten Scans, Markierungen und erkannte technische Darstellungen bis zu 1900 Pixel an der langen Kante. Kleine Randbilder auf langen Textseiten können entfallen. Das betrifft nur die Modellanfrage. Die Originale bleiben unverändert.
 
-Unter **Einstellungen → Schnellanalyse → Kurze Textseiten** kannst du ein zweites, schnelleres Modell wählen. Die Voreinstellung verwendet ausschliesslich das Hauptmodell. Nur kurze Textgruppen ohne Bild, Norm oder erkannte Rechenmerkmale kommen für das zweite Modell infrage. Häufige Modellwechsel können auf Geräten mit knappem Speicher langsamer sein.
+Unter **Einstellungen → Hermes → Modell wählen → Kurze Textseiten** kannst du ein zweites, schnelleres Modell wählen. Die Voreinstellung verwendet ausschliesslich das Hauptmodell. Nur kurze Textgruppen ohne Bild, Norm oder erkannte Rechenmerkmale kommen für das zweite Modell infrage. Häufige Modellwechsel können auf Geräten mit knappem Speicher langsamer sein.
 
 Bei gleichem Modell, Quellentyp, normalisiertem Text und identischem übergebenem Bild kann Kambium die Zusammenfassung wiederverwenden. Ohne Bild gilt eine Mindestlänge von 120 Zeichen. Querverweise und Freigaben werden nicht kopiert. Die Statistik weist Wiederverwendungen aus. Die Zeiten für Bildvorbereitung und Modellaufrufe können sich überschneiden.
 
@@ -319,12 +309,12 @@ Das Wissensnetz zeigt Fundstellen je Seite. Suche nach einem indexierten Begriff
 
 Probiere «Wie berechne ich die Holzfeuchte?» oder «Was ist Furnier?». Bei aktivierten Synonymen berücksichtigt die Suche die Absicht und priorisiert passende Inhalte innerhalb derselben Trefferstufe. Explizite Normenanfragen wie «SIA 241» priorisieren weiterhin Normen. Ohne Einschränkung auf Ordner, PDF, Prüfstatus oder Textart kann Kambium bis zu sechs weitere PDFs aus dem Wissensnetz ergänzen. «Ähnlicher Inhalt» beruht auf dem Vektorvergleich mit einer direkten Fundstelle, «Querverweis» auf einer gespeicherten Verbindung. Für die wörtliche Suche Synonyme deaktivieren.
 
-**Wissensnetz → Originale vergleichen** zeigt beide verknüpften Seiten im Hauptfenster. Jede Seite lässt sich unabhängig vergrössern. Bei veränderter Quelldatei den Bestand prüfen.
+**Analyse → Wissensnetz → Originale vergleichen** zeigt beide verknüpften Seiten im Hauptfenster. Jede Seite lässt sich unabhängig vergrössern. Bei veränderter Quelldatei den Bestand prüfen.
 
 ### 0.29 · Werte prüfen
 
 Kambium kennzeichnet OCR, PDF-Text und KI-Entwürfe. Zahlen aus dem Entwurf, die im Seitentext fehlen, sind ein Prüfhinweis. Sie können zum Beispiel in einer Grafik stehen.
 
-**Wissensnetz → Werte prüfen** vergleicht einzelne beschriftete Werte aus PDF- und OCR-Text in unterschiedlichen Dokumenten. «Dicke = 12 mm» und «Dicke: 1,2 cm» sind gleichwertig. Abweichende Werte können zu anderen Bauteilen, Bedingungen oder Normenausgaben gehören. Prüfe beide Originale und entscheide «Widerspruch» oder «Anderer Kontext». «Wieder öffnen» nimmt die Entscheidung zurück.
+**Analyse → Wissensnetz → Werte prüfen** vergleicht einzelne beschriftete Werte aus PDF- und OCR-Text in unterschiedlichen Dokumenten. «Dicke = 12 mm» und «Dicke: 1,2 cm» sind gleichwertig. Abweichende Werte können zu anderen Bauteilen, Bedingungen oder Normenausgaben gehören. Prüfe beide Originale und entscheide «Widerspruch» oder «Anderer Kontext». «Wieder öffnen» nimmt die Entscheidung zurück.
 
 Erkannt werden gleich benannte Grössen auf einer eigenen Zeile mit =, Doppelpunkt oder «beträgt» und unterstützter Einheit. Freitext, Bereiche, komplexe Tabellen und normative Gültigkeit erfordern eine eigene Kontrolle. Ein leerer Prüfbereich garantiert keine Widerspruchsfreiheit.

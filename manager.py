@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
     QTreeWidgetItem,
 )
 
+import categories
 from brand import symbol
 from dialogs import confirm_removal, edit_value
 from kambium_ui import (
@@ -30,7 +31,6 @@ from kambium_ui import (
     option,
     panel,
     search_input,
-    segments,
     split_view,
 )
 from structure import folders, under
@@ -61,8 +61,8 @@ def catalog(db):
     paths = defaultdict(list)
     for path, key in db.execute("select path,doc from originals order by path"):
         paths[key].append(path)
-    for key, name, standard, total, folder in db.execute(
-        "select id,name,standard,total,coalesce(folder,'') from documents left join placement on doc=id"
+    for key, name, category, total, folder in db.execute(
+        "select d.id,d.name,c.name,d.total,coalesce(folder,'') from documents d join classification k on k.doc=d.id join categories c on c.id=k.category left join placement p on p.doc=d.id"
     ):
         sources = set()
         for path in paths[key]:
@@ -74,7 +74,7 @@ def catalog(db):
             folder or "Oberste Ebene",
             names or "Ohne Quelle",
             total,
-            "Norm" if standard else "Unterlage",
+            category,
         )
         yield Document(
             key,
@@ -87,7 +87,7 @@ def catalog(db):
 
 
 class Documents(QAbstractTableModel):
-    titles = ("PDF", "Ordner", "Quelle", "Seiten", "Typ")
+    titles = ("PDF", "Ordner", "Quelle", "Seiten", "Kategorie")
 
     def __init__(self, parent):
         super().__init__(parent)
@@ -174,30 +174,44 @@ class Manager:
         if any(not d.sources for d in self.docs.values()):
             self.source.addItem("Ohne Quelle", "missing")
         self.filters.addWidget(self.source, 2)
-        self.kind = Picker()
-        self.kind.addItem("Alle Typen")
-        self.kind.addItem("Unterlagen", "Unterlage")
-        self.kind.addItem("Normen", "Norm")
-        self.type_options = segments(self.kind)
-        self.filters.addWidget(self.type_options)
         self.only = option("Nur Auswahl")
         self.filters.addWidget(self.only)
 
         split = split_view()
         split.setChildrenCollapsible(False)
         layout.addWidget(split, 1)
-        self.tree = folders_tree()
-        self.tree.setColumnCount(2)
-        self.tree.setHeaderLabels(["Ordner", "PDFs"])
-        self.tree.header().setStretchLastSection(False)
-        self.tree.header().setSectionResizeMode(0, QHeaderView.Stretch)
-        self.tree.header().setSectionResizeMode(1, QHeaderView.Fixed)
-        self.tree.setColumnWidth(1, 58)
-        self.tree.setMinimumWidth(218)
-        self.tree.setTextElideMode(Qt.ElideMiddle)
-        self.tree.setUniformRowHeights(True)
-        self.tree.setIndentation(14)
-        split.addWidget(self.tree)
+        sidebar = split_view()
+        sidebar.setOrientation(Qt.Vertical)
+        split.addWidget(sidebar)
+
+        def section(title):
+            tree = folders_tree()
+            tree.setColumnCount(2)
+            tree.setHeaderLabels([title, "PDFs"])
+            tree.header().setStretchLastSection(False)
+            tree.header().setSectionResizeMode(0, QHeaderView.Stretch)
+            tree.header().setSectionResizeMode(1, QHeaderView.Fixed)
+            tree.setColumnWidth(1, 52)
+            tree.setMinimumWidth(218)
+            tree.setTextElideMode(Qt.ElideRight)
+            tree.setIndentation(14)
+            sidebar.addWidget(tree)
+            return tree
+
+        self.kind = section("Kategorien")
+        self.kind.setRootIsDecorated(False)
+        totals = Counter(d.fields[4] for d in self.docs.values())
+        for name in (None, *categories.choices(self.db).values()):
+            count = totals[name] if name else len(self.docs)
+            item = QTreeWidgetItem(self.kind, [name or "Alle Kategorien", fmt(count)])
+            item.setTextAlignment(1, Qt.AlignCenter)
+            item.setForeground(1, QColor(DEFAULT.muted))
+            item.setData(0, Qt.UserRole, name)
+            item.setToolTip(0, item.text(0))
+        self.kind.setCurrentItem(self.kind.topLevelItem(0))
+        self.tree = section("Ordner")
+        sidebar.setSizes([248, 180])
+        sidebar.setStretchFactor(1, 1)
         counts = Counter()
         for d in self.docs.values():
             f = d.folder
@@ -270,7 +284,7 @@ class Manager:
         self.status = label("")
         line.addWidget(self.status, 1)
         if embedded:
-            self.type_button = button(line, "Typ ändern", self.switch_type)
+            self.type_button = button(line, "Kategorie ändern", self.switch_type)
             self.open_button = button(
                 line,
                 "Öffnen",
@@ -285,7 +299,7 @@ class Manager:
         self.tree.currentItemChanged.connect(self.refresh)
         self.query.textChanged.connect(self.refresh)
         self.source.currentIndexChanged.connect(self.refresh)
-        self.kind.currentIndexChanged.connect(self.refresh)
+        self.kind.currentItemChanged.connect(self.refresh)
         self.only.toggled.connect(self.refresh)
         self.table.clicked.connect(self.toggle)
         self.table.setToolTip("Klick zum Auswählen · Umschalttaste für einen Bereich")
@@ -300,11 +314,11 @@ class Manager:
 
     def refresh(self):
         only = self.only.isChecked()
-        for w in (self.tree, self.query, self.kind, self.type_options, self.source):
+        for w in (self.tree, self.query, self.kind, self.source):
             w.setEnabled(not only)
         folder = self.tree.currentItem().data(0, Qt.UserRole)
         src = self.source.currentData()
-        kind = self.kind.currentData()
+        kind = self.kind.currentItem().data(0, Qt.UserRole)
         words = fold(self.query.text()).split()
         rows = [
             d
@@ -324,7 +338,7 @@ class Manager:
         self.visible = {d.key for d in rows}
         self.marked_here = len(self.visible.intersection(self.model.selected))
         self.summary.setText(
-            f"{fmt(len(rows))} PDFs · {fmt(sum(d.fields[3] for d in rows))} Seiten"
+            f"{fmt(len(rows))} {'PDF' if len(rows) == 1 else 'PDFs'} · {fmt(sum(d.fields[3] for d in rows))} Seiten"
         )
         self.update_status()
 
@@ -343,7 +357,7 @@ class Manager:
         for b in (self.move, self.remove, self.clear):
             b.setEnabled(bool(count))
         if self.owner:
-            self.type_button.setEnabled(count == 1)
+            self.type_button.setEnabled(bool(count))
             self.open_button.setEnabled(count == 1)
         self.all.setEnabled(len(self.visible) > self.marked_here)
 
@@ -404,11 +418,21 @@ class Manager:
             self.finish(None)
 
     def switch_type(self):
-        if len(self.model.selected) == 1:
+        if not self.model.selected:
+            return
+        names = categories.choices(self.db)
+        name, ok = edit_value(
+            self.owner,
+            "Kategorie ändern",
+            self.detail + " · auch ausgeblendete Auswahl",
+            choices=list(names.values()),
+        )
+        if ok:
             with self.db:
-                self.db.execute(
-                    "update documents set standard=1-standard where id=?",
-                    (next(iter(self.model.selected)),),
+                categories.assign(
+                    self.db,
+                    self.model.selected,
+                    next(k for k, v in names.items() if v == name),
                 )
             self.owner.reload()
 
