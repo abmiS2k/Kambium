@@ -86,6 +86,23 @@ Die Suche funktioniert sofort nach dem Import. Die Analyse ist optional und ver�
 
 ### Schnellanalyse und Wissensnetz
 
+Unter **Analyse → Hermes · Schnellanalyse** zuerst die Seitengruppe wählen. Die Zahl neben jeder Gruppe gilt für die gesamte Bibliothek. Danach den Umfang auf drei, hundert oder alle passenden Seiten setzen. Das gilt auch bei null offenen Seiten.
+
+| Gruppe | Hermes-Wert für `scope` | Auswahl |
+| --- | --- | --- |
+| Noch nie analysiert | `open` | Standard für neue Seiten ohne bisherigen Eintrag |
+| Mit anderem Modell analysiert | `other` | Bekannter Modellname weicht vom gewählten Hauptmodell ab |
+| Mit aktuellem Modell analysiert | `current` | Gespeicherter Modellname stimmt mit dem Hauptmodell überein |
+| Unvollständig oder Modell unbekannt | `incomplete` | Etwa fehlende Antwort, reine Grafikanalyse oder unbekannte Herkunft |
+| Alle erneut analysieren | `all` | Gesamte Bibliothek inklusive bisher unbearbeiteter Seiten |
+
+Bei Neuanalysen verwendet Kambium das Hauptmodell ohne Zweitmodell und ohne Wiederverwendung alter Antworten. Erst eine erfolgreich gespeicherte Antwort ersetzt den bisherigen Entwurf und dessen ausgehende Querverweise. **Fortsetzen** verwendet die restliche Auswahl desselben Auftrags. Bei einem neuen Auftrag mit `all` oder `current` können dieselben Seiten wieder ausgewählt werden.
+
+**Laufdetails** zeigt die aktuelle Verteilung nach Modell und die letzten 30 Tages- und Modelleinträge. Die Tageszahlen zählen gespeicherte Ergebnisse einschliesslich erneuter Auswertung und Wiederverwendung. Ältere Ergebnisse ohne gespeicherten Zeitpunkt bleiben undatiert. Die Einstufung ist keine fachliche Qualitätsprüfung.
+
+Hermes kann mit `batch` und `{"action":"status"}` die Gruppen unter `scopes`, die Modelle unter `models` und den Verlauf unter `history` abrufen. Für eine ausdrücklich gewünschte Neuanalyse von bis zu 100 Seiten anderer Modelle dient `{"action":"start","scope":"other","limit":100}`. Nach dem Update bei Bedarf Hermes neu starten und über `skill_guide` den Skill aktualisieren.
+
+
 Öffne **Analyse**. Bei der ersten Verwendung führt dich **Hermes einrichten** zur Freigabe für alle importierten PDFs. Schliesse die Einrichtung und wähle über **Modell wählen** das lokale Modell. Die Freigabe und die Modellwahl starten noch keine Analyse.
 
 1. Wähle **Test · bis zu 3 Seiten** und dann **Starten**. Prüfe die Entwürfe über **Hermes-Ergebnisse**. Anschliessend kannst du bis zu 100 oder alle offenen Seiten verarbeiten. Die Auswahl umfasst auch Normen und gilt unabhängig von Suchfiltern.

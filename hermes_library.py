@@ -215,8 +215,10 @@ def save(db, ref, summary, links, *, model=MODEL, replace=False):
         if replace or (
             (not row["notes"] or row["model"] == "Grafikanalyse") and not old
         ):
+            import analysis_inventory
             import terminology
 
+            analysis_inventory.record(db, *key, model)
             terminology.index(db, *key, row["body"], body)
             visual = db.execute(
                 "select description from graphic_notes where doc=? and number=?", key

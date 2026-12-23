@@ -95,6 +95,8 @@ def draft(db, ref):
 def process(db, config, group, check, report, state):
     import fast_analysis
 
+    if config.get("replace"):
+        return fast_analysis.analyze(db, config, group, check, report)
     config = route(config, group)
     unique = {}
     copies = []

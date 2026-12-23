@@ -119,7 +119,9 @@ class Fast(unittest.TestCase):
 
     def test_resume_graph(self):
         s = self.launch(action="start", limit=3)
-        self.assertTrue(s["graph_only"])
+        self.assertTrue(s["network_updated"])
+        self.assertFalse(s["graph_only"])
+        s["graph_only"] = True
         job.write(self.root, job.STATE, s | dict(phase="Pausiert"))
         before = len(self.server.calls)
         resumed = self.launch(action="resume")
@@ -151,6 +153,45 @@ class Fast(unittest.TestCase):
         self.assertEqual(s["saved"], 2, s)
         self.assertEqual(self.bridge.run("status", {})["remaining"], 0)
         self.assertEqual(self.launch(action="start", limit=0)["calls"], 0)
+
+    def test_model_selection(self):
+        self.launch(action="start", limit=0)
+
+        def status():
+            return self.bridge.run("batch", dict(action="status"))
+
+        self.assertEqual(status()["scopes"]["current"], 5)
+        self.assertEqual(status()["history"][0]["count"], 5)
+        self.assertEqual(
+            self.launch(action="start", scope="other", limit=100)["calls"], 0
+        )
+        with self.db:
+            self.db.execute(
+                "update analysis_source set model='ChatGPT · Beispiel' where number<=2"
+            )
+        self.assertEqual(status()["scopes"]["other"], 3)
+        self.server.pause = True
+        self.assertEqual(
+            self.launch(action="start", scope="other", limit=2)["phase"], "Pausiert"
+        )
+        self.assertEqual(status()["scopes"]["other"], 3)
+        self.server.pause = False
+        s = self.launch(action="resume")
+        self.assertEqual((s["scope"], s["saved"]), ("other", 2))
+        self.assertEqual(status()["scopes"]["other"], 1)
+        self.assertEqual(
+            self.launch(action="start", scope="current", limit=2)["saved"], 2
+        )
+        with self.db:
+            self.db.execute("update analysis_source set partial=1 where number=3")
+        self.assertEqual(
+            self.launch(action="start", scope="incomplete", limit=100)["saved"], 1
+        )
+        self.assertEqual(self.launch(action="start", scope="all", limit=0)["saved"], 5)
+        self.assertEqual(status()["scopes"]["current"], 5)
+        self.assertEqual(self.launch(action="start", limit=100)["calls"], 0)
+        with self.assertRaises(ValueError):
+            self.bridge.run("batch", dict(action="start", scope="invalid", limit=1))
 
     def test_boundaries(self):
         first = dict(id=1, text="Holzfeuchte", comparison=[])
