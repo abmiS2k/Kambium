@@ -78,11 +78,13 @@ def command(root, action, limit=None):
             )
         if previous["phase"] in ACTIVE:
             raise engine.Problem("Analyse läuft bereits.")
+        graph_only = False
         if action == "resume":
             if previous["phase"] not in ("Pausiert", "Unterbrochen", "Fehler"):
                 raise engine.Problem("Kein unterbrochener Auftrag.")
             limit = previous["limit"]
-            if limit:
+            graph_only = previous.get("graph_only", False)
+            if limit and not graph_only:
                 limit -= previous["attempted"]
                 if limit <= 0:
                     raise engine.Problem("Umfang abgeschlossen.")
@@ -91,6 +93,7 @@ def command(root, action, limit=None):
         (root / STOP).unlink(missing_ok=True)
         state = dict(
             phase="Start",
+            graph_only=graph_only,
             started=time.time(),
             limit=limit,
             attempted=0,
@@ -172,14 +175,6 @@ def worker(root, run):
 
         try:
             check()
-            if not {config["model"], config.get("light", config["model"])}.issubset(
-                engine.discover(
-                    None if config.get("runtime") == "hermes" else config["port"], check
-                )
-            ):
-                raise engine.Problem(
-                    "Gewähltes Modell nicht verfügbar. Modellliste aktualisieren."
-                )
             with closing(connect(root)) as db:
                 page_index(db)
                 keys = [
@@ -188,13 +183,27 @@ def worker(root, run):
                         """select p.doc,p.number from page_lookup p join documents d on p.doc=d.id
                 left join hermes_drafts h on p.doc=h.doc and p.number=h.number where h.doc is null
                 order by d.standard,p.doc,p.number limit ?""",
-                        (state["limit"] or -1,),
+                        (0 if state.get("graph_only") else (state["limit"] or -1),),
                     )
                 ]
                 update(
                     phase="Indexierung", total=len(keys), library=lib.stats(db)["pages"]
                 )
                 if keys:
+                    if not {
+                        config["model"],
+                        config.get("light", config["model"]),
+                    }.issubset(
+                        engine.discover(
+                            None
+                            if config.get("runtime") == "hermes"
+                            else config["port"],
+                            check,
+                        )
+                    ):
+                        raise engine.Problem(
+                            "Gewähltes Modell nicht verfügbar. Modellliste aktualisieren."
+                        )
                     index_start = time.monotonic()
                     index = Index(db, checkpoint)
                     update(
@@ -223,7 +232,8 @@ def worker(root, run):
                                     "Drei Gruppen ohne gültigen Entwurf. JSON-Ausgabe und Denkmodus prüfen."
                                 )
                 import knowledge
-                update(phase="Vernetzung", indexed=0)
+
+                update(phase="Vernetzung", indexed=0, graph_only=True)
                 knowledge.rebuild(db, check, lambda n: update(indexed=n))
                 update(phase="Beendet")
         except Pause:

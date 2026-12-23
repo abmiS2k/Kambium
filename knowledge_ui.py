@@ -5,8 +5,9 @@ from pathlib import Path
 
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QHBoxLayout, QVBoxLayout
-from kambium_ui import Picker, btn, label, page, records, search_input, named
+
 import knowledge
+from kambium_ui import Picker, btn, label, named, page, records, search_input
 
 
 def title(row):
@@ -29,6 +30,7 @@ class Network:
         self.db = w.db
         self.view, box, head = page("Wissensnetz")
         self.refresh = btn("Netz aktualisieren", self.start)
+        head.addWidget(btn("Werte prüfen", lambda: review(w)))
         head.addWidget(self.refresh)
         self.status = label("")
         box.addWidget(self.status)
@@ -84,9 +86,9 @@ class Network:
     def start(self):
         self.refresh.setEnabled(False)
         self.status.setText("Seiten und Begriffe werden lokal verknüpft …")
-        with_pool = ThreadPoolExecutor(max_workers=1)
-        self.pending = with_pool.submit(knowledge.refresh, self.w.root)
-        with_pool.shutdown(wait=False)
+        pool = ThreadPoolExecutor(max_workers=1)
+        self.pending = pool.submit(knowledge.refresh, self.w.root)
+        pool.shutdown(wait=False)
         self.timer.start(200)
 
     def finish(self):
@@ -164,9 +166,10 @@ class Network:
 
 
 def compare(w, a, b):
-    from kambium_ui import panel, actions, ImagePane
     from PySide6.QtGui import QPixmap
-    from fast_analysis import original, Problem
+
+    from fast_analysis import Problem, original
+    from kambium_ui import ImagePane, actions, panel
 
     dlg, box = panel(w, "Originale vergleichen", 1250)
     line = QHBoxLayout()
@@ -189,5 +192,80 @@ def compare(w, a, b):
             column.addWidget(
                 label("Original nicht verfügbar oder geändert. Bestand prüfen.")
             )
+    actions(dlg, box, "Schliessen", cancel=False)
+    dlg.exec()
+
+
+def review(w):
+    import evidence
+    from kambium_ui import actions, panel
+
+    dlg, box = panel(w, "Abweichende Werte", 850)
+    box.addWidget(
+        label(
+            "Mögliche Widersprüche zwischen PDFs. Prüfe Geltungsbereich, Ausgabe und OCR am Original. Entscheidungen verändern keine Quelle."
+        )
+    )
+    listing = records()
+    listing.setMinimumHeight(165)
+    box.addWidget(listing, 1)
+    pager = QHBoxLayout()
+    prev = btn("Zurück", lambda: load(offset - 50))
+    next_page = btn("Weiter", lambda: load(offset + 50))
+    pager.addWidget(prev)
+    pager.addWidget(next_page)
+    box.addLayout(pager)
+    detail = label("")
+    box.addWidget(detail)
+    compare_btn = btn("Originale vergleichen", lambda: compare(w, *current[1:3]))
+    box.addWidget(compare_btn)
+    controls = QHBoxLayout()
+    verdicts = ["Widerspruch", "Anderer Kontext", "Offen"]
+    buttons = [
+        btn(v if v != "Offen" else "Wieder öffnen", lambda v=v: save(v))
+        for v in verdicts
+    ]
+    for button in buttons:
+        controls.addWidget(button)
+    box.addLayout(controls)
+    offset = 0
+    current = None
+    rows = []
+
+    def select(i):
+        nonlocal current
+        current = rows[i] if i >= 0 else None
+        compare_btn.setEnabled(bool(current))
+        for b, v in zip(buttons, verdicts):
+            b.setEnabled(bool(current) and current[3] != v)
+        if current:
+            detail.setText(
+                "\n\n".join(title(r) + "\n«" + r["quote"] + "»" for r in current[1:3])
+            )
+        else:
+            detail.setText(
+                "Keine vergleichbaren Abweichungen gefunden. Bei neuen Quellen das Netz aktualisieren."
+            )
+
+    def load(start=0):
+        nonlocal rows, offset
+        offset = max(0, start)
+        rows = evidence.cases(w.db, offset)
+        prev.setEnabled(offset > 0)
+        next_page.setEnabled(len(rows) > 50)
+        fill(
+            listing, [f"{v} · {a['quote']} · {b['quote']}" for _, a, b, v in rows[:50]]
+        )
+        if not rows:
+            select(-1)
+
+    def save(v):
+        i = listing.currentRow()
+        evidence.decide(w.db, current, v)
+        load(offset)
+        listing.setCurrentRow(i)
+
+    listing.currentRowChanged.connect(select)
+    load()
     actions(dlg, box, "Schliessen", cancel=False)
     dlg.exec()

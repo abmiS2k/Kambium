@@ -1,8 +1,9 @@
 """Intent-aware full text with bounded, offline expansion from the top source."""
 
 import re
-from semantic_index import concepts, unit
+
 from retrieval import search
+from semantic_index import concepts, unit
 
 INTENTS = [
     ("Formel", r"wie (?:berechne|ermittle) ich|berechnung|formel|calculate"),

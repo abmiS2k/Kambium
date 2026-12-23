@@ -1,9 +1,11 @@
 import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
+
 import test_core
-import page_pipeline as pipe
+
 import hermes_library as lib
+import page_pipeline as pipe
 from retrieval import page_index
 
 

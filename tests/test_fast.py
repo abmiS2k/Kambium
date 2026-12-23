@@ -117,6 +117,16 @@ class Fast(unittest.TestCase):
             time.sleep(0.1)
         self.fail(s)
 
+    def test_resume_graph(self):
+        s = self.launch(action="start", limit=3)
+        self.assertTrue(s["graph_only"])
+        job.write(self.root, job.STATE, s | dict(phase="Pausiert"))
+        before = len(self.server.calls)
+        resumed = self.launch(action="resume")
+        self.assertEqual(resumed["phase"], "Beendet")
+        self.assertEqual(len(self.server.calls), before)
+        self.assertEqual(self.bridge.run("status", {})["remaining"], 2)
+
     def test_detached(self):
         self.server.pause = True
         s = self.launch(action="start", limit=3)

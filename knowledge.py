@@ -5,10 +5,12 @@ import json
 import re
 from contextlib import closing
 
-from semantic_index import concepts, Index
+import evidence
+from semantic_index import Index, concepts
 
 
 def install(db):
+    evidence.install(db)
     db.executescript("""
     create table if not exists graph_pages(doc text,number integer,digest blob,kind text,excerpt text,primary key(doc,number)) without rowid;
     create table if not exists graph_terms(doc text,number integer,term text,primary key(doc,number,term)) without rowid;
@@ -72,7 +74,7 @@ def rebuild(db, check=lambda: None, progress=lambda _: None):
         for cursor, doc, n, body, summary, method, old, formula, pairs in rows:
             body = body or ""
             sig = hashlib.sha256(
-                json.dumps([1, body, summary, method, formula, pairs]).encode()
+                json.dumps([2, body, summary, method, formula, pairs]).encode()
             ).digest()
             if sig == old:
                 continue
@@ -80,11 +82,14 @@ def rebuild(db, check=lambda: None, progress=lambda _: None):
             excerpt = " ".join(body.split())[:210]
             if formula:
                 excerpt = "Formel · " + formula[:140] + "\n" + excerpt
-            updates.append((doc, n, sig, kind, excerpt, tags))
+            excerpt = evidence.confidence(method, body, summary) + "\n" + excerpt
+            updates.append(
+                (doc, n, sig, kind, excerpt, tags, list(evidence.extract(body)))
+            )
         if updates:
             with db:
                 db.execute("begin immediate")
-                for doc, n, sig, kind, excerpt, tags in updates:
+                for doc, n, sig, kind, excerpt, tags, claims in updates:
                     if not db.execute(
                         "select 1 from documents where id=?", (doc,)
                     ).fetchone():
@@ -100,6 +105,7 @@ def rebuild(db, check=lambda: None, progress=lambda _: None):
                         "insert into graph_terms values(?,?,?)",
                         ((doc, n, t) for t in tags),
                     )
+                    evidence.record(db, doc, n, claims)
                     changed += 1
         count += len(rows)
         progress(count)
