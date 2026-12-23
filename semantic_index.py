@@ -8,7 +8,7 @@ import subprocess
 import sys
 from array import array
 from collections import Counter, defaultdict
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from heapq import nlargest
 from pathlib import Path
 
@@ -85,7 +85,8 @@ class Index:
         delete from page_vectors where doc=old.id; end;
         """)
         # No live cursor or write lock during embedding or inference.
-        with encoder() as encode:
+        with ExitStack() as stack:
+            encode = None
             start = 0
             while True:
                 checkpoint(self.count)
@@ -107,6 +108,8 @@ class Index:
                     else:
                         self.add(key, json.loads(r["terms"]), r["space"], r["vector"])
                 if missing:
+                    if encode is None:
+                        encode = stack.enter_context(encoder())
                     codes = encode(
                         [" ".join(text.split())[:1440] for _, _, text in missing]
                     )

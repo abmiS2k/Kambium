@@ -141,6 +141,39 @@ def groups(root, db, index, keys, vision, check):
             yield group
 
 
+def output_format(prompts):
+    """Constrain decoding in llama.cpp; still validate all IDs and evidence locally."""
+
+    def obj(**properties):
+        return dict(
+            type="object",
+            properties=properties,
+            required=list(properties),
+            additionalProperties=False,
+        )
+
+    count = len(prompts)
+    maximum = max(len(p["comparison"]) for p in prompts)
+    string = dict(type="string")
+    page = dict(
+        id=dict(type="integer", enum=[p["id"] for p in prompts]), summary=string
+    )
+    if maximum:
+        link = obj(
+            target=dict(type="integer", enum=list(range(1, maximum + 1))),
+            reason=string,
+            source_quote=string,
+            target_quote=string,
+        )
+        page["links"] = dict(type="array", items=link, minItems=0, maxItems=maximum)
+    schema = obj(
+        pages=dict(type="array", items=obj(**page), minItems=count, maxItems=count)
+    )
+    return dict(
+        type="json_schema", json_schema=dict(name="kambium", strict=True, schema=schema)
+    )
+
+
 def infer(config, prompts, image, report):
     content = json.dumps(prompts, ensure_ascii=False, separators=(",", ":"))
     if image:
@@ -155,9 +188,10 @@ def infer(config, prompts, image, report):
             dict(role="system", content=SYSTEM),
             dict(role="user", content=content),
         ],
-        response_format={"type": "json_object"},
+        response_format=output_format(prompts),
         temperature=0.1,
-        max_tokens=800 * len(prompts) + 350,
+        max_tokens=500 * len(prompts)
+        + 180 * sum(len(p["comparison"]) for p in prompts),
         cache_prompt=True,
         chat_template_kwargs={"enable_thinking": False},
     )
@@ -206,6 +240,20 @@ def decode(entry, prompt, matches):
     return summary, links
 
 
+def mixed(summary, source, prompts):
+    # Retry a page alone when the model copies a distinguishing span from a neighbour.
+    words = summary.casefold().split()
+    own = source["text"].casefold()
+    others = [p["text"].casefold() for p in prompts if p["id"] != source["id"]]
+    if not others:
+        return False
+    for i in range(len(words) - 4):
+        phrase = " ".join(words[i : i + 5])
+        if len(phrase) >= 26 and phrase not in own and any(phrase in t for t in others):
+            return True
+    return False
+
+
 def analyze(db, config, group, check, report):
     if not group:
         return 0
@@ -221,6 +269,7 @@ def analyze(db, config, group, check, report):
             for i in range(0, len(text) - 200, 7400)
         ]
     )
+    saved = 0
     collected = {}
     for chunk in fragments:
         check()
@@ -230,11 +279,13 @@ def analyze(db, config, group, check, report):
             if len(group) > 1:
                 return sum(analyze(db, config, [item], check, report) for item in group)
             return 0
-        for ref, prompt, matches, _ in group:
+        for item in group:
+            ref, prompt, matches, _ = item
             record = decode(result[prompt["id"]], prompt, matches)
-            if record:
+            if record and mixed(record[0], prompt, prompts):
+                saved += analyze(db, config, [item], check, report)
+            elif record:
                 collected.setdefault(ref, []).append(record)
-    saved = 0
     for ref, parts in collected.items():
         if len(parts) != len(fragments):
             continue

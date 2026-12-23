@@ -134,6 +134,26 @@ class Fast(unittest.TestCase):
         self.assertEqual(self.bridge.run("status", {})["remaining"], 0)
         self.assertEqual(self.launch(action="start", limit=0)["calls"], 0)
 
+    def test_boundaries(self):
+        first = dict(id=1, text="Holzfeuchte", comparison=[])
+        second = dict(
+            id=2,
+            text="Die Faserrichtung muss beim Zuschnitt beachtet werden.",
+            comparison=[],
+        )
+        self.assertTrue(engine.mixed(second["text"], first, [first, second]))
+        self.assertFalse(engine.mixed(second["text"], second, [first, second]))
+        schema = engine.output_format([first, second])["json_schema"]["schema"][
+            "properties"
+        ]["pages"]
+        self.assertEqual(schema["maxItems"], 2)
+        self.assertNotIn("links", schema["items"]["properties"])
+        self.assertFalse(
+            engine.decode(
+                dict(summary="Holzfeuchte gemessen", links=[dict(target=1)]), first, []
+            )[1]
+        )
+
     def test_index(self):
         values = base64.b64encode(array("f", [1.0, -1.0, 2.0])).decode()
         with patch(
