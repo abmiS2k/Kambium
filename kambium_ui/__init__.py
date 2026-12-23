@@ -21,9 +21,11 @@ from .fields import Field, Fields, Stepper, Steps, port_input, secret_input
 from .forms import Form, actions, panel
 from .primitives import ImagePane, PageImage, btn, caption, label, named, page, task
 from .rows import DocumentRow, FormulaRow
+from .slider import SnapSlider
 from .theme import DEFAULT, Theme, install, stylesheet
 
 __all__ = [
+    "SnapSlider",
     "card_body",
     "data_table",
     "editor",
