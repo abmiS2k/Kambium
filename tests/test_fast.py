@@ -146,6 +146,18 @@ class Fast(unittest.TestCase):
         schema = engine.output_format([first, second])["json_schema"]["schema"][
             "properties"
         ]["pages"]
+        with patch.object(engine, "request", return_value={}) as req:
+            cfg = dict(port=8080, model="local")
+            engine.infer(cfg, [first, second], None, lambda usage: None)
+            self.assertEqual(
+                req.call_args.args[-1]["messages"][0]["content"], engine.NO_COMPARISON
+            )
+            engine.infer(
+                cfg, [dict(first, comparison=[{"target": 1}])], None, lambda usage: None
+            )
+            self.assertEqual(
+                req.call_args.args[-1]["messages"][0]["content"], engine.SYSTEM
+            )
         self.assertEqual(schema["maxItems"], 2)
         self.assertNotIn("links", schema["items"]["properties"])
         self.assertFalse(
