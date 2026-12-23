@@ -7,7 +7,7 @@ import analysis_inventory as inventory
 import batch_metrics
 import fast_job as job
 from hermes_library import access, stats
-from kambium_ui import Picker, btn, label, named, progress, task
+from kambium_ui import Picker, SnapSlider, btn, label, named, progress, task
 
 
 def phase_progress(state):
@@ -53,19 +53,14 @@ class Home:
         for value, title in inventory.SCOPES.items():
             self.scope.addItem(title, value)
         box.addWidget(self.scope)
-        self.limit = Picker()
+        self.limit = SnapSlider((3, 10, 25, 50, 100, 250, 500, 1000, 5000), "Seiten")
         self.limit.setAccessibleName("Umfang der Schnellanalyse")
-        for name, n in [
-            ("Test · bis zu 3 Seiten", 3),
-            ("Bis zu 100 Seiten", 100),
-            ("Alle passenden Seiten", 0),
-        ]:
-            self.limit.addItem(name, n)
+        self.limit_scope = None
+        box.addWidget(self.limit)
         self.more = btn("Laufdetails", self.details, "chevron-down")
         self.more.setCheckable(True)
         self.primary = btn("", self.execute, style="primary")
         self.results = btn("Hermes-Ergebnisse", lambda: results(self.w), style="action")
-        actions.addWidget(self.limit)
         row.insertWidget(1, self.more)
         actions.addStretch()
         actions.addWidget(self.results)
@@ -302,6 +297,10 @@ class Home:
         self.network_card.setVisible(action != "network")
         self.custom_card.setVisible(not active)
         self.chat_card.setVisible(not active)
+        self.limit.setTotal(eligible)
+        if self.limit_scope != scope or not eligible:
+            self.limit.setValue(3)
+            self.limit_scope = scope if eligible else None
         self.limit.setVisible(action == "start")
         self.primary.setEnabled(not pending)
         self.primary.setText(title)
@@ -328,7 +327,7 @@ class Home:
                 job.command(
                     self.root,
                     action,
-                    self.limit.currentData() if action == "start" else None,
+                    self.limit.limit() if action == "start" else None,
                     **(
                         {"scope": self.scope.currentData()}
                         if action == "start" and self.scope.currentData() != "open"

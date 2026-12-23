@@ -56,4 +56,5 @@ def install(window, theme=DEFAULT):
 
     if not hasattr(window, "interactions"):
         window.interactions = Interaction(window)
+    window.kambium_theme = theme
     window.setStyleSheet(stylesheet(theme))
