@@ -82,6 +82,7 @@ def task(layout, ic, title, description, action, fn):
     line.addLayout(text, 1)
     line.addWidget(btn(action, fn, style="action"))
     layout.addWidget(frame)
+    return frame
 
 
 class ImagePane(QWidget):

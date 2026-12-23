@@ -139,7 +139,12 @@ class Analysis(ScrollPage):
         self.w.history.setParent(self)
         self.w.history.hide()
 
-    def enter(self):
+    def custom(self):
+        self.enter(custom=True)
+
+    def enter(self, *, custom=False):
+        if self.running:
+            return
         w = self.w
         row = w.row
         self.current = dict(row) if row else None
@@ -161,7 +166,7 @@ class Analysis(ScrollPage):
         self.pages = pages
         self.revision = self.version()
         self.setup()
-        self.show_step(0)
+        self.show_step(0 if custom or not pages else 6)
 
     def version(self):
         db = self.w.db
@@ -191,13 +196,15 @@ class Analysis(ScrollPage):
             box.addWidget(named(label("Aufträge seit dem letzten Start"), "muted"))
             box.addWidget(self.w.history, 1)
             self.w.history.show()
-        else:
-            if n == 0:
-                from hermes_workspace import results
+        elif n == 6:
+            from analysis_home import Home
 
-                head.addWidget(
-                    btn("Hermes-Ergebnisse", lambda: results(self.w), style="action")
-                )
+            head.addWidget(btn("Auftragsverlauf", self.history, "history"))
+            self.home = Home(self)
+            box.addStretch()
+        else:
+            if n == 0 and self.pages:
+                head.addWidget(btn("Übersicht", self.enter, "chevron-left"))
             if n != 5:
                 head.addWidget(btn(" Verlauf", self.history, "history"))
             if n < 3:
@@ -474,7 +481,7 @@ class Analysis(ScrollPage):
 
     def prepare(self):
         if self.version() != self.revision:
-            self.enter()
+            self.custom()
             self.w.statusBar().showMessage(
                 "Bibliothek geändert. Bitte den Umfang erneut wählen."
             )
@@ -619,8 +626,14 @@ class Analysis(ScrollPage):
     def launch(self):
         if self.step != 2 or not self.next.isEnabled():
             return
-        if self.version() != self.revision:
+        import fast_job
+
+        if fast_job.status(self.w.root)["phase"] in fast_job.ACTIVE:
             self.enter()
+            self.w.statusBar().showMessage("Bitte zuerst die Schnellanalyse pausieren.")
+            return
+        if self.version() != self.revision:
+            self.custom()
             self.w.statusBar().showMessage(
                 "Bibliothek geändert. Bitte den Umfang erneut wählen."
             )
@@ -696,7 +709,7 @@ class Analysis(ScrollPage):
                 )
             )
         row = QHBoxLayout()
-        row.addWidget(btn("Neuer Auftrag", self.enter, "plus"))
+        row.addWidget(btn("Übersicht", self.enter, "chevron-left"))
         row.addStretch()
         row.addWidget(btn("Zur Suche", self.w.find_text, style="primary"))
         self.box.addLayout(row)

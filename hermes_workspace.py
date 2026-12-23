@@ -93,14 +93,6 @@ def results(w, current=False):
     selected = None
     progress = named(label(""), "muted")
     box.addWidget(progress)
-    if not current:
-        from fast_workspace import screen
-
-        def monitor():
-            screen(w)
-            reload()
-
-        box.addWidget(btn("Schnellanalyse · Fortschritt", monitor, style="action"))
     query = search_input("PDF oder Hermes-Entwurf suchen …", compact=True)
     entries = records()
     entries.setMinimumHeight(160)

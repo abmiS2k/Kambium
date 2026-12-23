@@ -1,0 +1,104 @@
+import time
+import unittest
+from unittest.mock import patch
+
+import test_core
+
+import fast_job as job
+from app import QApplication, Window
+
+
+class Home(unittest.TestCase):
+    def setUp(self):
+        test_core.Core.setUp(self)
+        self.app = QApplication.instance() or QApplication([])
+        self.w = Window(self.root)
+        self.addCleanup(self.w.close)
+        self.w.resize(1024, 640)
+        self.w.show()
+        self.w.navigate(2)
+        self.app.processEvents()
+        self.home = self.w.flow.home
+
+    def configure(self):
+        (self.root / "hermes-mcp.enabled").touch()
+        job.write(
+            self.root, job.CONFIG, dict(model="Test", vision=False, runtime="hermes")
+        )
+        self.home.refresh()
+
+    def test_start(self):
+        h = self.home
+        self.assertEqual(h.primary.text(), "Hermes einrichten")
+        with patch("fast_job.command") as call:
+            self.configure()
+            call.assert_not_called()
+            for i, n in enumerate([3, 100, 0]):
+                h.limit.setCurrentIndex(i)
+                h.primary.click()
+                call.assert_called_with(self.root, "start", n)
+            call.side_effect = ValueError("Start fehlgeschlagen")
+            h.primary.click()
+            self.assertTrue(h.error.isVisible())
+            self.assertEqual(self.w.flow.horizontalScrollBar().maximum(), 0)
+
+    def test_external_job(self):
+        self.configure()
+        h = self.home
+        state = dict(
+            phase="Analyse",
+            run="a",
+            library=2,
+            indexed=2,
+            total=1,
+            attempted=0,
+            saved=0,
+            input_tokens=0,
+            output_tokens=0,
+            calls=0,
+            elapsed=1,
+            started=time.time(),
+            limit=1,
+            **job.metrics.initial(),
+        )
+        with patch("fast_job.command") as call:
+            job.write(self.root, job.STATE, state)
+            h.primary.click()
+            call.assert_not_called()
+            self.assertEqual(h.primary.text(), "Pausieren")
+            h.primary.click()
+            call.assert_called_once_with(self.root, "pause", None)
+            with self.db:
+                self.db.execute(
+                    "insert into hermes_drafts select doc,number,'Entwurf' from pages where number=1"
+                )
+            state.update(
+                phase="Vernetzung", indexed=1, attempted=1, saved=1, graph_only=True
+            )
+            job.write(self.root, job.STATE, state)
+            h.refresh()
+            self.assertEqual((h.bar.value(), h.bar.maximum()), (1, 2))
+            self.assertEqual(h.coverage.value(), 1)
+            self.assertTrue(h.results.isVisible())
+            h.more.click()
+            self.assertTrue(h.metrics.isVisible())
+            job.write(self.root, job.STATE, state | dict(phase="Pausiert"))
+            h.refresh()
+            h.primary.click()
+            call.assert_called_with(self.root, "resume", None)
+
+    def test_routes(self):
+        self.w.flow.history()
+        self.w.flow.show_step(self.w.flow.previous)
+        self.assertEqual(self.w.flow.step, 6)
+        self.w.flow.custom()
+        self.assertEqual(self.w.flow.step, 0)
+        self.w.flow.enter()
+        with self.db:
+            self.db.execute(
+                "insert into hermes_drafts select doc,number,'Entwurf' from pages"
+            )
+        h = self.w.flow.home
+        h.refresh()
+        h.primary.click()
+        self.assertEqual(self.w.stack.currentIndex(), 7)

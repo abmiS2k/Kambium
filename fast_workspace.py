@@ -4,7 +4,6 @@ from concurrent.futures import ThreadPoolExecutor
 
 from PySide6.QtCore import QTimer
 
-import batch_metrics
 import fast_job as job
 from hermes_library import access
 from kambium_ui import (
@@ -18,7 +17,6 @@ from kambium_ui import (
     option,
     panel,
     port_input,
-    progress,
 )
 
 
@@ -107,7 +105,7 @@ def screen(w):
             job.CONFIG,
             selection(),
         )
-        message.setText("Gespeichert. Hermes kann jetzt mit batch starten.")
+        message.setText("Gespeichert. Unter Analyse kannst du den Lauf starten.")
         refresh()
 
     def disable():
@@ -121,33 +119,9 @@ def screen(w):
     box.addWidget(apply)
     box.addWidget(off)
     box.addWidget(message)
-    heading = named(label("Auftrag"), "subtitle")
-    box.addWidget(heading)
-    summary = label("")
-    box.addWidget(summary)
-    bar = progress()
-    box.addWidget(bar)
-
-    def execute(action):
-        try:
-            job.command(w.root, action, 3 if action == "start" else None)
-            message.setText(
-                "Pause nach aktueller Anfrage." if action == "pause" else ""
-            )
-        except (ValueError, OSError) as e:
-            message.setText(str(e))
-        refresh()
-
-    start = btn("3 offene Seiten testen", lambda: execute("start"), style="primary")
-    pause = btn("Pausieren", lambda: execute("pause"), style="action")
-    resume = btn("Fortsetzen", lambda: execute("resume"), style="action")
-    for b in (start, pause, resume):
-        box.addWidget(b)
     box.addWidget(
         named(
-            label(
-                "Läuft auch bei geschlossenem Fenster weiter. Ergebnisse unter Analyse → Hermes-Ergebnisse. Vor einem Update pausieren."
-            ),
+            label("Start, Fortschritt und Ergebnisse findest du unter Analyse."),
             "muted",
         )
     )
@@ -183,56 +157,12 @@ def screen(w):
         s = job.status(w.root)
         phase = s["phase"]
         busy = phase in job.ACTIVE
-        if busy and box.indexOf(heading) != 1:
-            for pos, widget in enumerate((heading, bar, summary, pause, resume), 1):
-                box.removeWidget(widget)
-                box.insertWidget(pos, widget)
-            dlg.verticalScrollBar().setValue(0)
         for control in (provider, scan_btn, port, model, light, vision, apply):
             control.setEnabled(not busy and pending is None)
         apply.setEnabled(not busy and pending is None and bool(model.currentText()))
-        enabled = s["configured"] and access(w.root)
         off.setVisible(s["configured"])
-        start.setVisible(enabled and not busy)
-        start.setEnabled(
-            job.read(w.root, job.CONFIG) == selection() and pending is None
-        )
-        pause.setVisible(busy)
-        resume.setVisible(enabled and phase in ("Pausiert", "Fehler", "Unterbrochen"))
-        resume.setEnabled(start.isEnabled())
-        text = phase
-        if "total" in s:
-            indexing = phase in ("Indexierung", "Vernetzung")
-            done, total = (
-                (s["indexed"], s["library"])
-                if indexing
-                else (s["attempted"], s["total"])
-            )
-            bar.setRange(0, max(total, 1))
-            bar.setValue(done)
-            text += f" · {done} von {total} Seiten"
-            if total:
-                text += f" ({100 * done / total:.1f} %)"
-            if not indexing:
-                text += (
-                    f"\n{s['saved']} gespeichert · {s['remaining_pages']} ausstehend"
-                )
-                if s["attempted"] > s["saved"]:
-                    text += f" · {s['attempted'] - s['saved']} ohne Entwurf"
-            text += f"\n{s['calls']} Modellaufrufe · {s['elapsed']:.0f} s"
-            if extra := batch_metrics.details(s):
-                text += "\n" + extra
-            text += (
-                f"\nTokens laut Server · {s['input_tokens']} ein / {s['output_tokens']} aus"
-                if s["input_tokens"]
-                else "\nKeine Tokenangaben vom Server"
-            )
-            if s.get("embedded") is not None:
-                text += f"\n{s['embedded']} Seiten mit Sprachvektor · Fachbegriffe als Ergänzung"
-            if s.get("error"):
-                text += "\n" + s["error"]
-        bar.setVisible("total" in s)
-        summary.setText(text)
+        if busy:
+            message.setText("Auftrag läuft. Zum Pausieren den Reiter Analyse öffnen.")
 
     def switched():
         port_field.setVisible(not automatic())
