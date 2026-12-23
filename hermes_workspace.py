@@ -65,12 +65,12 @@ def setup(w):
     for title, detail, action, value in [
         (
             "02   Hermes verbinden",
-            "Kambium zuerst in Programme installieren. Befehl im Terminal ausführen und alle sieben Werkzeuge auswählen. Kein Gateway-Schlüssel erforderlich.",
+            "Kambium zuerst in Programme installieren. Befehl im Terminal ausführen und alle acht Werkzeuge auswählen. Bei bestehender Verbindung im Terminal «hermes mcp configure kambium» ausführen und batch aktivieren.",
             "Terminalbefehl kopieren",
             command,
         ),
         (
-            "03   Skill erstellen lassen",
+            "03   Skill erstellen oder aktualisieren",
             "Hermes neu starten, Auftrag im Chat einfügen und das Anlegen des Skills bestätigen. Danach in einem neuen Chat testen.\n/kambium-bibliothek Analysiere die nächsten 3 offenen Seiten",
             "Auftrag für Hermes kopieren",
             PROMPT,
@@ -93,6 +93,14 @@ def results(w, current=False):
     selected = None
     progress = named(label(""), "muted")
     box.addWidget(progress)
+    if not current:
+        from fast_workspace import screen
+
+        def monitor():
+            screen(w)
+            reload()
+
+        box.addWidget(btn("Schnellanalyse · Fortschritt", monitor, style="action"))
     query = search_input("PDF oder Hermes-Entwurf suchen …", compact=True)
     entries = records()
     entries.setMinimumHeight(160)

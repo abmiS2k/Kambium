@@ -10,6 +10,8 @@ QT_QPA_PLATFORM=offscreen python -m unittest discover -s tests -v
 mkdir -p build
 python notices.py
 xcrun swiftc -target arm64-apple-macos13.0 -O Vision.swift -o build/KambiumVision
+xcrun swiftc -target arm64-apple-macos15.0 -O Embeddings.swift -o build/KambiumEmbeddings
+echo '["Holz und Leim"]' | build/KambiumEmbeddings | python -c 'import json,sys; assert len(json.load(sys.stdin))==1'
 QT_QPA_PLATFORM=offscreen python brand.py
 iconutil -c icns build/Kambium.iconset -o build/Kambium.icns
 extra=()
@@ -21,7 +23,7 @@ elif [[ "${GITHUB_ACTIONS:-}" == true ]]; then
     echo "macOS SDK 26 fehlt" >&2
     exit 1
 fi
-python -m PyInstaller --exclude-module pymupdf --exclude-module fitz --collect-data pypdfium2 --collect-all pypdfium2_raw --add-data 'build/Licenses:Licenses' ${extra[@]+"${extra[@]}"} --clean --noconfirm --windowed --name Kambium --icon build/Kambium.icns --target-arch arm64 --osx-bundle-identifier ch.werkblatt.import --add-binary "build/KambiumVision:." --add-data 'tessdata:tessdata' app.py
+python -m PyInstaller --exclude-module pymupdf --exclude-module fitz --collect-data pypdfium2 --collect-all pypdfium2_raw --add-data 'build/Licenses:Licenses' ${extra[@]+"${extra[@]}"} --clean --noconfirm --windowed --name Kambium --icon build/Kambium.icns --target-arch arm64 --osx-bundle-identifier ch.werkblatt.import --add-binary "build/KambiumVision:." --add-binary "build/KambiumEmbeddings:." --add-data 'tessdata:tessdata' app.py
 test -n "$(find dist/Kambium.app -name libpdfium.dylib -print -quit)"
 test -z "$(find dist/Kambium.app -iname '*mupdf*' -print -quit)"
 test -f dist/Kambium.app/Contents/Resources/Licenses/README.txt
@@ -49,10 +51,11 @@ proc = subprocess.run(
 init, listing = map(json.loads, proc.stdout.splitlines())
 assert init["result"]["serverInfo"]["name"] == "kambium"
 assert {t["name"] for t in listing["result"]["tools"]} == {
-    "skill_guide", "status", "next_pages", "read_page", "page_image", "search", "save_draft",
+    "batch", "skill_guide", "status", "next_pages", "read_page", "page_image", "search", "save_draft",
 }
 print("Kambium MCP stdio OK")
 MCP
+PYTHONPATH=.:tests TEST_BUNDLE="$PWD/dist/Kambium.app/Contents/MacOS/Kambium" QT_QPA_PLATFORM=offscreen python -m unittest -v test_fast.Fast.test_detached
 if [[ "${KAMBIUM_LOCAL_BUILD:-0}" == 1 ]]; then exit 0; fi
 stage=$(mktemp -d build/KambiumInstaller.XXXXXXXX)
 ditto dist/Kambium.app "$stage/Kambium.app"

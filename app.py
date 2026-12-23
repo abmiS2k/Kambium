@@ -7,6 +7,13 @@ if __name__ == "__main__":
     multiprocessing.freeze_support()
     import sys
 
+    if len(sys.argv) == 3 and sys.argv[1] == "kambium-worker":
+        from fast_job import worker
+        from library import HOME
+
+        worker(HOME, sys.argv[2])
+        raise SystemExit(0)
+
     if sys.argv[1:] == ["kambium-mcp"]:
         from hermes_mcp import serve
         from library import HOME
