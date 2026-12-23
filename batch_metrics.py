@@ -62,7 +62,7 @@ def snapshot(state, now):
     result = {k: v for k, v in state.items() if not k.startswith("_")}
     if "attempted" not in state:
         return result
-    running = state["phase"] in {"Start", "Indexierung", "Analyse"}
+    running = state["phase"] in {"Start", "Indexierung", "Analyse", "Vernetzung"}
     elapsed = max(0, now - state["started"]) if running else state["elapsed"]
     n = state["attempted"]
     total = state["total"]

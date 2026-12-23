@@ -11,6 +11,8 @@ MODEL = "Hermes · Kambium-Skill"
 
 
 def install(db):
+    import knowledge
+    knowledge.install(db)
     db.executescript("""
     CREATE TABLE IF NOT EXISTS reusable_pages(signature blob primary key,doc text,number integer);
     CREATE INDEX IF NOT EXISTS reuse_source ON reusable_pages(doc);

@@ -19,7 +19,7 @@ from semantic_index import Index
 CONFIG = "llama-batch.json"
 STATE = "llama-progress.json"
 STOP = "llama-pause"
-ACTIVE = {"Start", "Indexierung", "Analyse"}
+ACTIVE = {"Start", "Indexierung", "Analyse", "Vernetzung"}
 
 
 def read(root, name):
@@ -222,6 +222,9 @@ def worker(root, run):
                                 raise engine.Problem(
                                     "Drei Gruppen ohne gültigen Entwurf. JSON-Ausgabe und Denkmodus prüfen."
                                 )
+                import knowledge
+                update(phase="Vernetzung", indexed=0)
+                knowledge.rebuild(db, check, lambda n: update(indexed=n))
                 update(phase="Beendet")
         except Pause:
             update(phase="Pausiert")

@@ -42,7 +42,7 @@ class Design(unittest.TestCase):
         w.show()
         for width, height in [(1100, 710), (1440, 900)]:
             w.resize(width, height)
-            for route in range(7):
+            for route in range(8):
                 w.navigate(route)
                 for _ in range(4):
                     app.processEvents()

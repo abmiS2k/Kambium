@@ -202,7 +202,7 @@ def screen(w):
         resume.setEnabled(start.isEnabled())
         text = phase
         if "total" in s:
-            indexing = phase == "Indexierung"
+            indexing = phase in ("Indexierung", "Vernetzung")
             done, total = (
                 (s["indexed"], s["library"])
                 if indexing
