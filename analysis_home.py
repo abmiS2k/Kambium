@@ -144,7 +144,11 @@ class Home:
         self.coverage.setValue(c["done"])
         self.coverage.setAccessibleName("Analysierte Seiten")
         self.results.setVisible(bool(c["hermes_done"]))
-        ready = bool(allowed and cfg.get("model") and cfg.get("runtime") == "hermes")
+        ready = bool(
+            allowed
+            and cfg.get("model")
+            and cfg.get("runtime") in ("hermes", "rapid-mlx")
+        )
         self.settings.setVisible(ready and not active)
         scope = self.scope.currentData()
         eligible = self.inventory["scopes"][scope]
@@ -155,6 +159,7 @@ class Home:
                 filter(
                     None,
                     [
+                        "Rapid-MLX" if cfg.get("runtime") == "rapid-mlx" else "",
                         cfg.get("model"),
                         cfg.get("light"),
                         "Mit Seitenbildern" if cfg.get("vision") else "Nur Text",
@@ -190,6 +195,10 @@ class Home:
             self.status.setText(
                 f"{heading}   ·   {detail}{rate}   ·   {n(s['saved'])} gespeichert"
             )
+            if s.get("benchmark"):
+                self.status.setText(
+                    f"Modellvergleich · {phase} · {n(s.get('valid', 0))} von {n(s['total'])} gültig · keine Speicherung in der Bibliothek"
+                )
             tokens = (
                 f"{n(s['input_tokens'])} Tokens ein / {n(s['output_tokens'])} aus"
                 if s["input_tokens"]
@@ -201,7 +210,7 @@ class Home:
             ]
             if s.get("embedded") is not None:
                 lines.append(f"{n(s['embedded'])} Seiten mit Sprachvektor")
-            if s["attempted"] > s["saved"]:
+            if not s.get("benchmark") and s["attempted"] > s["saved"]:
                 lines.append(
                     f"{n(s['attempted'] - s['saved'])} bearbeitete Seiten ohne Entwurf"
                 )
@@ -221,8 +230,12 @@ class Home:
                 )
         self.metrics.setText("\n".join(lines or ["Noch keine Ergebnisse."]))
         self.details()
-        resume = phase in ("Pausiert", "Unterbrochen", "Fehler") and (
-            s.get("graph_only") or not s.get("limit") or s["attempted"] < s["limit"]
+        resume = (
+            not s.get("benchmark")
+            and phase in ("Pausiert", "Unterbrochen", "Fehler")
+            and (
+                s.get("graph_only") or not s.get("limit") or s["attempted"] < s["limit"]
+            )
         )
         if (
             not active
@@ -275,7 +288,14 @@ class Home:
             and not (resume and s.get("graph_only"))
         ):
             title = "Neu analysieren" if action == "start" else "Neuanalyse fortsetzen"
-            hint = "Das Hauptmodell ersetzt vorhandene Ergebnisse erst nach einer gültigen Antwort. Bisherige Querverweise der Seite werden neu erstellt."
+            hint = (
+                (
+                    "Mit Zweitmodell für einfache Texte. "
+                    if cfg.get("light_reanalysis") and scope in ("all", "incomplete")
+                    else "Mit Hauptmodell. "
+                )
+                + "Erst gültige Antworten ersetzen bisherige Ergebnisse und ausgehende Querverweise."
+            )
         if self.w.network.timer.isActive() and not active:
             action, title = "network", "Zum Wissensnetz"
             hint = "Das Wissensnetz wird gerade aktualisiert."

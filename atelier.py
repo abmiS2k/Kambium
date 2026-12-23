@@ -462,7 +462,9 @@ class Workspace:
         self.chat_card.action.setText("Konto prüfen" if cli else "Einrichten")
         cfg = read(self.root, CONFIG)
         enabled = access(self.root)
-        saved = cfg.get("model") if cfg.get("runtime") == "hermes" else None
+        saved = (
+            cfg.get("model") if cfg.get("runtime") in ("hermes", "rapid-mlx") else None
+        )
         self.hermes_card.description.setText(
             (
                 "Eingerichtet · "

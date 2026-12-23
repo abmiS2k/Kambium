@@ -245,6 +245,22 @@ class Fast(unittest.TestCase):
             ).fetchone()
         )
 
+    def test_benchmark(self):
+        import local_benchmark
+
+        before = self.bridge.run("status", {})
+        with patch.object(job.subprocess, "Popen"):
+            state = job.command(self.root, "benchmark")
+        job.worker(self.root, state["run"])
+        result = job.status(self.root)
+        self.assertEqual(result["phase"], "Beendet", result)
+        self.assertEqual((result["saved"], result["valid"], result["calls"]), (0, 3, 3))
+        self.assertEqual(self.bridge.run("status", {}), before)
+        self.assertIn("3/3", local_benchmark.results(self.root))
+        self.assertEqual(
+            self.db.execute("select count(*) from model_activity").fetchone()[0], 0
+        )
+
     def test_guards(self):
         for args in (
             dict(action="start"),
