@@ -12,6 +12,11 @@ MODEL = "Hermes · Kambium-Skill"
 
 def install(db):
     db.executescript("""
+    CREATE TABLE IF NOT EXISTS reusable_pages(signature blob primary key,doc text,number integer);
+    CREATE INDEX IF NOT EXISTS reuse_source ON reusable_pages(doc);
+    CREATE TRIGGER IF NOT EXISTS clear_reuse AFTER DELETE ON documents BEGIN
+      DELETE FROM reusable_pages WHERE doc=old.id;
+    END;
     CREATE TABLE IF NOT EXISTS hermes_drafts(
       doc TEXT, number INTEGER, summary TEXT NOT NULL, PRIMARY KEY(doc,number));
     CREATE TABLE IF NOT EXISTS hermes_links(

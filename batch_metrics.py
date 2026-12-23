@@ -130,6 +130,10 @@ def details(s):
             else f"{minutes} min"
         )
         lines.append(f"Noch ca. {duration} · Ende ca. {end:%d.%m. %H:%M}")
+    if s.get("duplicates") or s.get("light_pages"):
+        lines.append(
+            f"{s['duplicates']} wiederverwendet · {s['light_pages']} mit Zweitmodell"
+        )
     if "image_pages" in s:
         if s["image_percent"] is not None:
             lines.append(

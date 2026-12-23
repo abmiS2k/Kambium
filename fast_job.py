@@ -13,6 +13,7 @@ from threading import Thread
 import batch_metrics as metrics
 import fast_analysis as engine
 import hermes_library as lib
+import page_pipeline
 from semantic_index import Index
 
 CONFIG = "llama-batch.json"
@@ -93,6 +94,8 @@ def command(root, action, limit=None):
             started=time.time(),
             limit=limit,
             attempted=0,
+            duplicates=0,
+            light_pages=0,
             saved=0,
             calls=0,
             input_tokens=0,
@@ -169,8 +172,10 @@ def worker(root, run):
 
         try:
             check()
-            if config["model"] not in engine.discover(
-                None if config.get("runtime") == "hermes" else config["port"], check
+            if not {config["model"], config.get("light", config["model"])}.issubset(
+                engine.discover(
+                    None if config.get("runtime") == "hermes" else config["port"], check
+                )
             ):
                 raise engine.Problem(
                     "Gewähltes Modell nicht verfügbar. Modellliste aktualisieren."
@@ -197,11 +202,13 @@ def worker(root, run):
                     )
                     failures = 0
                     last = time.monotonic()
-                    for group in engine.groups(
-                        root, db, index, keys, config["vision"], check, state
+                    for group in page_pipeline.prepared(
+                        root, index, keys, config["vision"], check, state
                     ):
                         check()
-                        saved = engine.analyze(db, config, group, check, report)
+                        saved = page_pipeline.process(
+                            db, config, group, check, report, state
+                        )
                         now = time.monotonic()
                         metrics.completed(state, group, now - last)
                         last = now

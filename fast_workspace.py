@@ -41,11 +41,28 @@ def screen(w):
     port_field = Field("Port", port)
     box.addLayout(Fields(Field("Lokales Modell", model), port_field))
 
+    light = Picker()
+    light.addItem("Immer Hauptmodell verwenden")
+    if config.get("light"):
+        light.addItem(config["light"])
+        light.setCurrentIndex(1)
+    box.addLayout(
+        Fields(
+            Field(
+                "Kurze Textseiten · optional",
+                light,
+                "Für einfache Seiten kannst du ein schnelleres Modell wählen. Normen, Bilder und komplexe Seiten bleiben beim Hauptmodell.",
+            )
+        )
+    )
+
     def automatic():
         return provider.currentIndex() == 0
 
     def selection():
         route = dict(runtime="hermes") if automatic() else dict(port=port.value())
+        if light.currentIndex() > 0 and light.currentText() != model.currentText():
+            route["light"] = light.currentText()
         return dict(**route, model=model.currentText(), vision=vision.isChecked())
 
     port_field.setVisible(not automatic())
@@ -139,9 +156,15 @@ def screen(w):
         nonlocal pending
         if pending and pending.done():
             selected = model.currentText()
+            previous = light.currentText()
+            light.setCurrentIndex(0)
+            while light.count() > 1:
+                light.removeItem(1)
             model.clear()
             try:
                 model.addItems(pending.result())
+                light.addItems(pending.result())
+                light.setCurrentText(previous)
                 if selected and model.findText(selected) >= 0:
                     model.setCurrentText(selected)
                 elif selected or model.count() > 1:
@@ -165,7 +188,7 @@ def screen(w):
                 box.removeWidget(widget)
                 box.insertWidget(pos, widget)
             dlg.verticalScrollBar().setValue(0)
-        for control in (provider, scan_btn, port, model, vision, apply):
+        for control in (provider, scan_btn, port, model, light, vision, apply):
             control.setEnabled(not busy and pending is None)
         apply.setEnabled(not busy and pending is None and bool(model.currentText()))
         enabled = s["configured"] and access(w.root)
@@ -214,6 +237,9 @@ def screen(w):
     def switched():
         port_field.setVisible(not automatic())
         model.clear()
+        light.setCurrentIndex(0)
+        while light.count() > 1:
+            light.removeItem(1)
         vision.setChecked(False)
         message.clear()
         if automatic():
@@ -222,7 +248,7 @@ def screen(w):
             refresh()
 
     provider.currentIndexChanged.connect(switched)
-    port.valueChanged.connect(lambda: model.clear())
+    port.valueChanged.connect(lambda: switched())
     timer = QTimer(dlg)
     timer.timeout.connect(refresh)
     timer.start(800)

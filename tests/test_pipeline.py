@@ -1,0 +1,51 @@
+import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
+import test_core
+import page_pipeline as pipe
+import hermes_library as lib
+from retrieval import page_index
+
+
+class Pipeline(unittest.TestCase):
+    setUp = test_core.Core.setUp
+
+    def test_duplicate(self):
+        page_index(self.db)
+        doc = self.db.execute("select id from documents").fetchone()[0]
+        group = [
+            (
+                f"{doc}:{n}",
+                dict(text="Klebstoffe und Holz " * 10, standard=False),
+                [],
+                None,
+            )
+            for n in (1, 2)
+        ]
+        cfg = dict(model="gross", light="klein")
+        self.assertEqual(pipe.route(cfg, group)["model"], "klein")
+        image = (*group[0][:3], b"png")
+        self.assertIs(pipe.route(cfg, [image]), cfg)
+        self.assertNotEqual(
+            pipe.fingerprint(cfg, image), pipe.fingerprint(cfg, group[0])
+        )
+
+        def analyze(db, config, items, *args):
+            self.assertEqual(len(items), 1)
+            lib.save(db, items[0][0], "Klebstoffe und Holz", [])
+            return 1
+
+        with patch("fast_analysis.analyze", analyze):
+            state = dict(duplicates=0, light_pages=0)
+            self.assertEqual(
+                pipe.process(self.db, cfg, group, lambda: None, None, state), 2
+            )
+            self.assertEqual(state, dict(duplicates=1, light_pages=1))
+
+    def test_margin(self):
+        page = SimpleNamespace(
+            visual=True, marks=lambda: [], graphics=([1], False), margin_only=True
+        )
+        self.assertEqual(pipe.edge(page, "PDF", "Holz " * 50), 0)
+        self.assertEqual(pipe.edge(page, "OCR", "Holz " * 50), 1900)
+        self.assertEqual(pipe.edge(page, "PDF", "Zeichnung " * 50), 1900)
