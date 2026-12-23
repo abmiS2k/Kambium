@@ -69,6 +69,10 @@ class Network:
         right.addWidget(self.reason)
         self.jump = btn("Verknüpfung öffnen", lambda: self.show(self.target))
         right.addWidget(self.jump)
+        self.compare = btn(
+            "Originale vergleichen", lambda: compare(w, self.source, self.target)
+        )
+        right.addWidget(self.compare)
         self.pages.currentRowChanged.connect(self.select)
         self.targets.currentRowChanged.connect(self.choose)
         self.delay = QTimer(self.view)
@@ -147,6 +151,7 @@ class Network:
     def choose(self, i):
         self.target = self.others[i] if i >= 0 else None
         self.jump.setEnabled(i >= 0)
+        self.compare.setEnabled(i >= 0)
         self.reason.setText(
             self.target["reason"][:240]
             if self.target
@@ -156,3 +161,33 @@ class Network:
     def show(self, row):
         if row:
             self.w.open_source(row["doc"], row["number"])
+
+
+def compare(w, a, b):
+    from kambium_ui import panel, actions, ImagePane
+    from PySide6.QtGui import QPixmap
+    from fast_analysis import original, Problem
+
+    dlg, box = panel(w, "Originale vergleichen", 1250)
+    line = QHBoxLayout()
+    box.addLayout(line, 1)
+    for row in (a, b):
+        column = QVBoxLayout()
+        line.addLayout(column, 1)
+        column.addWidget(label(title(row)))
+        if "quote" in row.keys():
+            column.addWidget(label(row["quote"]))
+        try:
+            with original(w.root, w.db, row["doc"], True) as pdf:
+                image = QPixmap()
+                if not image.loadFromData(pdf[row["number"] - 1].png(3000)):
+                    raise ValueError
+            pane = ImagePane(image)
+            pane.setMinimumHeight(340)
+            column.addWidget(pane, 1)
+        except (OSError, Problem, ValueError, IndexError, RuntimeError):
+            column.addWidget(
+                label("Original nicht verfügbar oder geändert. Bestand prüfen.")
+            )
+    actions(dlg, box, "Schliessen", cancel=False)
+    dlg.exec()

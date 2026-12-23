@@ -26,3 +26,19 @@ class Network(unittest.TestCase):
         self.assertEqual(links[0]["standard"], 1)
         self.db.execute("delete from documents where standard=1")
         self.assertEqual(knowledge.related(self.db, rows[0]["doc"], 1), [])
+
+    def test_hybrid(self):
+        from hybrid import lookup
+
+        self.extra("Beispiel Holz")
+        knowledge.rebuild(self.db)
+        pref, _, rows = lookup(self.db, "Beispiel für Holz")
+        self.assertFalse(pref)
+        self.assertEqual(rows[0]["standard"], 1)
+        self.assertTrue(lookup(self.db, "SIA 241 Holz")[0])
+        self.db.execute(
+            "insert into hermes_links values(?,1,?,1,'Test','Holz','Holz')",
+            (rows[1]["doc"], rows[0]["doc"]),
+        )
+        self.assertEqual(lookup(self.db, "Klebstoffe")[2][-1]["related"], "Querverweis")
+        self.assertEqual(len(lookup(self.db, "Klebstoffe", scope="body")[2]), 1)
