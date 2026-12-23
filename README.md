@@ -6,6 +6,10 @@ Kambium ist eine lokale PDF-Bibliothek für Unterrichtsunterlagen, Normen und ha
 
 [Design und Komponenten](docs/Komponenten.md) · [Entwicklung und Freigabe](CONTRIBUTING.md)
 
+## Neu in 0.33.0
+
+Die Hermes-Schnellanalyse bündelt kurze Texte und vernetzt die Ergebnisse lokal. Mit freigegebenen Seitenbildern vergleicht der Modelltest automatisch Bild- und Texteingaben. [Anleitung](docs/Handbuch.md#schnellanalyse-und-wissensnetz)
+
 ## Neu in 0.32.0
 
 Hermes unterstützt Rapid-MLX neben llama.cpp. Vergleiche beide Laufzeiten mit denselben Seiten und unveränderten Entwürfen. Bei Neuanalysen lassen sich doppelte Modellaufrufe vermeiden. [Anleitung](docs/Handbuch.md#rapid-mlx-über-hermes)
