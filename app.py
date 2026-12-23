@@ -1030,6 +1030,8 @@ class Window(Workspace, Organizer, QMainWindow):
         self.fit_timer.stop()
         self.live.stop()
         self.calculator.preview_timer.stop()
+        self.network.delay.stop()
+        self.network.timer.stop()
         self.view.viewport().removeEventFilter(self)
         self.db.close()
         e.accept()
