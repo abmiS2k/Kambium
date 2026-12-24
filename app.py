@@ -1425,9 +1425,9 @@ if __name__ == "__main__":
     try:
         prepare()
     except (ValueError, OSError) as error:
-        from PySide6.QtWidgets import QLabel
+        from kambium_ui import label
 
-        win = QLabel(
+        win = label(
             str(error)
             if isinstance(error, ValueError)
             else "Bibliothek konnte nicht verschoben werden. Bitte Zugriffsrechte und Speicherort prüfen."
