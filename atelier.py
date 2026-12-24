@@ -18,7 +18,6 @@ from course_plan import choose_guide
 from kambium_ui import (
     DEFAULT,
     Banner,
-    Form,
     ScrollPage,
     btn,
     caption,
@@ -37,74 +36,213 @@ from updates import VERSION
 
 
 def guide(w, first=False):
-    if first and w.settings.value("tour/seen", False, type=bool):
+    if (
+        w.forms
+        or w.choice
+        or (first and w.settings.value("tour/seen", False, type=bool))
+    ):
         return
-    dlg = Form(w, "Schnellstart", 590, guide=True)
-    layout = dlg.body
-    hero = Banner(True)
-    layout.addWidget(hero)
-    content = QVBoxLayout()
-    content.setContentsMargins(38, 22, 38, 24)
-    content.setSpacing(12)
-    layout.addLayout(content)
-    labels = []
-    for name in ["kicker", "guideTitle", "body", "step"]:
-        t = named(label(""), name)
-        t.setAlignment(Qt.AlignCenter)
-        content.addWidget(t)
-        labels.append(t)
-    labels[2].setMinimumHeight(84)
+    from shiboken6 import isValid
+
+    from kambium_ui import Spotlight
+
+    initial = w.stack.currentIndex()
+    focus = w.focusWidget()
+    expanded = w.left.isHidden()
+    if expanded:
+        w.expand()
     steps = [
         (
-            "Deine Unterlagen sammeln",
-            "Wähle in der Bibliothek unter Importieren einen Ordner oder ziehe ihn aus dem Finder ins Hauptfenster. Kambium erfasst auch die Unterordner. Du entscheidest, ob du PDFs verknüpfst oder kopierst.",
+            1,
+            lambda: w.import_menu,
+            "PDFs aus dem Finder importieren",
+            "Wähle einen Hauptordner mit Unterordnern. Verknüpfe die Originale oder speichere lokale Kopien, wenn die Quelle nicht immer verfügbar ist.",
         ),
         (
-            "Die richtige Stelle finden",
-            "Drücke ⌘ F und gib einen Fachbegriff ein. Die Treffer erscheinen beim Tippen. Öffne einen Treffer, um die markierte Stelle im Original zu lesen. Normen haben einen eigenen Reiter.",
+            1,
+            lambda: w.structure_menu,
+            "Bibliothek gliedern",
+            "Lege Kategorien und Ordner an. Mit einer Modulübersicht als Vorlage kannst du dir Kursmodule vorschlagen lassen. Deine Quelldateien bleiben am bisherigen Ort.",
         ),
         (
-            "Bei Bedarf analysieren",
-            "Unter Analyse startest du die Schnellanalyse für offene Seiten. Für einzelne PDFs oder OCR wähle «Eigener Auftrag». Im Wissensnetz vergleichst du Quellen.",
+            1,
+            lambda: w.sources_menu,
+            "Änderungen übernehmen",
+            "Unter «Quellen verwalten» stellst du das Prüfintervall ein. Mit «Jetzt prüfen» suchst du sofort nach neuen oder geänderten PDFs.",
+        ),
+        (
+            0,
+            lambda: w.query,
+            "Offline suchen",
+            "Drücke ⌘ F und tippe etwa «Holzfeuchte». Die Treffer erscheinen beim Schreiben. Du kannst direkt nach dem Import suchen, auch ohne KI.",
+        ),
+        (
+            0,
+            lambda: w.groups[1],
+            "Normen finden",
+            "Der Reiter zeigt die Anzahl passender Normen. Wechsle hierher, wenn du eine Vorschrift nachschlagen möchtest.",
+        ),
+        (
+            0,
+            lambda: w.filter_button,
+            "Treffer eingrenzen",
+            "Öffne die Filter, um die Suche auf ein PDF oder auf Seiten mit Prüfhinweisen zu beschränken.",
+        ),
+        (
+            0,
+            lambda: w.full,
+            "Original gross lesen",
+            "Öffne einen Treffer und vergrössere die PDF-Ansicht. Mit Esc kehrst du zur Trefferliste zurück.",
+        ),
+        (
+            4,
+            lambda: w.glossary.term_query,
+            "Fachbegriffe nachschlagen",
+            "Suche etwa nach «Brettschichtholz». Wähle den Eintrag und dann «In Unterlagen suchen», um die Fundstellen im Original zu lesen.",
+        ),
+        (
+            6,
+            lambda: w.abbreviations.term_query,
+            "Abkürzungen auflösen",
+            "Gib ein Kürzel wie «MDF» ein. Vergleiche die ausgeschriebene Bezeichnung mit den Fundstellen in deinen Unterlagen.",
+        ),
+        (
+            5,
+            lambda: w.calculator.query,
+            "Formeln finden",
+            "Suche nach «Plattenfläche» oder dem Namen einer Quelle. Bei PDF-Formeln führt «Originalseite öffnen» zur Quelle und direkt zurück zur Rechnung.",
         ),
     ]
-    line = QHBoxLayout()
-    content.addLayout(line)
-    back = btn("Zurück", lambda: show(hero.step - 1))
-    skip = btn("Überspringen", dlg.reject)
-    go = btn(
-        "Weiter",
-        lambda: show(hero.step + 1) if hero.step < 2 else dlg.accept(),
-        style="primary",
+    if not w.calculator.catalog or w.calculator.shown:
+        steps.append(
+            (
+                5,
+                lambda: getattr(w.calculator, "precision", None) or w.calculator.query,
+                "Einheiten und Rundung",
+                "Wähle für jeden Wert die passende Einheit und stelle die Nachkommastellen ein. Ein ≈ kennzeichnet ein gerundetes Ergebnis.",
+            )
+        )
+    steps.extend(
+        [
+            (
+                3,
+                lambda: w.hermes_card.action,
+                "Lokal mit Hermes arbeiten",
+                "Wähle dein lokales Modell und erlaube bei Bedarf Seitenbilder. Mit «Hauptmodell vergleichen» kannst du die Geschwindigkeit prüfen, ohne Entwürfe zu ersetzen.",
+            ),
+            (
+                3,
+                lambda: w.chat_card.action,
+                "ChatGPT einrichten",
+                "Verknüpfe hier dein Konto, wenn du die Cloud nutzen möchtest. Modell und freigegebene Seiten wählst du später im Analyseauftrag.",
+            ),
+        ]
     )
-    go.setDefault(True)
-    line.addWidget(back)
-    line.addWidget(skip)
-    line.addStretch()
-    line.addWidget(go)
+    if (
+        w.flow.running
+        or (initial == 2 and w.flow.step != 6)
+        or not w.db.execute("select 1 from documents limit 1").fetchone()
+    ):
+        steps.append(
+            (
+                1,
+                lambda: w.links[2],
+                "Unterlagen analysieren",
+                "Nach dem Import wählst du hier Hermes oder ChatGPT. Im Auftragsverlauf kannst du gespeicherte Hermes-Entwürfe mit der Originalseite vergleichen.",
+            )
+        )
+    else:
+        if w.flow.step != 6 or not w.flow.widget():
+            w.flow.enter()
+        home = w.flow.home
 
-    def show(i):
-        hero.step = i
-        hero.update()
-        title, body = steps[i]
-        for t, s in zip(
-            labels,
-            [
-                f"KAMBIUM   /   SCHNELLSTART    {i + 1} VON 3",
-                title,
-                body,
-                "   ".join("━━" if j == i else "·" for j in range(3)),
-            ],
-        ):
-            t.setText(s)
-        go.setText("Zur Bibliothek" if i == 2 else "Weiter   →")
-        back.setVisible(i > 0)
+        def add(control, title, detail):
+            if not control.isHidden():
+                steps.append((2, lambda: control, title, detail))
 
-    show(0)
-    done = dlg.exec()
+        add(
+            home.scope,
+            "Seiten auswählen",
+            "Wähle offene Seiten oder eine Gruppe für eine Neuanalyse. Eine gültige neue Antwort ersetzt den bisherigen Entwurf.",
+        )
+        add(
+            home.limit,
+            "Mit wenigen Seiten beginnen",
+            "Ziehe den Regler auf 3 für einen Testlauf. Die Pfeiltasten ändern die Menge um eine Seite. Ganz rechts wählst du alle passenden Seiten.",
+        )
+        add(
+            home.more,
+            "Laufdetails lesen",
+            "Hier siehst du Laufzeit, Seiten pro Stunde, Modellaufrufe und den Anteil der Bildseiten. So kannst du Testläufe vergleichen.",
+        )
+        add(
+            home.results,
+            "Entwürfe nach Modell filtern",
+            "Wähle ein Modell und grenze die Ergebnisse mit der Suche ein. Du kannst Entwürfe einzeln oder für alle gefilterten Treffer entfernen.",
+        )
+        add(
+            w.flow.history_button,
+            "Qualität prüfen",
+            "Wähle einen Hermes-Lauf und öffne «Ergebnisse prüfen». Vergleiche Entwurf und PDF nebeneinander und markiere unpassende Seiten.",
+        )
+        add(
+            home.network_card.action
+            if not home.network_card.isHidden()
+            else home.primary,
+            "Quellen vernetzen",
+            "Im Wissensnetz findest du Seiten aus anderen PDFs mit gemeinsamen Begriffen. Vergleiche die Originale, wenn sich Angaben widersprechen.",
+        )
+    steps.extend(
+        [
+            (
+                3,
+                lambda: w.export_card.action,
+                "Bibliothek sichern",
+                "Exportiere PDFs und Suchindex als lokales Archiv. Archivierte Entwürfe und Bewertungen bleiben auf diesem Mac.",
+            ),
+            (
+                3,
+                lambda: w.update_card.action,
+                "Kambium aktuell halten",
+                "Pausiere laufende Analysen vor einem Update. Den Schnellstart kannst du jederzeit links unten erneut öffnen.",
+            ),
+        ]
+    )
+    loaded = set()
+    scroll = {s: s.verticalScrollBar().value() for s in (w.flow, w.stack.widget(3))}
+
+    def activate(n):
+        w.stack.setCurrentIndex(n)
+        for i, b in enumerate(w.links):
+            b.setChecked(i == (2 if n == 7 else n))
+        if n in loaded:
+            return
+        loaded.add(n)
+        if n == 1 and w.manager is None:
+            w.refresh_library()
+        elif n == 3:
+            w.provider_status()
+        elif n == 5 and not w.calculator.catalog:
+            w.calculator.load()
+        elif n in (4, 6):
+            directory = w.glossary if n == 4 else w.abbreviations
+            if not getattr(directory, "entries", None):
+                directory.load_terms()
+
+    done = Spotlight(w, steps, activate).start()
     w.settings.setValue("tour/seen", True)
+    for area, value in scroll.items():
+        area.verticalScrollBar().setValue(value)
     if done:
         w.navigate(1)
+    else:
+        w.stack.setCurrentIndex(initial)
+        for i, b in enumerate(w.links):
+            b.setChecked(i == (2 if initial == 7 else initial))
+        if expanded:
+            w.expand()
+        if focus and isValid(focus) and focus.isVisible():
+            focus.setFocus()
 
 
 def edit_category(w, rename):
@@ -138,42 +276,39 @@ def edit_category(w, rename):
 
 def library_page(w):
     view, layout, head = page("Bibliothek")
-    head.addWidget(
-        menu_button(
-            "Gliederung",
-            [
-                ("Neue Kategorie …", lambda: edit_category(w, False)),
-                ("Kategorie umbenennen …", lambda: edit_category(w, True)),
-                ("Modulübersicht auswählen …", lambda: choose_guide(w)),
-                ("Kursmodule vorschlagen …", w.course_folders),
-                ("Neuer Ordner …", lambda: w.folder_action("new")),
-                ("Umbenennen …", lambda: w.folder_action("rename")),
-                ("Entfernen …", lambda: w.folder_action("remove")),
-            ],
-            "doc",
-        )
+    w.structure_menu = menu_button(
+        "Gliederung",
+        [
+            ("Neue Kategorie …", lambda: edit_category(w, False)),
+            ("Kategorie umbenennen …", lambda: edit_category(w, True)),
+            ("Modulübersicht auswählen …", lambda: choose_guide(w)),
+            ("Kursmodule vorschlagen …", w.course_folders),
+            ("Neuer Ordner …", lambda: w.folder_action("new")),
+            ("Umbenennen …", lambda: w.folder_action("rename")),
+            ("Entfernen …", lambda: w.folder_action("remove")),
+        ],
+        "doc",
     )
-    head.addWidget(
-        menu_button(
-            "Importquellen",
-            [
-                ("Quellen verwalten …", w.sources_dialog),
-                ("Jetzt prüfen", lambda: w.sync(False)),
-            ],
-            "settings",
-        )
+    head.addWidget(w.structure_menu)
+    w.sources_menu = menu_button(
+        "Importquellen",
+        [
+            ("Quellen verwalten …", w.sources_dialog),
+            ("Jetzt prüfen", lambda: w.sync(False)),
+        ],
+        "settings",
     )
-    head.addWidget(
-        menu_button(
-            "Importieren",
-            [
-                ("Ordner importieren …", w.folder),
-                ("PDFs oder Bilder importieren …", w.load),
-            ],
-            "in",
-            True,
-        )
+    head.addWidget(w.sources_menu)
+    w.import_menu = menu_button(
+        "Importieren",
+        [
+            ("Ordner importieren …", w.folder),
+            ("PDFs oder Bilder importieren …", w.load),
+        ],
+        "in",
+        True,
     )
+    head.addWidget(w.import_menu)
     w.library_layout = layout
     return view
 
@@ -190,7 +325,7 @@ def action_page(w, settings=False):
             layout, "server", "Hermes", "", "Einrichten", w.hermes_settings
         )
         layout.addWidget(named(caption("Anwendung"), "subTitle"))
-        task(
+        w.update_card = task(
             layout,
             "download",
             "Updates",
@@ -198,7 +333,7 @@ def action_page(w, settings=False):
             "Updates …",
             w.check_updates,
         )
-        task(
+        w.export_card = task(
             layout,
             "library",
             "Bibliothek exportieren",

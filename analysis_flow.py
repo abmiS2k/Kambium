@@ -226,7 +226,8 @@ class Analysis(ScrollPage):
         elif n == 6:
             from analysis_home import Home
 
-            head.addWidget(btn("Auftragsverlauf", self.history, "history"))
+            self.history_button = btn("Auftragsverlauf", self.history, "history")
+            head.addWidget(self.history_button)
             self.home = Home(self)
             box.addStretch()
         else:

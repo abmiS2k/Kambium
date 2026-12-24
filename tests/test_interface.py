@@ -2,7 +2,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from PySide6.QtCore import QSettings, QTimer
+from PySide6.QtCore import QSettings, Qt, QTimer
+from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QPushButton
 
 from app import QApplication, Window
@@ -10,6 +11,55 @@ from atelier import guide
 
 
 class Interface(unittest.TestCase):
+    def test_spotlight(self):
+        import test_core
+
+        fixture = test_core.Core()
+        self.addCleanup(fixture.doCleanups)
+        fixture.setUp()
+        app = QApplication.instance() or QApplication([])
+        win = Window(fixture.root)
+        self.addCleanup(win.close)
+        win.settings = QSettings(str(fixture.root / "tour.ini"), QSettings.IniFormat)
+        win.resize(1024, 640)
+        win.show()
+        app.processEvents()
+        initial = win.stack.currentIndex()
+        seen = []
+        back = []
+
+        def inspect():
+            tour = win.forms[-1]
+            try:
+                QTest.keyClick(tour.go, Qt.Key_Right)
+                QTest.keyClick(tour.go, Qt.Key_Left)
+                back.append(tour.index)
+                for i in range(len(tour.steps)):
+                    app.processEvents()
+                    tour.position()
+                    seen.append(
+                        (
+                            tour.title.text(),
+                            tour.target().isVisible()
+                            and not tour.hole.isEmpty()
+                            and not tour.card.geometry().intersects(tour.hole),
+                        )
+                    )
+                    if i + 1 < len(tour.steps):
+                        tour.go.click()
+                QTest.keyClick(tour.go, Qt.Key_Escape)
+            finally:
+                if tour.loop.isRunning():
+                    tour.reject()
+
+        QTimer.singleShot(50, inspect)
+        guide(win)
+        self.assertEqual(back, [0])
+        self.assertIn(("Qualität prüfen", True), seen)
+        self.assertEqual([title for title, ok in seen if not ok], [])
+        self.assertEqual(win.stack.currentIndex(), initial)
+        self.assertFalse(win.forms)
+
     def test_controls(self):
         app = QApplication.instance() or QApplication([])
         with tempfile.TemporaryDirectory() as tmp:
@@ -35,7 +85,7 @@ class Interface(unittest.TestCase):
 
                 def finish():
                     go = win.forms[-1].findChild(QPushButton, "primary")
-                    for _ in range(3):
+                    for _ in range(len(win.forms[-1].steps)):
                         go.click()
 
                 QTimer.singleShot(50, finish)
