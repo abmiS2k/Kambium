@@ -142,3 +142,14 @@ Die Bibliothek kombiniert zwei `folders_tree()` in einer senkrechten `split_view
 ## SnapSlider
 
 Für Auftragsgrössen mit stark unterschiedlichen Werten. Übergib die Rastpunkte und die Einheit, aktualisiere die Obergrenze mit `setTotal`. `value()` liefert die genaue Zahl, `limit()` am rechten Ende 0 für alle. Pfeiltasten ändern um eins, das Mausrad scrollt die Seite.
+
+## Schnellstart
+
+`Spotlight` legt eine abgedunkelte Ebene direkt über das Hauptfenster. Jeder Schritt enthält den Bereichsindex, eine Funktion für das aktuelle Zielwidget, einen Titel und einen kurzen Handlungshinweis. Beispiel aus dem Aufbau in `atelier.guide`:
+
+```python
+steps = [(1, lambda: w.import_menu, "PDFs importieren", "Wähle einen Ordner im Finder.")]
+done = Spotlight(w, steps, activate).start()
+```
+
+`activate(index)` zeigt den Bereich ohne eine Aktion auszulösen. Nur verfügbare Schritte aufnehmen. Die Komponente scrollt das Ziel ins Bild und richtet den Hinweis beim Grössenwechsel neu aus. Bei Abbruch liefert sie `False`, damit der Aufrufer die vorige Ansicht wiederherstellen kann.

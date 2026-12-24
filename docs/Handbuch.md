@@ -2,11 +2,15 @@
 
 Ab Version 0.7.0 gibt es [lokale Builds und eine Auswahl lokaler Modelle](Lokal.md).
 
-## Wechsel von Werkblatt zu Kambium ab 0.4.1
+## Schnellstart
 
-Laufende Importe abschliessen und Werkblatt beenden. Kambium.app aus Kambium.dmg in Programme ziehen. Die alte App wird wegen des neuen Namens nicht automatisch ersetzt. Beide Apps greifen auf dieselbe Bibliothek zu und sollten nie gleichzeitig laufen. Nach dem Prüfen der Bibliothek kann Werkblatt.app aus Programme entfernt werden. Den Datenordner in Application Support beibehalten.
+Beim ersten Öffnen führt dich Kambium durch die Oberfläche. Der helle Ausschnitt zeigt die beschriebene Funktion. Mit ← und → wechselst du den Schritt. Esc beendet die Tour und bringt dich zurück zur vorherigen Ansicht. Die Tour startet weder einen Import noch eine Analyse.
 
-Für bereits installierte Versionen bleiben die macOS-Bundle-ID und der Bibliothekspfad erhalten. Ab dem nächsten Release nach 0.9.1 wird nur noch `Kambium.dmg` angeboten. Wer noch Werkblatt nutzt, lädt Kambium einmal manuell herunter. Neue Exporte tragen die Endung `.kambium`. Das Archivformat von `.werkblatt` bleibt erhalten.
+Über «Schnellstart» in der Seitenleiste kannst du die Tour wiederholen. Nach dem ersten Import kommen weitere Schritte zur Analyse hinzu.
+
+## Bibliothek auf dem Mac
+
+Beende vor dem Update laufende Importe, pausiere die Analyse und schliesse ältere App- und Hermes-Prozesse. Kambium verschiebt beim ersten Start die frühere Bibliothek samt Datenbank, Kopien und Analyseverlauf nach `~/Library/Application Support/Kambium/Bibliothek/`. Verknüpfte Originale bleiben an ihrem Speicherort. Bei zwei vorhandenen Bibliotheken stoppt der Umstieg ohne Überschreiben. Sichere beide Ordner separat. Öffne danach keine ältere App-Version mehr.
 
 ## Auf dem Mac starten
 
@@ -84,6 +88,12 @@ Unter **Bibliothek → Gliederung → Kursmodule vorschlagen** öffnest du die V
 
 Die Suche funktioniert sofort nach dem Import. Die Analyse ist optional und verändert die Originale nicht.
 
+### Analysen entfernen
+
+Unter **Analyse → Hermes-Ergebnisse** kannst du das Modell wählen und nach Dateiname oder Inhalt suchen. **Entwurf entfernen** betrifft die ausgewählte Seite. **Gefilterte entfernen** betrifft sämtliche Treffer des gewählten Modells, auch auf weiteren Trefferseiten. Prüfe die Anzahl vor dem Bestätigen. Die Seiten stehen danach erneut für die Analyse bereit. Die Originale bleiben unverändert.
+
+Unter **Analyse → Auftragsverlauf → Lauf entfernen** löschst du separat die archivierten Fassungen und Bewertungen eines Laufs. Aktuelle Entwürfe bleiben dabei erhalten.
+
 ### Ergebnisse eines Hermes-Laufs prüfen
 
 Öffne **Analyse → Auftragsverlauf**, wähle Datum und Lauf und dann **Ergebnisse prüfen**. Links steht der damalige Entwurf mit Modell, rechts die PDF-Seite mit Zoom. Die Seitenzahl zählt ab der ersten PDF-Seite inklusive Deckblatt. Sie kann von der gedruckten Nummer abweichen. Prüfe Masse, Formeln und Grafiken am Original.
@@ -147,7 +157,7 @@ Gespeicherte Entwürfe lassen sich offline ohne weitere KI durchsuchen. Die Orig
 
 Über **Bibliothek → Importieren** öffnet sich auf dem Mac die native Dateiauswahl für Hauptordner oder einzelne Dateien.
 
-1. Über **PDFs importieren** eine oder mehrere Dateien auswählen. Die Originale bleiben unverändert. Optionale Kopien und der Seitenindex liegen in `~/Library/Application Support/Werkblatt/`. Identische Dateien werden anhand von SHA-256 übersprungen.
+1. Über **PDFs importieren** eine oder mehrere Dateien auswählen. Die Originale bleiben unverändert. Optionale Kopien und der Seitenindex liegen in `~/Library/Application Support/Kambium/Bibliothek/`. Identische Dateien werden anhand von SHA-256 übersprungen.
 2. SIA-, DIN-, ISO- und SN_-Dateinamen werden als Normen vorbelegt. Die Auswahl oben links auf ein Dokument setzen und bei Bedarf **Typ ändern**. Zurück auf **Alle Dokumente** wechseln.
 3. **Klebstoffe** priorisiert Unterlagen, **Normen Klebstoffe** priorisiert Normen. Beide Gruppen zeigen die Anzahl Dokumente. Menü und Ergebnisse lassen sich über die Trennlinie verbreitern. Goldgelbe Markierungen liegen über der Vorschau.
 4. Optional **Einstellungen → Hermes** oder **Einstellungen → ChatGPT** einrichten. Die Suche funktioniert auch ohne Modell.

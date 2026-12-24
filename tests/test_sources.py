@@ -58,7 +58,7 @@ class Sources(unittest.TestCase):
         synchronize(self.root, quiet)
         self.assertEqual(len(search(self.db, "Schreinerarbeiten")[2]), 1)
         with self.assertRaises(FileNotFoundError):
-            export(self.root, self.root / "test.werkblatt")
+            export(self.root, self.root / "test.kambium")
 
     def test_moves_and_additions(self):
         self.batch(True)
@@ -86,7 +86,7 @@ class Sources(unittest.TestCase):
 
     def test_export_no_source_paths(self):
         self.batch()
-        out = self.root / "export.werkblatt"
+        out = self.root / "export.kambium"
         export(self.root, out)
         with zipfile.ZipFile(out) as z:
             self.assertEqual(z.read("pdf/" + self.key + ".pdf"), self.p.read_bytes())

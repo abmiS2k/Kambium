@@ -1,6 +1,7 @@
 """Setup and inspect local Hermes work without opening another app window."""
 
 import shlex
+import sqlite3
 import sys
 from pathlib import Path
 
@@ -97,11 +98,37 @@ def setup(w):
 
 
 def results(w, current=False):
-    dlg, box = panel(w, "Hermes · Verknüpfungen", 600)
+    from PySide6.QtWidgets import QHBoxLayout
+
+    import draft_management as drafts
+    import fast_job
+    from kambium_ui import Picker
+
+    dlg, box = panel(w, "Hermes · Ergebnisse", 730)
+    model = Picker()
+    model.setAccessibleName("Modell filtern")
+    box.addWidget(model)
+    model.setVisible(not current)
+    offset = 0
+
+    def populate():
+        choice = model.currentData()
+        model.blockSignals(True)
+        model.clear()
+        model.addItem("Alle Modelle", None)
+        for name, count in drafts.models(w.db):
+            model.addItem(f"{name or 'Modell unbekannt'} · {count}", name)
+        model.setCurrentIndex(
+            max(0, model.findData(choice)) if choice is not None else 0
+        )
+        model.blockSignals(False)
+
+    if not current:
+        populate()
     selected = None
     progress = named(label(""), "muted")
     box.addWidget(progress)
-    query = search_input("PDF oder Hermes-Entwurf suchen …", compact=True)
+    query = search_input("PDF oder Entwurf suchen …", compact=True)
     entries = records()
     entries.setMinimumHeight(160)
     box.addWidget(query)
@@ -133,6 +160,7 @@ def results(w, current=False):
     def show(i):
         original.setEnabled(i >= 0)
         inspect.setEnabled(i >= 0)
+        single.setEnabled(i >= 0)
         linked.hide()
         links.clear()
         targets.clear()
@@ -141,6 +169,7 @@ def results(w, current=False):
         if i < 0:
             return
         r = rows[i]
+        origin.setText((r["model"] or "Modell unbekannt") if not current else "")
         summary.setText(
             f"KI-Entwurf · {Path(r['name']).name} · PDF-Seite {r['number']}\n\n"
             + r["summary"]
@@ -176,14 +205,12 @@ def results(w, current=False):
                 )
             )
         else:
-            rows.extend(
-                w.db.execute(
-                    """select h.doc,h.number,d.name,h.summary from hermes_drafts h join documents d on d.id=h.doc
-              where ?1='' or instr(lower(h.summary),lower(?1)) or instr(lower(d.name),lower(?1))
-              order by h.rowid desc limit 100""",
-                    (q,),
-                )
-            )
+            matches = drafts.select(w.db, model.currentData(), q, 101, offset)
+            rows.extend(matches[:100])
+            prev.setEnabled(offset > 0)
+            more.setEnabled(len(matches) > 100)
+            bulk.setEnabled(bool(rows) and model.currentIndex() > 0)
+            origin.clear()
         progress.setText(
             f"{counts['done']} von {counts['pages']} Seiten analysiert · {counts['remaining']} offen · {counts['links']} Querverweise"
         )
@@ -192,26 +219,98 @@ def results(w, current=False):
         if rows:
             entries.setCurrentRow(0)
         else:
-            summary.setText(
-                "Keine Treffer."
-                if q
-                else "Noch keine Hermes-Entwürfe. Unter Einstellungen → Hermes einrichten."
-            )
+            summary.setText("Keine Treffer." if q else "Keine Entwürfe vorhanden.")
             links.hide()
             follow.hide()
 
     timer = QTimer(dlg)
     timer.setSingleShot(True)
     timer.timeout.connect(reload)
-    query.textChanged.connect(lambda: timer.start(180))
+
+    def goto(n):
+        nonlocal offset
+        offset = max(n, 0)
+        timer.stop()
+        reload()
+
+    def search():
+        nonlocal offset
+        offset = 0
+        timer.start(180)
+
+    query.textChanged.connect(search)
+    model.currentIndexChanged.connect(lambda: goto(0))
     query.setVisible(not current)
     entries.setVisible(not current)
-    if not current:
-        box.addWidget(
-            named(
-                label("Die 100 neuesten Treffer · PDF-Angaben haben Vorrang."), "muted"
+    origin = named(label(""), "muted")
+    origin.setVisible(not current)
+    box.insertWidget(box.indexOf(summary), origin)
+    prev = btn("Vorherige 100", lambda: goto(offset - 100))
+    more = btn("Weitere Treffer", lambda: goto(offset + 100))
+
+    def delete(all_matches):
+        if timer.isActive():
+            goto(0)
+            return
+        items = (
+            drafts.select(w.db, model.currentData(), query.text().strip())
+            if all_matches
+            else [rows[entries.currentRow()]]
+        )
+        if not items:
+            return
+        confirm, layout = panel(w, "Analysen entfernen?", 540)
+        description = (
+            (items[0]["model"] or "Modell unbekannt")
+            if all_matches
+            else f"{items[0]['name']} · PDF-Seite {items[0]['number']}"
+        )
+        layout.addWidget(
+            label(
+                f"{description} · "
+                + (
+                    "1 aktueller Entwurf"
+                    if len(items) == 1
+                    else f"{len(items)} aktuelle Entwürfe"
+                )
+                + (" aus allen Trefferseiten" if all_matches else "")
+                + ". Die Seiten werden wieder für die Analyse geöffnet. Originale, Grafik-OCR und archivierte Läufe bleiben erhalten."
             )
         )
+        actions(confirm, layout, "Entfernen", True)
+        if confirm.exec():
+            try:
+                if w.job and w.job.isRunning():
+                    raise ValueError("Bitte laufende Aufträge zuerst abschliessen.")
+                with fast_job.lock(w.root, "llama-control.lock"):
+                    if fast_job.status(w.root)["phase"] in fast_job.ACTIVE:
+                        raise ValueError("Bitte die Analyse zuerst pausieren.")
+                    drafts.remove(w.db, items)
+            except sqlite3.Error:
+                progress.setText(
+                    "Entfernen fehlgeschlagen. Die Bibliothek wurde nicht geändert."
+                )
+                return
+            except (ValueError, OSError) as e:
+                progress.setText(str(e))
+                return
+            populate()
+            goto(0)
+
+    single = btn("Entwurf entfernen", lambda: delete(False))
+    bulk = btn("Gefilterte entfernen", lambda: delete(True))
+    if not current:
+        for pair in ((prev, more), (single, bulk)):
+            buttons = QHBoxLayout()
+            for button in pair:
+                buttons.addWidget(button)
+            box.addLayout(buttons)
+        bulk.setToolTip(
+            "Wähle zuerst ein Modell. Die Suche grenzt die Auswahl weiter ein."
+        )
+    else:
+        for button in (prev, more, single, bulk):
+            button.hide()
     original = btn(
         "Originalseite öffnen",
         lambda: choose(

@@ -22,9 +22,11 @@ from .forms import Form, actions, panel
 from .primitives import ImagePane, PageImage, btn, caption, label, named, page, task
 from .rows import DocumentRow, FormulaRow
 from .slider import SnapSlider
+from .spotlight import Spotlight
 from .theme import DEFAULT, Theme, install, stylesheet
 
 __all__ = [
+    "Spotlight",
     "SnapSlider",
     "card_body",
     "data_table",

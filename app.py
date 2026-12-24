@@ -9,14 +9,18 @@ if __name__ == "__main__":
 
     if len(sys.argv) == 3 and sys.argv[1] == "kambium-worker":
         from fast_job import worker
-        from library import HOME
+        from library import HOME, prepare
+
+        prepare()
 
         worker(HOME, sys.argv[2])
         raise SystemExit(0)
 
     if sys.argv[1:] == ["kambium-mcp"]:
         from hermes_mcp import serve
-        from library import HOME
+        from library import HOME, prepare
+
+        prepare()
 
         serve(HOME)
         raise SystemExit(0)
@@ -1058,12 +1062,15 @@ class Window(Workspace, Organizer, QMainWindow):
     def display_metrics(self, percent, seconds):
         self.bar.setRange(0, 100)
         self.bar.setValue(percent)
+        from batch_metrics import remaining as eta
+
         remaining = (
             "Fertig"
             if percent == 100
             else "Restzeit wird geschätzt …"
             if seconds is None
-            else "Restzeit ca. " + duration(max(seconds, 1))
+            else "Restzeit ca. "
+            + (eta(seconds) if seconds >= 3600 else duration(max(seconds, 1)))
         )
         self.time_left.setText(f"{percent} %   ·   {remaining}")
 
@@ -1413,6 +1420,24 @@ if __name__ == "__main__":
                 raise RuntimeError("OCR oder Vorschau fehlgeschlagen")
             win.close()
         sys.exit(0)
+    from storage_upgrade import prepare
+
+    try:
+        prepare()
+    except (ValueError, OSError) as error:
+        from kambium_ui import label
+
+        win = label(
+            str(error)
+            if isinstance(error, ValueError)
+            else "Bibliothek konnte nicht verschoben werden. Bitte Zugriffsrechte und Speicherort prüfen."
+        )
+        win.setWindowTitle("Kambium · Bibliothek")
+        win.setWordWrap(True)
+        win.setMargin(24)
+        win.resize(540, 180)
+        win.show()
+        sys.exit(app.exec())
     win = Window()
     win.show()
     win.render()

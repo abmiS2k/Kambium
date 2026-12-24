@@ -14,7 +14,9 @@ tag=$(gh api "repos/$repo/releases/latest" --jq .tag_name)
 [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "Ungültiges Release."
 target="$HOME/Applications/Kambium.app"
 if [[ -e "$target" ]]; then
-    [[ ! -L "$target" && "$(plutil -extract CFBundleIdentifier raw "$target/Contents/Info.plist")" == ch.werkblatt.import ]] || fail "Andere App am Installationsort."
+    old_id=$(python3.12 -c 'from storage_upgrade import OLD_ID; print(OLD_ID)')
+    installed_id=$(plutil -extract CFBundleIdentifier raw "$target/Contents/Info.plist")
+    [[ ! -L "$target" && ( "$installed_id" == ch.kambium.import || "$installed_id" == "$old_id" ) ]] || fail "Andere App am Installationsort."
     current=$(plutil -extract CFBundleShortVersionString raw "$target/Contents/Info.plist")
     if [[ "v$current" == "$tag" ]]; then echo "Kambium $tag ist bereits installiert."; exit 0; fi
     python3.12 -c 'import sys; assert tuple(map(int,sys.argv[1].split("."))) < tuple(map(int,sys.argv[2].split(".")))' "$current" "${tag#v}" || fail "Keine neuere Version."

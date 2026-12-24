@@ -3,7 +3,15 @@
 import ctypes as c
 import sys
 
-SERVICE = b"ch.werkblatt.import.hermes"
+from storage_upgrade import OLD_SERVICE
+
+SERVICE = b"ch.kambium.import.hermes"
+
+
+class MissingKey(ValueError):
+    pass
+
+
 MISSING = -25300
 DUPLICATE = -25299
 
@@ -12,11 +20,11 @@ def available():
     return sys.platform == "darwin"
 
 
-def _access(port, operation, secret=None):
+def _access(port, operation, secret=None, service=SERVICE):
     if not available() or not 1 <= port <= 65535:
         raise ValueError("macOS-Schlüsselbund nicht verfügbar.")
     account = f"127.0.0.1:{port}".encode()
-    identity = (None, len(SERVICE), SERVICE, len(account), account)
+    identity = (None, len(service), service, len(account), account)
     try:
         security = c.CDLL("/System/Library/Frameworks/Security.framework/Security")
         core = c.CDLL(
@@ -76,7 +84,7 @@ def _access(port, operation, secret=None):
         if status == MISSING:
             if operation == "delete":
                 return
-            raise ValueError(
+            raise MissingKey(
                 "Kein Schlüssel im Schlüsselbund gefunden. Bitte erneut eingeben."
             )
         check(status)
@@ -104,7 +112,14 @@ def _access(port, operation, secret=None):
 
 
 def read(port):
-    return _access(port, "read")
+    try:
+        return _access(port, "read")
+    except MissingKey:
+        secret = _access(port, "read", service=OLD_SERVICE)
+        _access(port, "save", secret)
+        if _access(port, "read") == secret:
+            _access(port, "delete", service=OLD_SERVICE)
+        return secret
 
 
 def save(port, secret):
@@ -112,4 +127,5 @@ def save(port, secret):
 
 
 def delete(port):
+    _access(port, "delete", service=OLD_SERVICE)
     _access(port, "delete")

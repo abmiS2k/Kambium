@@ -113,6 +113,13 @@ def snapshot(state, now):
     return result
 
 
+def remaining(seconds):
+    minutes = max(1, math.ceil(seconds / 60))
+    return (
+        f"{minutes // 60} h {minutes % 60} min" if minutes >= 60 else f"{minutes} min"
+    )
+
+
 def details(s):
     lines = []
     if s.get("seconds_per_page") is not None:
@@ -123,12 +130,7 @@ def details(s):
         lines.append(f"Zuletzt {s['recent_pages_per_hour']:.1f} Seiten/h")
     if s.get("estimated_finish"):
         end = datetime.fromisoformat(s["estimated_finish"])
-        minutes = math.ceil(s["estimated_remaining_seconds"] / 60)
-        duration = (
-            f"{minutes // 60} h {minutes % 60} min"
-            if minutes >= 60
-            else f"{minutes} min"
-        )
+        duration = remaining(s["estimated_remaining_seconds"])
         lines.append(f"Noch ca. {duration} · Ende ca. {end:%d.%m. %H:%M}")
     if s.get("duplicates") or s.get("light_pages"):
         lines.append(

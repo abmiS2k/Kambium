@@ -16,9 +16,9 @@ from retrieval import install_terms, update_pairs
 from retrieval import page_index as page_index
 from retrieval import search as search
 from retrieval import tokens as tokens
+from storage_upgrade import HOME as HOME
+from storage_upgrade import prepare
 from structure import destination, migrate, resolve_pdf, stamp
-
-HOME = Path.home() / "Library" / "Application Support" / "Werkblatt"
 
 
 def digest(path):
@@ -27,6 +27,8 @@ def digest(path):
 
 
 def connect(root):
+    if root == HOME:
+        prepare(root)
     (root / "pdf").mkdir(parents=True, exist_ok=True)
     db = sqlite3.connect(root / "library.sqlite", timeout=15)
     db.row_factory = sqlite3.Row
@@ -238,6 +240,7 @@ def export(root, destination):
                     "settings",
                     "excluded",
                     "run_results",
+                    "dismissed_runs",
                 ]:
                     snapshot.execute("delete from " + table)
                 snapshot.execute("insert into settings values(30)")

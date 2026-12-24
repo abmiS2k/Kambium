@@ -6,6 +6,10 @@ Kambium ist eine lokale PDF-Bibliothek für Unterrichtsunterlagen, Normen und ha
 
 [Design und Komponenten](docs/Komponenten.md) · [Entwicklung und Freigabe](CONTRIBUTING.md)
 
+## Neu in 0.35.0
+
+Der [Schnellstart](docs/Handbuch.md#schnellstart) hebt jede Funktion direkt im Fenster hervor. Hermes-Entwürfe lassen sich nach Modell filtern und entfernen. Der Fachrechner behält beim Blick ins Original deine Eingaben.
+
 ## Neu in 0.34.0
 
 Im Auftragsverlauf kannst du gespeicherte Hermes-Entwürfe je Lauf mit der Originalseite vergleichen und bewerten. [Anleitung](docs/Handbuch.md#ergebnisse-eines-hermes-laufs-prüfen)
