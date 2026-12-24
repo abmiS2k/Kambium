@@ -3,6 +3,7 @@
 import base64
 import hashlib
 import http.client
+import io
 import json
 import re
 import time
@@ -235,7 +236,7 @@ def compact_pages(prompts):
     return wire
 
 
-def infer(config, prompts, image, report, check=None):
+def infer(config, prompts, image, report, check=None, *, reduced=False):
     wire = compact_pages(prompts) if config.get("lean") else prompts
     content = json.dumps(wire, ensure_ascii=False, separators=(",", ":"))
     if image:
@@ -265,19 +266,43 @@ def infer(config, prompts, image, report, check=None):
         chat_template_kwargs={"enable_thinking": False},
     )
     started = time.monotonic()
-    if config.get("runtime") in ("hermes", "rapid-mlx"):
-        import hermes_runtime
+    import hermes_runtime
 
-        try:
+    try:
+        if config.get("runtime") in ("hermes", "rapid-mlx"):
             answer = (
                 hermes_runtime.run(payload, check, rapid=True)
                 if config["runtime"] == "rapid-mlx"
                 else hermes_runtime.run(payload, check)
             )
-        except hermes_runtime.RuntimeIssue as e:
-            raise Problem(str(e)) from None
-    else:
-        answer = request(config["port"], "/v1/chat/completions", payload)
+        else:
+            answer = request(config["port"], "/v1/chat/completions", payload)
+    except (hermes_runtime.RuntimeIssue, Problem) as e:
+        report(dict(request_seconds=time.monotonic() - started, failed=True))
+        if isinstance(e, hermes_runtime.Rejected):
+            if check:
+                check()
+            if len(prompts) > 1:
+                return {}  # analyze retries the group as individual pages
+            if image and not reduced:
+                from PIL import Image
+
+                with Image.open(io.BytesIO(image)) as source:
+                    if max(source.size) > 1280:
+                        source.thumbnail((1280, 1280), Image.Resampling.LANCZOS)
+                        return infer(
+                            config,
+                            prompts,
+                            pdf_backend.png(source),
+                            report,
+                            check,
+                            reduced=True,
+                        )
+            kind = "verkleinertem Bild" if reduced else "Bild" if image else "Text"
+            raise Problem(
+                f"HTTP 422 · Einzelanfrage mit {kind} abgelehnt. Seite bleibt offen. Modell und Kontext prüfen oder neu planen."
+            ) from None
+        raise Problem(str(e)) from None
     usage = answer.get("usage") or {}
     report(
         dict(

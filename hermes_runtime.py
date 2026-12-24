@@ -17,6 +17,10 @@ class RuntimeIssue(ValueError):
     pass
 
 
+class Rejected(RuntimeIssue):
+    """The completion endpoint rejected the input, not a discovery failure."""
+
+
 class Unavailable(RuntimeIssue):
     pass
 
@@ -208,6 +212,8 @@ def exchange(endpoint, route, data=None, check=None):
             raise Unavailable(
                 f"Hermes-Runtime · HTTP {response.status}. Router und Modell prüfen."
             )
+        if response.status == 422 and data is not None:
+            raise Rejected("HTTP 422 · Anfrage abgelehnt")
         if response.status != 200:
             raise RuntimeIssue(
                 f"Hermes-Runtime · HTTP {response.status}. Modell, Bildunterstützung und Kontext prüfen."
