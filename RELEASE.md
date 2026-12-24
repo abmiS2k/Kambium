@@ -1,8 +1,8 @@
-Kambium 0.33.0 für Apple Silicon ab macOS 15
+Kambium 0.34.0 für Apple Silicon ab macOS 15
 
-- Die Hermes-Schnellanalyse mit Rapid-MLX und llama.cpp verarbeitet bis zu sechs kurze Textseiten desselben PDFs gemeinsam. Wiederholte Kopf- und Fusszeilen werden im Stapel nur einmal übermittelt.
-- Bei aktivierten Seitenbildern kann Kambium Randdekoration auslassen und Grafiken mit etwas Umgebung ausschneiden. Bei OCR und erkannten Stifteingaben wird die ganze Seite verwendet.
-- Die Vernetzung erfolgt standardmässig nach der Inhaltsanalyse lokal. Bisherige Querverweise mit Zitaten bleiben in diesem Modus erhalten. Für neue KI-Querverweise mit zwei Zitaten aktiviere die zusätzliche Prüfung unter **Einstellungen → Hermes → Modell wählen**.
-- **Hauptmodell vergleichen** testet bei freigegebenen Seitenbildern dieselben Seiten automatisch mit und ohne Bild. Der Test ändert keine Entwürfe. Die Geschwindigkeit hängt von Modell und Dokumenten ab.
+- Wähle unter **Analyse → Auftragsverlauf** einen Hermes-Lauf und öffne **Ergebnisse prüfen**. Du siehst den damaligen Entwurf neben der zoombaren PDF-Seite.
+- Bewerte die Entwürfe und springe direkt zur nächsten ungeprüften Seite oder Beanstandung. Die Bewertungen bleiben lokal und verändern die Entwürfe nicht.
+- Bei Verdacht auf eine Seitenverwechslung in einer Gruppe fragt Kambium die Seite einzeln erneut an. Bleibt der Verdacht bestehen, wird der bisherige Entwurf beibehalten.
+- Neue Hermes-Läufe mit gespeicherten Ergebnissen bleiben einzeln nachvollziehbar. Für ältere Ergebnisse kann Kambium höchstens den letzten abgeschlossenen Lauf anhand von Zeitfenster und Modell schätzen.
 
 **Installation** – Pausiere laufende Analysen und beende Kambium. Öffne Kambium.dmg und ersetze die App unter Programme. Die Bibliothek bleibt erhalten. Diese Version ist nicht von Apple notarisiert.

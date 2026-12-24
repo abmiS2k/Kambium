@@ -6,6 +6,10 @@ Kambium ist eine lokale PDF-Bibliothek für Unterrichtsunterlagen, Normen und ha
 
 [Design und Komponenten](docs/Komponenten.md) · [Entwicklung und Freigabe](CONTRIBUTING.md)
 
+## Neu in 0.34.0
+
+Im Auftragsverlauf kannst du gespeicherte Hermes-Entwürfe je Lauf mit der Originalseite vergleichen und bewerten. [Anleitung](docs/Handbuch.md#ergebnisse-eines-hermes-laufs-prüfen)
+
 ## Neu in 0.33.0
 
 Die Hermes-Schnellanalyse bündelt kurze Texte und vernetzt die Ergebnisse lokal. Mit freigegebenen Seitenbildern vergleicht der Modelltest automatisch Bild- und Texteingaben. [Anleitung](docs/Handbuch.md#schnellanalyse-und-wissensnetz)

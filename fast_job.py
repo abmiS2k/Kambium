@@ -133,6 +133,7 @@ def command(root, action, limit=None, scope="open"):
         (root / STOP).unlink(missing_ok=True)
         state = dict(
             phase="Start",
+            audit_version=1,
             benchmark=benchmark,
             graph_only=graph_only,
             scope=scope,
@@ -252,7 +253,9 @@ def worker(root, run):
                         and state["scope"] in ("all", "incomplete"),
                     }
                 )
-                run_config = run_config | dict(lean=lean)
+                run_config = run_config | dict(
+                    lean=lean, _audit=(run, state["started"], state["scope"])
+                )
                 if keys:
                     if not {
                         config["model"],

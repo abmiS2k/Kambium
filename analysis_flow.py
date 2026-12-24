@@ -214,9 +214,15 @@ class Analysis(ScrollPage):
             head.addWidget(
                 btn("Zurück", lambda: self.show_step(self.previous), "chevron-left")
             )
-            box.addWidget(named(label("Aufträge seit dem letzten Start"), "muted"))
+            from run_review import history
+
+            history(self.w, box)
+            if self.w.history.count():
+                box.addWidget(
+                    named(label("Weitere Aufträge seit dem letzten Start"), "muted")
+                )
             box.addWidget(self.w.history, 1)
-            self.w.history.show()
+            self.w.history.setVisible(bool(self.w.history.count()))
         elif n == 6:
             from analysis_home import Home
 
