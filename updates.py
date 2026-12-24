@@ -13,7 +13,7 @@ from urllib.request import HTTPRedirectHandler, HTTPSHandler, Request, build_ope
 
 import certifi
 
-VERSION = "0.34.0"
+VERSION = "0.35.0"
 REPO = "abmiS2k/Kambium-Downloads"
 API = f"https://api.github.com/repos/{REPO}/releases"
 RELEASES = f"https://github.com/{REPO}/releases"
