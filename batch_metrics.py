@@ -50,6 +50,10 @@ def server_sample(state, usage):
 def completed(state, group, seconds):
     # Count pages once even when long pages are split or a request is retried.
     images = sum(bool(item[3]) for item in group)
+    # Image pages are submitted individually, text groups share a request.
+    if group:
+        key = "image_group_seconds" if images else "text_group_seconds"
+        state[key] = state.get(key, 0) + seconds
     state["image_pages"] += images
     state["text_pages"] += len(group) - images
     state["skipped_pages"] += int(not group)
@@ -140,6 +144,19 @@ def details(s):
         if s["image_percent"] is not None:
             lines.append(
                 f"Nur Text {s['text_pages']} ({s['text_percent']:.1f} %) · Mit Bild {s['image_pages']} ({s['image_percent']:.1f} %)"
+            )
+        rates = []
+        for kind, label in (("text", "Nur Text"), ("image", "Mit Bild")):
+            duration = s.get(kind + "_group_seconds")
+            if duration and s[kind + "_pages"]:
+                rates.append(
+                    f"{label} {3600 * s[kind + '_pages'] / duration:.1f} Seiten/h"
+                )
+        if rates:
+            lines.append(" · ".join(rates))
+        if s.get("failed_calls"):
+            lines.append(
+                f"Fehlgeschlagene Anfragen · {s['failed_calls']} von {s['calls']}"
             )
         if s["skipped_pages"]:
             lines.append(

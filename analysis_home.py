@@ -63,6 +63,9 @@ class Home:
         self.results = btn("Hermes-Ergebnisse", lambda: results(self.w), style="action")
         row.insertWidget(1, self.more)
         actions.addStretch()
+        self.plan = btn("Neu planen", self.toggle_plan)
+        self.planning_run = None
+        actions.addWidget(self.plan)
         actions.addWidget(self.results)
         actions.addWidget(self.primary)
         box.addLayout(actions)
@@ -228,16 +231,24 @@ class Home:
                 )
         self.metrics.setText("\n".join(lines or ["Noch keine Ergebnisse."]))
         self.details()
-        resume = (
+        resumable = (
             not s.get("benchmark")
             and phase in ("Pausiert", "Unterbrochen", "Fehler")
             and (
                 s.get("graph_only") or not s.get("limit") or s["attempted"] < s["limit"]
             )
         )
+        planning = (
+            resumable
+            and self.planning_run is not None
+            and self.planning_run == s.get("run")
+        )
+        resume = resumable and not planning
+        self.plan.setVisible(resumable)
+        self.plan.setText("Zum Restauftrag" if planning else "Neu planen")
         if (
             not active
-            and not resume
+            and not resumable
             and s.get("run") != getattr(self, "finished", None)
         ):
             self.finished = s.get("run")
@@ -297,6 +308,8 @@ class Home:
         if self.w.network.timer.isActive() and not active:
             action, title = "network", "Zum Wissensnetz"
             hint = "Das Wissensnetz wird gerade aktualisiert."
+        if planning:
+            hint = "Erst beim Start eines neuen Auftrags entfällt die bisherige Restliste. Gespeicherte Entwürfe bleiben bis zur erfolgreichen Neuanalyse erhalten."
         self.network_card.setVisible(action != "network")
         self.custom_card.setVisible(not active)
         self.chat_card.setVisible(not active)
@@ -307,8 +320,16 @@ class Home:
         self.limit.setVisible(action == "start")
         self.primary.setEnabled(not pending)
         self.primary.setText(title)
-        self.hint.setText((s.get("error", "") + "\n" if s.get("error") else "") + hint)
+        self.hint.setText(
+            (s.get("error", "") + "\n" if s.get("error") and not planning else "")
+            + hint
+        )
         self.selection = action, s.get("run"), cfg, scope
+
+    def toggle_plan(self):
+        current = self.selection[1]
+        self.planning_run = None if self.planning_run == current else current
+        self.refresh()
 
     def execute(self):
         from hermes_workspace import setup

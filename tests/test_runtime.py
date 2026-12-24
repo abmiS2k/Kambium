@@ -78,6 +78,30 @@ class Runtime(unittest.TestCase):
         self.path.write_text(json.dumps(self.state))
         self.path.chmod(0o600)
 
+    def test_rejected_image(self):
+        import base64
+        import io
+
+        from PIL import Image
+
+        cfg = dict(runtime="rapid-mlx", model="Gemma", lean=True)
+        prompts = [dict(id=1, text="Holz", comparison=[])]
+        image = engine.pdf_backend.png(Image.new("RGB", (950, 1900)))
+        samples = []
+        with patch.object(hr, "run", side_effect=hr.Rejected("422")) as run:
+            with self.assertRaisesRegex(engine.Problem, "422"):
+                engine.infer(cfg, prompts, image, samples.append)
+            self.assertEqual(run.call_count, 2)
+            content = run.call_args.args[0]["messages"][1]["content"]
+            data = content[1]["image_url"]["url"].split(",")[1]
+            with Image.open(io.BytesIO(base64.b64decode(data))) as result:
+                self.assertEqual(result.size, (640, 1280))
+            self.assertEqual(sum(s["failed"] for s in samples), 2)
+            self.assertEqual(engine.infer(cfg, prompts * 2, None, samples.append), {})
+            with self.assertRaisesRegex(engine.Problem, "422"):
+                engine.infer(cfg, prompts, None, samples.append)
+            self.assertEqual(run.call_count, 4)
+
     def test_rapid(self):
         cli = hr.rapid_path() / "runtime" / "1.0.2" / "bin" / "rapid-mlx"
         cli.parent.mkdir(parents=True)

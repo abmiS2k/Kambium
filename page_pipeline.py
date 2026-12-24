@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import math
 import re
 import sqlite3
 from concurrent.futures import ThreadPoolExecutor
@@ -69,13 +70,30 @@ def illustration(page, method, text, lean):
         return page.png(resolution) if resolution else None
     if method == "OCR" or not text or page.marks():
         return page.png(1900)
-    page.graphics
+    images, drawing = page.graphics
     if page.nested_art:
         return page.png(max(resolution, 1900))
     if not resolution:
         return None
     if len(text) < 150 or not page.art_bounds:
         return page.png(resolution)
+    # Avoid upscaling several low-resolution photos on text-rich pages.
+    # edge() reserves 1900 for detailed figures, plans and drawings.
+    if (
+        len(images) > 1
+        and not drawing
+        and resolution == 1600
+        and all(0 < dpi <= 90 for _, dpi in images)
+    ):
+        resolution = min(
+            resolution,
+            max(
+                960,
+                math.ceil(
+                    max(page.width, page.height) * max(dpi for _, dpi in images) / 72
+                ),
+            ),
+        )
     # Keep all artwork together with nearby labels. Only discard marginal
     # decoration when the entire graphic layer sits in the header/footer.
     boxes = page.art_bounds

@@ -210,6 +210,8 @@ def worker(root, run):
             update(indexed=n)
 
         def report(usage):
+            if usage.get("failed"):
+                state["failed_calls"] = state.get("failed_calls", 0) + 1
             metrics.server_sample(state, usage)
             state["request_seconds"] += usage["request_seconds"]
             update(

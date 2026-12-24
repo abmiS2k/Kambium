@@ -64,3 +64,4 @@ class Metrics(unittest.TestCase):
         self.assertEqual(s["image_percent"], 33.3)
         self.assertEqual(s["text_percent"], 66.7)
         self.assertEqual(s["skipped_pages"], 1)
+        self.assertIn("Nur Text 900.0 Seiten/h · Mit Bild 514.3 Seiten/h", m.details(s))
