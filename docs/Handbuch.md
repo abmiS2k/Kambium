@@ -2,6 +2,12 @@
 
 Ab Version 0.7.0 gibt es [lokale Builds und eine Auswahl lokaler Modelle](Lokal.md).
 
+## Schnellstart
+
+Beim ersten Öffnen führt dich Kambium durch die Oberfläche. Der helle Ausschnitt zeigt die beschriebene Funktion. Mit ← und → wechselst du den Schritt. Esc beendet die Tour und bringt dich zurück zur vorherigen Ansicht. Die Tour startet weder einen Import noch eine Analyse.
+
+Über «Schnellstart» in der Seitenleiste kannst du die Tour wiederholen. Nach dem ersten Import kommen weitere Schritte zur Analyse hinzu.
+
 ## Bibliothek auf dem Mac
 
 Beende vor dem Update laufende Importe, pausiere die Analyse und schliesse ältere App- und Hermes-Prozesse. Kambium verschiebt beim ersten Start die frühere Bibliothek samt Datenbank, Kopien und Analyseverlauf nach `~/Library/Application Support/Kambium/Bibliothek/`. Verknüpfte Originale bleiben an ihrem Speicherort. Bei zwei vorhandenen Bibliotheken stoppt der Umstieg ohne Überschreiben. Sichere beide Ordner separat. Öffne danach keine ältere App-Version mehr.
