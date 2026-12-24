@@ -40,6 +40,7 @@ def history(w, box):
             entries.setCurrentRow(max(0, min(old, len(ids) - 1)))
         entries.setVisible(bool(ids))
         inspect.setEnabled(bool(ids))
+        remove.setEnabled(bool(ids))
         info.setText(
             "Bewertungen bleiben lokal und verändern keine Entwürfe."
             if ids
@@ -57,6 +58,46 @@ def history(w, box):
     row = QHBoxLayout()
     row.addWidget(btn("Aktualisieren", reload))
     inspect = btn("Ergebnisse prüfen", show, style="primary")
+
+    def delete_run():
+        import fast_job
+
+        run = ids[entries.currentRow()]
+
+        def count():
+            return w.db.execute(
+                "select count(*) from run_results where run=?", (run,)
+            ).fetchone()[0]
+
+        total = count()
+        dlg, layout = panel(w, "Archivierten Lauf entfernen?", 540)
+        layout.addWidget(
+            label(
+                entries.currentItem().text()
+                + f"\n{total} archivierte Entwürfe samt Bewertungen löschen? Aktuelle Analysen und PDFs bleiben erhalten."
+            )
+        )
+        actions(dlg, layout, "Lauf entfernen", True)
+        if dlg.exec():
+            state = fast_job.status(w.root)
+            with w.db:
+                w.db.execute("begin immediate")
+                if count() != total or (
+                    state.get("run") == run and state["phase"] in fast_job.ACTIVE
+                ):
+                    info.setText(
+                        "Der Lauf ist aktiv oder wurde geändert. Bitte später aktualisieren."
+                    )
+                    return
+                w.db.execute("delete from run_results where run=?", (run,))
+                if run.startswith("legacy-"):
+                    w.db.execute(
+                        "insert or ignore into dismissed_runs values(?)", (run,)
+                    )
+            reload()
+
+    remove = btn("Lauf entfernen", delete_run)
+    row.addWidget(remove)
     row.addWidget(inspect)
     box.addLayout(row)
     entries.itemDoubleClicked.connect(lambda _: show())

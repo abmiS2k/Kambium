@@ -138,7 +138,23 @@ class Workbench(unittest.TestCase):
         c.inputs["l"].setText("2,5")
         c.inputs["b"].setText("3")
         self.assertEqual(c.answer.text(), "A = 7,5 m²")
-        c.original(self.key, 2)
+        from kambium_ui import Form, ImagePane
+
+        def check(dlg):
+            dlg.push()
+            self.app.processEvents()
+            self.assertFalse(dlg.findChild(ImagePane).image.isNull())
+            next(
+                b
+                for b in dlg.findChildren(QPushButton)
+                if b.text() == "Zurück zur Formel"
+            ).click()
+
+        with patch.object(Form, "exec", check):
+            c.original(self.key, 2)
+        self.assertTrue(c.isVisible())
+        self.assertEqual(c.answer.text(), "A = 7,5 m²")
+        w.open_source(self.key, 2)
         self.assertEqual(w.row["number"], 2)
         self.assertGreaterEqual(w.image.pixmap().devicePixelRatio(), 2)
         w.query.setText("unauffindbar")

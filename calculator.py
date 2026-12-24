@@ -4,7 +4,7 @@ import ast
 import re
 from pathlib import Path
 
-from PySide6.QtCore import QBuffer, QByteArray, QIODevice, Qt, QTimer
+from PySide6.QtCore import QBuffer, QByteArray, QEvent, QIODevice, Qt, QTimer
 from PySide6.QtGui import QImage, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
@@ -166,12 +166,22 @@ class Calculator(QWidget):
         if getattr(self, "source_pixmap", None) is not None:
             self.fit_excerpt()
 
+    def eventFilter(self, obj, event):
+        if (
+            event.type() == QEvent.Resize
+            and obj is getattr(self, "snippet", None)
+            and self.source_pixmap is not None
+        ):
+            self.fit_excerpt()
+        return super().eventFilter(obj, event)
+
     def fit_excerpt(self):
-        width = max(1, self.area.viewport().width() - 40)
+        width = max(1, self.snippet.contentsRect().width() - 2)
         pix = self.source_pixmap.scaled(
-            min(1200, width * 2), 160, Qt.KeepAspectRatio, Qt.SmoothTransformation
+            width * 2, 420, Qt.KeepAspectRatio, Qt.SmoothTransformation
         )
         pix.setDevicePixelRatio(2)
+        self.snippet.setFixedHeight(int(pix.deviceIndependentSize().height()) + 8)
         self.snippet.setPixmap(pix)
 
     def show_excerpt(self):
@@ -250,6 +260,7 @@ class Calculator(QWidget):
                 self.snippet = named(label("Ausschnitt wird geladen …"), "muted")
                 self.snippet.setAlignment(Qt.AlignCenter)
                 self.snippet.setMinimumHeight(40)
+                self.snippet.installEventFilter(self)
                 self.snippet.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
                 box.addWidget(self.snippet)
                 self.preview_source = key, n, expr
@@ -440,7 +451,23 @@ class Calculator(QWidget):
         self.steps = steps
 
     def original(self, key, n):
-        self.w.open_source(key, n)
+        from fast_analysis import original
+
+        dlg, box = panel(self.w, f"Formelquelle · PDF-Seite {n}", 1150)
+        try:
+            with original(self.w.root, self.w.db, key, True) as doc:
+                pix = QPixmap()
+                if not pix.loadFromData(doc[n - 1].png(3200)):
+                    raise ValueError
+            pane = ImagePane(pix)
+            pane.setMinimumHeight(340)
+            box.addWidget(pane, 1)
+        except (OSError, ValueError, RuntimeError, IndexError):
+            box.addWidget(
+                label("Original fehlt oder wurde geändert. Bitte Bestand prüfen.")
+            )
+        actions(dlg, box, "Zurück zur Formel", cancel=False)
+        dlg.exec()
 
     def remove(self, n):
         dlg, box = panel(self.w, "Screenshot und Formel entfernen?")

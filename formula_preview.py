@@ -56,10 +56,10 @@ def bounds(expr, boxes):
                 height = max(bottom) - min(top)
                 if 0 < height < 0.15 and min(left) < max(right):
                     return (
-                        max(0, min(left) - 0.018),
-                        max(0, min(top) - height * 0.7),
-                        min(1, max(right) + 0.018),
-                        min(1, max(bottom) + height * 0.7),
+                        max(0, min(left) - 0.035),
+                        max(0, min(top) - max(0.024, height * 1.25)),
+                        min(1, max(right) + 0.035),
+                        min(1, max(bottom) + max(0.024, height * 1.25)),
                     )
                 break
 
@@ -76,12 +76,16 @@ def excerpt(root, db, key, number, expr):
         return
     with pdf.open(resolve_pdf(root, db, key)) as doc:
         page = doc[number - 1]
-        # PDFium clips after rotation. Its margins are left, bottom, right, top.
+        # Crop in the same oriented coordinate system as the page viewer.
+        import math
+
+        image = page.render(3200 / max(page.width, page.height))
         x, y, u, v = region
-        w, h = page.width, page.height
-        crop = (x * w, (1 - v) * h, (1 - u) * w, y * h)
-        bitmap = page.page.render(scale=3200 / max(w, h), crop=crop)
-        try:
-            return bitmap.to_pil().convert("RGB")
-        finally:
-            bitmap.close()
+        return image.crop(
+            (
+                math.floor(x * image.width),
+                math.floor(y * image.height),
+                math.ceil(u * image.width),
+                math.ceil(v * image.height),
+            )
+        )

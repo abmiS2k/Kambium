@@ -23,7 +23,7 @@ elif [[ "${GITHUB_ACTIONS:-}" == true ]]; then
     echo "macOS SDK 26 fehlt" >&2
     exit 1
 fi
-python -m PyInstaller --exclude-module pymupdf --exclude-module fitz --collect-data pypdfium2 --collect-all pypdfium2_raw --add-data 'build/Licenses:Licenses' ${extra[@]+"${extra[@]}"} --clean --noconfirm --windowed --name Kambium --icon build/Kambium.icns --target-arch arm64 --osx-bundle-identifier ch.werkblatt.import --add-binary "build/KambiumVision:." --add-binary "build/KambiumEmbeddings:." --add-data 'tessdata:tessdata' app.py
+python -m PyInstaller --exclude-module pymupdf --exclude-module fitz --collect-data pypdfium2 --collect-all pypdfium2_raw --add-data 'build/Licenses:Licenses' ${extra[@]+"${extra[@]}"} --clean --noconfirm --windowed --name Kambium --icon build/Kambium.icns --target-arch arm64 --osx-bundle-identifier ch.kambium.import --add-binary "build/KambiumVision:." --add-binary "build/KambiumEmbeddings:." --add-data 'tessdata:tessdata' app.py
 test -n "$(find dist/Kambium.app -name libpdfium.dylib -print -quit)"
 test -z "$(find dist/Kambium.app -iname '*mupdf*' -print -quit)"
 test -f dist/Kambium.app/Contents/Resources/Licenses/README.txt

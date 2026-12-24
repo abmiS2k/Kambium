@@ -23,7 +23,7 @@ class Parallel(unittest.TestCase):
             for i, n in enumerate([1, 1, 9, 1, 2, 1]):
                 with Sample() as d:
                     for j in range(n):
-                        d.new_page().insert_text((50, 60), f"Werkblatt {i} Seite {j}")
+                        d.new_page().insert_text((50, 60), f"Kambium {i} Seite {j}")
                     d.save(source / f"{i}.pdf")
 
             def run(workers):

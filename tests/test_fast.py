@@ -78,7 +78,9 @@ class Fast(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.home = Path(tmp.name)
-        self.root = self.home / "Library" / "Application Support" / "Werkblatt"
+        self.root = (
+            self.home / "Library" / "Application Support" / "Kambium" / "Bibliothek"
+        )
         self.db = connect(self.root)
         self.addCleanup(self.db.close)
         for i, n in enumerate((4, 1)):

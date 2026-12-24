@@ -63,7 +63,7 @@ class Updates(unittest.TestCase):
             (asset(), b"more"),
             (asset("v9.1.1"), b"dmg"),
             (asset(digest=None), b"dmg"),
-            (asset(name="Werkblatt.dmg"), b"dmg"),
+            (asset(name="AndereApp.dmg"), b"dmg"),
         ]:
             fetch.side_effect = [metadata, io.BytesIO(body)]
             with self.assertRaises(ValueError):
