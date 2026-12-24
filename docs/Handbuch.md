@@ -84,6 +84,14 @@ Unter **Bibliothek → Gliederung → Kursmodule vorschlagen** öffnest du die V
 
 Die Suche funktioniert sofort nach dem Import. Die Analyse ist optional und verändert die Originale nicht.
 
+### Ergebnisse eines Hermes-Laufs prüfen
+
+Öffne **Analyse → Auftragsverlauf**, wähle Datum und Lauf und dann **Ergebnisse prüfen**. Links steht der damalige Entwurf mit Modell, rechts die PDF-Seite mit Zoom. Die Seitenzahl zählt ab der ersten PDF-Seite inklusive Deckblatt. Sie kann von der gedruckten Nummer abweichen. Prüfe Masse, Formeln und Grafiken am Original.
+
+Wähle **Passt**, **Teilweise**, **Falsche Seite** oder **Inhalt falsch**. Mit **Ungeprüft** entfernst du eine Bewertung. Die Zähler beziehen sich auf gespeicherte Entwürfe dieses Laufs. **Nächste Beanstandung** führt zu allen Bewertungen ausser «Passt» und «Ungeprüft». Bewertungen verändern keine Entwürfe und lösen keine Analyse aus.
+
+Jeder neue Hermes-Lauf mit gespeicherten Ergebnissen bekommt einen eigenen Eintrag, auch beim Fortsetzen. Tests ohne Speicherung erscheinen hier nicht. Bei Altbeständen lässt sich höchstens der letzte abgeschlossene Lauf anhand von Zeit und Modell schätzen. Unter **Hermes-Ergebnisse** kannst du auch ältere aktuelle Entwürfe mit der Quelle vergleichen. Beim Entfernen eines PDFs verschwinden seine archivierten Entwürfe und Bewertungen. Sie werden nicht exportiert.
+
 ### Schnellanalyse und Wissensnetz
 
 Hermes mit Rapid-MLX und llama.cpp analysiert standardmässig in zwei Schritten. Das Modell verarbeitet bis zu sechs kurze Textseiten eines PDFs gemeinsam oder eine Bildseite einzeln. Kambium übermittelt identische Kopf- und Fusszeilen im Stapel nur einmal. Bei genügend Text kann Kambium Randdekoration auslassen und Grafiken mit umliegender Beschriftung ausschneiden. Für OCR, erkannte Stifteingaben und komplexe Zeichnungen bleibt die ganze Seite verfügbar.
