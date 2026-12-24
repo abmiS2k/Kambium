@@ -237,6 +237,7 @@ def export(root, destination):
                     "mapping",
                     "settings",
                     "excluded",
+                    "run_results",
                 ]:
                     snapshot.execute("delete from " + table)
                 snapshot.execute("insert into settings values(30)")

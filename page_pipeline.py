@@ -126,7 +126,16 @@ def fingerprint(config, item):
         return None
     h = hashlib.sha256(
         json.dumps(
-            [config.get("runtime"), config["model"], p["standard"], p["text"]],
+            [
+                item[0].split(":")[0],
+                config.get("runtime"),
+                config.get("lean"),
+                config["model"],
+                p["standard"],
+                p["text"],
+                p.get("comparison"),
+                [(m["ref"], quote) for m, quote in item[2]],
+            ],
             ensure_ascii=False,
         ).encode()
     )
@@ -196,6 +205,7 @@ def process(db, config, group, check, report, state):
                     links,
                     replace=True,
                     keep_links=config.get("lean", False),
+                    audit=config.get("_audit"),
                     model="Wiederverwendet · " + config["model"],
                 )
                 state["duplicates"] += 1
@@ -234,7 +244,14 @@ def process(db, config, group, check, report, state):
         check()
         row = draft(db, src)
         if row:
-            lib.save(db, ref, row[0], [], model="Wiederverwendet · " + config["model"])
+            lib.save(
+                db,
+                ref,
+                row[0],
+                [],
+                audit=config.get("_audit"),
+                model="Wiederverwendet · " + config["model"],
+            )
             state["duplicates"] += 1
             saved += 1
     return saved

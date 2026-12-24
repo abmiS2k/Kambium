@@ -143,6 +143,12 @@ class Fast(unittest.TestCase):
         live = self.bridge.run("batch", dict(action="status"))
         self.assertEqual(live["generation_tokens_per_second"], 30)
         self.assertEqual(live["inference_seconds"], 3.5)
+        self.assertEqual(
+            self.db.execute(
+                "select count(*) from run_results where run=?", (s["run"],)
+            ).fetchone()[0],
+            3,
+        )
         self.assertEqual(live["text_pages"], 3)
         self.assertEqual(live["image_pages"], 0)
         self.assertIn("30.0 Token/s", live["performance"])

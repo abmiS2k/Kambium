@@ -176,7 +176,9 @@ def retire(db, doc, n, *, keep_links=False):
         db.execute(f"delete from {table} where doc=? and number=?", (doc, n))
 
 
-def save(db, ref, summary, links, *, model=MODEL, replace=False, keep_links=False):
+def save(
+    db, ref, summary, links, *, model=MODEL, replace=False, keep_links=False, audit=None
+):
     """One atomic draft per page. Only explicit local jobs may replace a draft."""
     body, topic = split_topic(plain_notes(summary))
     if len(body) < 10:
@@ -186,6 +188,10 @@ def save(db, ref, summary, links, *, model=MODEL, replace=False, keep_links=Fals
         db.execute("begin immediate")
         row = page(db, ref)
         key = (row["doc"], row["number"])
+        if audit:
+            from run_archive import capture
+
+            capture(db, audit, key, model, body)
         if replace:
             retire(db, *key, keep_links=keep_links)
             db.execute("delete from page_topics where doc=? and number=?", key)

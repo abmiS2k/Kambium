@@ -109,6 +109,8 @@ def results(w, current=False):
     summary = label("")
     summary.setTextInteractionFlags(Qt.TextSelectableByMouse)
     box.addWidget(summary)
+    linked = named(label("Querverweise · andere PDF-Seiten"), "muted")
+    box.addWidget(linked)
     links = records()
     links.setMinimumHeight(128)
     box.addWidget(links)
@@ -130,6 +132,8 @@ def results(w, current=False):
 
     def show(i):
         original.setEnabled(i >= 0)
+        inspect.setEnabled(i >= 0)
+        linked.hide()
         links.clear()
         targets.clear()
         follow.setEnabled(False)
@@ -138,17 +142,21 @@ def results(w, current=False):
             return
         r = rows[i]
         summary.setText(
-            "KI-Entwurf · " + r["summary"]
+            f"KI-Entwurf · {Path(r['name']).name} · PDF-Seite {r['number']}\n\n"
+            + r["summary"]
             if r["summary"]
             else "Verknüpfte Originalseite"
         )
         targets.extend(references(w.db, r["doc"], r["number"]))
         for t in targets:
             links.addItem(f"{Path(t['name']).name} · S. {t['page']}")
+        linked.setVisible(bool(targets))
         links.setVisible(bool(targets))
         follow.setVisible(bool(targets))
-        if targets:
+        if targets and current:
             links.setCurrentRow(0)
+        elif targets:
+            reason.setText("Querverweis auswählen, um den Beleg zu lesen.")
         else:
             reason.setText("Keine belegten Querverweise.")
 
@@ -218,6 +226,14 @@ def results(w, current=False):
         ),
         style="action",
     )
+    from run_review import compare
+
+    inspect = btn(
+        "Entwurf mit Original vergleichen",
+        lambda: compare(w, current=rows[entries.currentRow()]),
+        style="action",
+    )
+    box.insertWidget(box.indexOf(summary) + 1, inspect)
     original.setVisible(not current)
     for b in (original, follow, btn("Aktualisieren", reload, style="action")):
         box.addWidget(b)

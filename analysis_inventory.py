@@ -21,6 +21,9 @@ def model_name(label):
 
 
 def install(db):
+    import run_archive
+
+    run_archive.install(db)
     if db.execute(
         "select 1 from sqlite_master where name='inventory_ready'"
     ).fetchone():

@@ -120,6 +120,10 @@ class Window(Workspace, Organizer, QMainWindow):
         super().__init__()
         self.root = root
         self.db = connect(root)
+        import fast_job
+        import run_archive
+
+        run_archive.recover(self.db, fast_job.read(root, fast_job.STATE))
         self.job = None
         self.row = None
         self.restore_page = False

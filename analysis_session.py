@@ -66,6 +66,10 @@ class Profile:
                 return "Keine offenen Seiten."
             notify("Bibliothek für den Vergleich vorbereiten …")
             index = Index(db, lambda _: check())
+            import time
+            import uuid
+
+            audit = (uuid.uuid4().hex, time.time(), "Eigener Hermes-Auftrag")
             lean = fast_analysis.compact_mode(self.config)
             saved = done = 0
             for group in fast_analysis.groups(
@@ -75,7 +79,7 @@ class Profile:
                 notify(f"Hermes · {done} von {len(keys)} Seiten")
                 saved += fast_analysis.analyze(
                     db,
-                    self.config | dict(replace=not missing, lean=lean),
+                    self.config | dict(replace=not missing, lean=lean, _audit=audit),
                     group,
                     check,
                     lambda _: None,

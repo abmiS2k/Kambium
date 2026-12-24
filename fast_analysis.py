@@ -4,6 +4,7 @@ import base64
 import hashlib
 import http.client
 import json
+import re
 import time
 from contextlib import contextmanager
 from itertools import groupby
@@ -332,10 +333,28 @@ def decode(entry, prompt, matches):
 def mixed(summary, source, prompts):
     # Retry a page alone when the model copies a distinguishing span from a neighbour.
     words = summary.casefold().split()
-    own = source["text"].casefold()
-    others = [p["text"].casefold() for p in prompts if p["id"] != source["id"]]
+    own = " ".join(source["text"].casefold().split())
+    others = [
+        " ".join(p["text"].casefold().split())
+        for p in prompts
+        if p["id"] != source["id"]
+    ]
     if not others:
         return False
+
+    # A swapped summary can paraphrase a neighbour without copying a sentence.
+    def terms(text):
+        return set(
+            re.findall(r"\b(?:[^\W\d_]{6,}|\d+(?:[.,]\d+)?(?:mm|cm|kg|%)?)\b", text)
+        )
+
+    answer = terms(summary.casefold())
+    here = terms(own)
+    for neighbour in others:
+        there = terms(neighbour)
+        foreign = (answer & there) - here
+        if len(foreign) >= 2 and len(foreign) > len((answer & here) - there):
+            return True
     for i in range(len(words) - 4):
         phrase = " ".join(words[i : i + 5])
         if len(phrase) >= 26 and phrase not in own and any(phrase in t for t in others):
@@ -366,13 +385,22 @@ def analyze(db, config, group, check, report):
         check()
         if not result:
             if len(group) > 1:
-                return sum(analyze(db, config, [item], check, report) for item in group)
+                return sum(
+                    analyze(db, config | {"_siblings": prompts}, [item], check, report)
+                    for item in group
+                )
             return 0
         for item in group:
             ref, prompt, matches, _ = item
             record = decode(result[prompt["id"]], prompt, matches)
-            if record and mixed(record[0], prompt, prompts):
-                saved += analyze(db, config, [item], check, report)
+            context = config.get("_siblings", prompts)
+            if record and mixed(record[0], prompt, context):
+                if len(group) > 1:
+                    saved += analyze(
+                        db, config | {"_siblings": prompts}, [item], check, report
+                    )
+                # If even the isolated answer clearly points to another page,
+                # preserve the prior draft. finish_group flags it as incomplete.
             elif record:
                 collected.setdefault(ref, []).append(record)
     for ref, parts in collected.items():
@@ -397,6 +425,7 @@ def analyze(db, config, group, check, report):
             + config["model"],
             replace=config.get("replace", False),
             keep_links=config.get("lean", False),
+            audit=config.get("_audit"),
         )
         if "_answers" in config:
             config["_answers"][ref] = (summary, links)
