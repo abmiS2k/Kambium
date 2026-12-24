@@ -94,6 +94,22 @@ class Home(unittest.TestCase):
             h.primary.click()
             call.assert_called_with(self.root, "resume", None)
 
+            job.write(
+                self.root,
+                job.STATE,
+                state | dict(phase="Fehler", run="b", error="HTTP 422"),
+            )
+            h.refresh()
+            call.reset_mock()
+            h.plan.click()
+            self.assertTrue(h.scope.isEnabled())
+            self.assertTrue(h.limit.isVisible())
+            h.refresh()
+            self.assertEqual(h.selection[0], "start")
+            h.plan.click()
+            self.assertEqual(h.selection[0], "resume")
+            call.assert_not_called()
+
     def test_reanalysis(self):
         self.configure()
         h = self.home

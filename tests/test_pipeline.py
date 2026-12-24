@@ -113,6 +113,11 @@ class Pipeline(unittest.TestCase):
         with Image.open(io.BytesIO(img)) as crop:
             self.assertLess(crop.height, 500)
             self.assertGreater(crop.height, 300)
+        page.margin_only = False
+        page.graphics = ([(0.3, 60), (0.2, 60)], False)
+        page.art_bounds = [(0, 0, 1, 1)]
+        self.assertEqual(pipe.illustration(page, "PDF", text, True), 960)
+        self.assertEqual(pipe.illustration(page, "PDF", text + " Schnitt", True), 1900)
         page.art_bounds = [(0.05, 0.02, 0.15, 0.08)]
         self.assertIsNone(pipe.illustration(page, "PDF", text, True))
         self.assertEqual(pipe.illustration(page, "OCR", text, True), 1900)
