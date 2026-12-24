@@ -138,7 +138,7 @@ class Home:
         self.coverage.setRange(0, max(c["pages"], 1))
         self.coverage.setValue(c["done"])
         self.coverage.setAccessibleName("Analysierte Seiten")
-        self.results.setVisible(bool(c["hermes_done"]))
+        self.results.setVisible(bool(c["done"]))
         ready = bool(
             allowed
             and cfg.get("model")
@@ -258,7 +258,7 @@ class Home:
             hint = "Läuft im Hintergrund weiter. Vor einem Update pausieren."
             if s.get("estimated_remaining_seconds"):
                 hint = (
-                    f"Noch ca. {max(1, round(s['estimated_remaining_seconds'] / 60))} Min. · "
+                    f"Noch ca. {batch_metrics.remaining(s['estimated_remaining_seconds'])} · "
                     + hint
                 )
         elif not eligible and not resume:

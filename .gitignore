@@ -9,7 +9,6 @@ __pycache__/
 *.sqlite*
 *.db
 *.zip
-*.werkblatt
 *.kambium
 *.traineddata
 .env*

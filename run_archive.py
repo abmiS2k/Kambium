@@ -6,6 +6,7 @@ RATINGS = ("Ungeprüft", "Passt", "Teilweise", "Falsche Seite", "Inhalt falsch")
 
 
 def install(db):
+    db.execute("create table if not exists dismissed_runs(run text primary key)")
     db.execute("""create table if not exists run_results(
     run text, started real, scope text, doc text, number integer, model text,
     summary text, rating integer default 0, primary key(run,doc,number)) without rowid""")
@@ -46,6 +47,8 @@ def recover(db, state):
     ):
         return
     run = "legacy-" + state["run"]
+    if db.execute("select 1 from dismissed_runs where run=?", (run,)).fetchone():
+        return
     if db.execute("select 1 from run_results where run=?", (run,)).fetchone():
         return
     start = int(state["started"])
