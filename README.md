@@ -6,6 +6,10 @@ Kambium ist eine lokale PDF-Bibliothek für Unterrichtsunterlagen, Normen und ha
 
 [Design und Komponenten](docs/Komponenten.md) · [Entwicklung und Freigabe](CONTRIBUTING.md)
 
+## Neu in 0.36.1
+
+Bei HTTP 422 stellt die Hermes-Schnellanalyse einzelne abgelehnte Seiten zurück und bearbeitet die übrigen weiter. Nach der Vernetzung kannst du gezielt die zurückgestellten Seiten erneut versuchen. [Anleitung](docs/Handbuch.md#schnellanalyse-und-wissensnetz)
+
 ## Neu in 0.36.0
 
 Nach einem Abbruch kannst du eine Hermes-Analyse fortsetzen oder neu planen. Die Laufdetails zeigen fehlgeschlagene Anfragen und den Durchsatz für Text- und Bildseiten getrennt. [Anleitung](docs/Handbuch.md#schnellanalyse-und-wissensnetz)
