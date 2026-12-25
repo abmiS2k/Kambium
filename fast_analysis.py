@@ -28,6 +28,10 @@ class Problem(ValueError):
     pass
 
 
+class PageRejected(Problem):
+    """HTTP 422 after isolating a page and trying a smaller image."""
+
+
 def request(port, path, data=None):
     conn = http.client.HTTPConnection("127.0.0.1", port, timeout=300 if data else 6)
     try:
@@ -38,6 +42,10 @@ def request(port, path, data=None):
             {"Content-Type": "application/json"},
         )
         response = conn.getresponse()
+        if response.status == 422 and data:
+            from hermes_runtime import Rejected
+
+            raise Rejected("HTTP 422")
         if response.status != 200:
             raise Problem(
                 f"llama.cpp · HTTP {response.status} · Modell, Kontextgrösse und JSON-Unterstützung prüfen."
@@ -299,7 +307,7 @@ def infer(config, prompts, image, report, check=None, *, reduced=False):
                             reduced=True,
                         )
             kind = "verkleinertem Bild" if reduced else "Bild" if image else "Text"
-            raise Problem(
+            raise PageRejected(
                 f"HTTP 422 · Einzelanfrage mit {kind} abgelehnt. Seite bleibt offen. Modell und Kontext prüfen oder neu planen."
             ) from None
         raise Problem(str(e)) from None
@@ -406,7 +414,13 @@ def analyze(db, config, group, check, report):
     collected = {}
     for chunk in fragments:
         check()
-        result = infer(config, chunk, image, report, check)
+        try:
+            result = infer(config, chunk, image, report, check)
+        except PageRejected:
+            if "_deferred" not in config or len(group) != 1:
+                raise
+            config["_deferred"].add(group[0][0])
+            return 0
         check()
         if not result:
             if len(group) > 1:

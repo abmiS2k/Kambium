@@ -125,7 +125,7 @@ def command(root, action, limit=None, scope="open"):
             limit = previous["limit"]
             graph_only = previous.get("graph_only", False)
             if limit and not graph_only:
-                limit -= previous["attempted"]
+                limit -= previous["attempted"] - previous.get("deferred", 0)
                 if limit <= 0:
                     raise engine.Problem("Umfang abgeschlossen.")
         elif action != "start" or type(limit) != int or not 0 <= limit <= 1000000:
@@ -143,6 +143,7 @@ def command(root, action, limit=None, scope="open"):
             queue_ready=continuing,
             started=time.time(),
             limit=limit,
+            deferred=previous.get("deferred", 0) if graph_only else 0,
             attempted=0,
             duplicates=0,
             light_pages=0,
@@ -288,13 +289,29 @@ def worker(root, run):
                         root, index, keys, config["vision"], check, state, lean=lean
                     ):
                         check()
+                        deferred = set()
                         saved = page_pipeline.process(
-                            db, run_config, group, check, report, state
+                            db,
+                            run_config | {"_deferred": deferred},
+                            group,
+                            check,
+                            report,
+                            state,
                         )
                         pos = state["attempted"]
+                        batch_keys = keys[pos : pos + max(1, len(group))]
+                        # Leave rejected pages in the durable queue, with their
+                        # existing analysis and provenance completely unchanged.
                         inventory.finish_group(
-                            db, keys[pos : pos + max(1, len(group))], state["task"]
+                            db,
+                            [
+                                (doc, n)
+                                for doc, n in batch_keys
+                                if f"{doc}:{n}" not in deferred
+                            ],
+                            state["task"],
                         )
+                        state["deferred"] += len(deferred)
                         now = time.monotonic()
                         metrics.completed(state, group, now - last)
                         last = now
@@ -306,13 +323,23 @@ def worker(root, run):
                             failures = 0 if saved else failures + 1
                             if failures >= 3:
                                 raise engine.Problem(
-                                    "Drei Gruppen ohne gültigen Entwurf. JSON-Ausgabe und Denkmodus prüfen."
+                                    "HTTP 422 · Wiederholte Ablehnung. Modell und Kontext prüfen."
+                                    if deferred
+                                    else "Drei Gruppen ohne gültigen Entwurf. JSON-Ausgabe und Denkmodus prüfen."
                                 )
                 import knowledge
 
                 update(phase="Vernetzung", indexed=0, graph_only=True)
                 knowledge.rebuild(db, check, lambda n: update(indexed=n))
-                update(phase="Beendet", graph_only=False, network_updated=True)
+                if state.get("deferred"):
+                    update(
+                        phase="Pausiert",
+                        graph_only=False,
+                        network_updated=True,
+                        error="HTTP 422 · Alle anderen Seiten bearbeitet. Fortsetzen versucht nur die zurückgestellten Seiten erneut.",
+                    )
+                else:
+                    update(phase="Beendet", graph_only=False, network_updated=True)
         except Pause:
             update(phase="Pausiert")
         except engine.Problem as e:
