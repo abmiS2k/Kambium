@@ -6,6 +6,10 @@ Kambium ist eine lokale PDF-Bibliothek für Unterrichtsunterlagen, Normen und ha
 
 [Design und Komponenten](docs/Komponenten.md) · [Entwicklung und Freigabe](CONTRIBUTING.md)
 
+## Neu in 0.36.1
+
+Bei HTTP 422 stellt die Hermes-Schnellanalyse einzelne abgelehnte Seiten zurück und bearbeitet die übrigen weiter. Nach der Vernetzung kannst du gezielt die zurückgestellten Seiten erneut versuchen. [Anleitung](docs/Handbuch.md#schnellanalyse-und-wissensnetz)
+
 ## Neu in 0.36.0
 
 Nach einem Abbruch kannst du eine Hermes-Analyse fortsetzen oder neu planen. Die Laufdetails zeigen fehlgeschlagene Anfragen und den Durchsatz für Text- und Bildseiten getrennt. [Anleitung](docs/Handbuch.md#schnellanalyse-und-wissensnetz)
@@ -190,4 +194,4 @@ QT_QPA_PLATFORM=offscreen python -m unittest discover -s tests
 ./Build.command
 ```
 
-Der manuelle GitHub-Workflow baut und prüft die App auf Apple Silicon. Nur ein ausdrücklich als Release gestarteter Lauf auf main veröffentlicht ein DMG im privaten Repository. Temporäre Build-Artefakte laufen nach sieben Tagen ab. Frühere Releases bleiben verfügbar.
+Der manuelle GitHub-Workflow baut und prüft die App auf Apple Silicon. Nur ein ausdrücklich als Release gestarteter Lauf auf main veröffentlicht ein DMG im öffentlichen Hauptrepository. Temporäre Build-Artefakte laufen nach sieben Tagen ab. Frühere Releases bleiben verfügbar.

@@ -43,6 +43,9 @@ class Local(BaseHTTPRequestHandler):
         prompts = json.loads(
             content if isinstance(content, str) else content[0]["text"]
         )
+        if any(p["id"] == getattr(self.server, "reject", None) for p in prompts):
+            self.send_error(422)
+            return
         pages = []
         for p in prompts:
             links = []
@@ -121,6 +124,30 @@ class Fast(unittest.TestCase):
                 return s
             time.sleep(0.1)
         self.fail(s)
+
+    def test_deferred(self):
+        self.server.reject = 2
+        s = self.launch(action="start", limit=5)
+        self.assertEqual(
+            (s["phase"], s["attempted"], s["saved"], s["deferred"]),
+            ("Pausiert", 5, 4, 1),
+            s,
+        )
+        self.assertEqual(
+            [r[0] for r in self.db.execute("select number from analysis_pending")], [2]
+        )
+        self.server.reject = None
+        s = self.launch(action="resume")
+        self.assertEqual((s["phase"], s["total"], s["saved"]), ("Beendet", 1, 1))
+        self.server.reject = 2
+        s = self.launch(action="start", scope="current", limit=4)
+        self.assertEqual((s["saved"], s["deferred"]), (3, 1))
+        self.assertEqual(
+            self.db.execute(
+                "select partial from analysis_source where number=2"
+            ).fetchone()[0],
+            0,
+        )
 
     def test_resume_graph(self):
         s = self.launch(action="start", limit=3)

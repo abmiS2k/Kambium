@@ -1,9 +1,8 @@
-Kambium 0.36.0 für Apple Silicon ab macOS 15
+Kambium 0.36.1 für Apple Silicon ab macOS 15
 
-- **Neu planen** gibt nach einem Fehler oder einer Pause die Seitenauswahl frei. Über **Zum Restauftrag** kehrst du zurück, solange du keinen neuen Lauf gestartet hast.
-- Bei HTTP 422 versucht Kambium abgelehnte Textgruppen seitenweise und grosse Seitenbilder einmal verkleinert. Bei erneuter Ablehnung bleibt die Seite offen.
-- Die Laufdetails zählen fehlgeschlagene Anfragen und zeigen Seiten pro Stunde getrennt für Text und Bild.
-- Bei mehreren niedrig aufgelösten Fotos auf textreichen Seiten vermeidet Kambium unnötiges Vergrössern.
+- Bei HTTP 422 stellt Kambium einzelne abgelehnte Seiten zurück und bearbeitet die übrigen Seiten weiter. Bisherige Entwürfe bleiben erhalten.
+- Nach der Vernetzung zeigen die Laufdetails bis zu zehn betroffene PDFs mit Seitenzahlen. «Fortsetzen» versucht nur die zurückgestellten Seiten erneut.
+- Nach drei Gruppen in Folge ohne gültigen Entwurf stoppt Kambium, damit du die Einstellungen prüfen kannst.
 
 **Vor dem Update** – Beende Importe, pausiere Analysen und schliesse Kambium und Hermes. Öffne Kambium.dmg und ersetze die App unter Programme. Die App ist nicht von Apple notarisiert.
 

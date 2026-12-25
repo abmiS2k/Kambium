@@ -98,7 +98,7 @@ class Publication(unittest.TestCase):
 
         def simulate(*args):
             if args[0] == "repo":
-                return "PUBLIC" if args[2].endswith("-Downloads") else "PRIVATE"
+                return "PUBLIC"
             if args[0] == "api":
                 return asset().read().decode()
             if args[1] == "download":

@@ -93,6 +93,21 @@ class Home(unittest.TestCase):
             h.refresh()
             h.primary.click()
             call.assert_called_with(self.root, "resume", None)
+            job.write(
+                self.root,
+                job.STATE,
+                state
+                | dict(
+                    phase="Pausiert",
+                    attempted=1,
+                    deferred=1,
+                    network_updated=True,
+                    task="example",
+                ),
+            )
+            h.refresh()
+            self.assertEqual(h.selection[0], "resume")
+            self.assertIn("zurückgestellt", h.status.text())
 
             job.write(
                 self.root,

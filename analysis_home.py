@@ -1,5 +1,7 @@
 """One place to run and monitor local jobs, including jobs started from Hermes."""
 
+from pathlib import Path
+
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QHBoxLayout
 
@@ -196,6 +198,11 @@ class Home:
             self.status.setText(
                 f"{heading}   ·   {detail}{rate}   ·   {n(s['saved'])} gespeichert"
             )
+            if s.get("deferred"):
+                self.status.setText(
+                    self.status.text()
+                    + f" · {n(s['deferred'])} zurückgestellt (HTTP 422)"
+                )
             if s.get("benchmark"):
                 self.status.setText(
                     f"Modellvergleich · {phase} · {n(s.get('valid', 0))} von {n(s['total'])} gültig · keine Speicherung in der Bibliothek"
@@ -215,6 +222,16 @@ class Home:
                 lines.append(
                     f"{n(s['attempted'] - s['saved'])} bearbeitete Seiten ohne Entwurf"
                 )
+        if s.get("deferred") and s.get("network_updated") and phase == "Pausiert":
+            rows = self.w.db.execute(
+                """select d.name,p.number from analysis_pending p
+                join documents d on d.id=p.doc where p.task=? order by d.name,p.number limit 10""",
+                (s["task"],),
+            )
+            for name, number in rows:
+                lines.append(f"HTTP 422 · {Path(name).name} · S. {number}")
+            if s["deferred"] > 10:
+                lines.append(f"… und {n(s['deferred'] - 10)} weitere")
         if self.inventory["models"]:
             lines.append("Gespeicherte Ergebnisse · letzte Speicherung")
             for entry in self.inventory["models"]:
@@ -235,7 +252,10 @@ class Home:
             not s.get("benchmark")
             and phase in ("Pausiert", "Unterbrochen", "Fehler")
             and (
-                s.get("graph_only") or not s.get("limit") or s["attempted"] < s["limit"]
+                s.get("graph_only")
+                or bool(s.get("deferred"))
+                or not s.get("limit")
+                or s["attempted"] < s["limit"]
             )
         )
         planning = (

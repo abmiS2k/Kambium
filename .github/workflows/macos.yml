@@ -11,7 +11,7 @@ on:
         default: macos-26
       release:
         type: boolean
-        description: 'Als privates Release bereitstellen'
+        description: 'Als Release im Hauptrepository bereitstellen'
         default: false
 permissions:
   contents: read
@@ -50,11 +50,12 @@ jobs:
         with:
           name: Kambium-Apple-Silicon
           path: package
-      - name: Private Mac-Version bereitstellen
+      - name: Mac-Version bereitstellen
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          test "$(gh repo view --json visibility --jq .visibility)" = PRIVATE
+          test "$GITHUB_REPOSITORY" = abmiS2k/Kambium
+          test "$(gh repo view --json visibility --jq .visibility)" = PUBLIC
           version=$(python3 -c 'from updates import VERSION; print(VERSION)')
           sha256sum package/Kambium.dmg
           gh release create "v$version" package/Kambium.dmg --target "$GITHUB_SHA" --title "Kambium $version für Apple Silicon" --notes-file RELEASE.md

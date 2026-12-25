@@ -1,4 +1,4 @@
-"""Maintainer-only promotion of an explicitly selected, already tested private release."""
+"""Maintainer-only promotion of an explicitly selected, already tested public release."""
 
 import argparse
 import hashlib
@@ -22,9 +22,9 @@ def publish(tag):
         raise ValueError("Nur eine neue, geprüfte Version mit PDFium freigeben.")
     if (
         gh("repo", "view", SOURCE, "--json", "visibility", "--jq", ".visibility")
-        != "PRIVATE"
+        != "PUBLIC"
     ):
-        raise ValueError("Quellcode muss privat bleiben.")
+        raise ValueError("Nur bereits öffentliche Releases übertragen.")
     if (
         gh("repo", "view", REPO, "--json", "visibility", "--jq", ".visibility")
         != "PUBLIC"
@@ -53,7 +53,7 @@ def publish(tag):
         with dmg.open("rb") as f:
             if "sha256:" + hashlib.file_digest(f, "sha256").hexdigest() != expected:
                 raise ValueError("Abweichende Prüfsumme.")
-        # Never push private commits or copy private release notes to the public repo.
+        # Never push source commits or copy release notes to the public repo.
         print(
             gh(
                 "release",
