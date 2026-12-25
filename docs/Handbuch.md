@@ -106,7 +106,7 @@ Jeder neue Hermes-Lauf mit gespeicherten Ergebnissen bekommt einen eigenen Eintr
 
 Nach einer Pause oder einem Fehler kannst du mit «Fortsetzen» die restlichen Seiten bearbeiten oder mit «Neu planen» die Auswahl ändern. «Zum Restauftrag» bringt dich zurück. Erst ein neuer Lauf ersetzt die Restliste. Bisherige Entwürfe bleiben bis zur erfolgreichen Neuanalyse erhalten.
 
-Die Laufdetails trennen den Durchsatz für Text- und Bildseiten. Fehlgeschlagene Anfragen zählen mit. Bei HTTP 422 versucht Kambium Textgruppen einzeln und grosse Seitenbilder einmal mit maximal 1’280 Pixeln Kantenlänge. Bei erneuter Ablehnung bleibt die Seite offen.
+Die Laufdetails trennen den Durchsatz für Text- und Bildseiten. Fehlgeschlagene Anfragen zählen mit. Bei HTTP 422 versucht Kambium Textgruppen einzeln und grosse Seitenbilder einmal mit maximal 1’280 Pixeln Kantenlänge. Bei erneuter Ablehnung stellt Kambium die Seite zurück und bearbeitet die übrigen Seiten. Bestehende Entwürfe bleiben erhalten. Nach der Vernetzung kannst du mit «Fortsetzen» nur die zurückgestellten Seiten erneut versuchen. Nach drei Gruppen in Folge ohne gültigen Entwurf stoppt der Lauf zur Prüfung.
 
 Hermes mit Rapid-MLX und llama.cpp analysiert standardmässig in zwei Schritten. Das Modell verarbeitet bis zu sechs kurze Textseiten eines PDFs gemeinsam oder eine Bildseite einzeln. Kambium übermittelt identische Kopf- und Fusszeilen im Stapel nur einmal. Bei genügend Text kann Kambium Randdekoration auslassen und Grafiken mit umliegender Beschriftung ausschneiden. Für OCR, erkannte Stifteingaben und komplexe Zeichnungen bleibt die ganze Seite verfügbar.
 
