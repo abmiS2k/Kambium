@@ -194,4 +194,4 @@ QT_QPA_PLATFORM=offscreen python -m unittest discover -s tests
 ./Build.command
 ```
 
-Der manuelle GitHub-Workflow baut und prüft die App auf Apple Silicon. Nur ein ausdrücklich als Release gestarteter Lauf auf main veröffentlicht ein DMG im privaten Repository. Temporäre Build-Artefakte laufen nach sieben Tagen ab. Frühere Releases bleiben verfügbar.
+Der manuelle GitHub-Workflow baut und prüft die App auf Apple Silicon. Nur ein ausdrücklich als Release gestarteter Lauf auf main veröffentlicht ein DMG im öffentlichen Hauptrepository. Temporäre Build-Artefakte laufen nach sieben Tagen ab. Frühere Releases bleiben verfügbar.
