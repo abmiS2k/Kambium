@@ -2,29 +2,13 @@
 
 import json
 import re
-import unicodedata
 
 import pdf_backend as pdf
+from formula_notation import normalize
 from structure import resolve_pdf
 
-SYMBOLS = str.maketrans(
-    {
-        "π": "pi",
-        "·": "*",
-        "×": "*",
-        "−": "-",
-        "÷": "/",
-        "²": "**2",
-        "³": "**3",
-        "^": "**",
-        "√": "sqrt",
-        ",": ".",
-    }
-)
-
-
 def compact(text):
-    return re.sub(r"\s+", "", unicodedata.normalize("NFC", text).translate(SYMBOLS))
+    return re.sub(r"\s+", "", normalize(text).replace(",", "."))
 
 
 def bounds(expr, boxes):
