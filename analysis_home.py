@@ -3,13 +3,13 @@
 from pathlib import Path
 
 from PySide6.QtCore import QTimer
-from PySide6.QtWidgets import QHBoxLayout, QLineEdit, QPlainTextEdit
+from PySide6.QtWidgets import QHBoxLayout
 
 import analysis_inventory as inventory
 import batch_metrics
 import fast_job as job
 from hermes_library import access, stats
-from kambium_ui import Picker, SnapSlider, btn, label, named, progress, task
+from kambium_ui import Picker, SnapSlider, btn, editor, label, named, progress, search_input, task
 
 
 def phase_progress(state):
@@ -75,10 +75,11 @@ class Home:
         self.error = label("")
         self.error.hide()
         box.addWidget(self.metrics)
-        self.search = QLineEdit()
-        self.search.setPlaceholderText("HTTP 422 nach PDF, Seite, Modell oder Kategorie filtern")
+        self.search = search_input(
+            "HTTP 422 nach PDF, Seite, Modell oder Kategorie filtern", compact=True
+        )
         self.search.textChanged.connect(self.filter_rejections)
-        self.failures = QPlainTextEdit()
+        self.failures = editor()
         self.failures.setReadOnly(True)
         self.failures.setMaximumHeight(180)
         self.rejection_rows = []
