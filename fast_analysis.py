@@ -45,7 +45,7 @@ def request(port, path, data=None):
         if response.status == 422 and data:
             from hermes_runtime import Rejected
 
-            raise Rejected("HTTP 422")
+            raise Rejected.from_response(response)
         if response.status != 200:
             raise Problem(
                 f"llama.cpp · HTTP {response.status} · Modell, Kontextgrösse und JSON-Unterstützung prüfen."
@@ -286,7 +286,20 @@ def infer(config, prompts, image, report, check=None, *, reduced=False):
         else:
             answer = request(config["port"], "/v1/chat/completions", payload)
     except (hermes_runtime.RuntimeIssue, Problem) as e:
-        report(dict(request_seconds=time.monotonic() - started, failed=True))
+        sample = dict(request_seconds=time.monotonic() - started, failed=True)
+        if isinstance(e, hermes_runtime.Rejected) and len(prompts) == 1:
+            size = None
+            if image:
+                from PIL import Image
+
+                with Image.open(io.BytesIO(image)) as source:
+                    size = source.size
+            sample["rejection"] = dict(
+                ref=config.get("_ref"), model=config["model"], category=e.category,
+                pixels=size, characters=len(prompts[0]["text"]),
+                seconds=round(sample["request_seconds"], 3), attempt=2 if reduced else 1,
+            )
+        report(sample)
         if isinstance(e, hermes_runtime.Rejected):
             if check:
                 check()
@@ -415,7 +428,7 @@ def analyze(db, config, group, check, report):
     for chunk in fragments:
         check()
         try:
-            result = infer(config, chunk, image, report, check)
+            result = infer(config | {"_ref": group[0][0]}, chunk, image, report, check)
         except PageRejected:
             if "_deferred" not in config or len(group) != 1:
                 raise

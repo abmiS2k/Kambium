@@ -99,15 +99,21 @@ class Home(unittest.TestCase):
                 state
                 | dict(
                     phase="Pausiert",
-                    attempted=1,
-                    deferred=1,
+                    attempted=5, total=5, saved=4, limit=5,
+                    deferred=1, graph_only=False,
+                    rejections=[dict(ref="doc:2", model="local", pixels=None,
+                                     characters=12, seconds=0.2, attempt=1,
+                                     category="Unbekannt")],
                     network_updated=True,
                     task="example",
                 ),
             )
             h.refresh()
             self.assertEqual(h.selection[0], "resume")
-            self.assertIn("zurückgestellt", h.status.text())
+            self.assertEqual(h.status.text(), "Durchgang beendet · 4 gespeichert · 1 erneut versuchen")
+            self.assertIn("S. 2", h.failures.toPlainText())
+            h.search.setText("S. 3")
+            self.assertEqual(h.failures.toPlainText(), "Keine Treffer")
 
             job.write(
                 self.root,

@@ -136,11 +136,35 @@ class Fast(unittest.TestCase):
         self.assertEqual(
             [r[0] for r in self.db.execute("select number from analysis_pending")], [2]
         )
+        live = self.bridge.run("batch", dict(action="status"))
+        self.assertEqual(live["pass_summary"], "Durchgang beendet · 4 gespeichert · 1 erneut versuchen")
+        self.assertEqual((live["pending_pages"], live["unattempted_pages"]), (1, 0))
+        self.assertTrue(live["rejections"][0]["deferred"])
+        self.assertEqual(live["rejections"][0]["category"], "Unbekannt")
+        before = len(self.server.calls)
+        job.write(self.root, job.STATE, s | dict(graph_only=True, network_updated=False))
+        s = self.launch(action="resume")
+        self.assertEqual(s["pass_summary"], live["pass_summary"])
+        self.assertEqual(len(self.server.calls), before)
+        s = self.launch(action="resume")
+        self.assertEqual((s["total"], s["deferred"]), (1, 1))
         self.server.reject = None
         s = self.launch(action="resume")
+        self.assertEqual(len(self.server.calls), before + 2)
         self.assertEqual((s["phase"], s["total"], s["saved"]), ("Beendet", 1, 1))
         self.server.reject = 2
+        def existing():
+            return [
+                self.db.execute(f"select * from {table} where number=2").fetchall()
+                for table in ("hermes_drafts", "hermes_links", "analysis_source")
+            ]
+
+        original = existing()
         s = self.launch(action="start", scope="current", limit=4)
+        self.assertEqual(existing(), original)
+        job.write(self.root, job.CONFIG, self.config | dict(model="changed"))
+        with self.assertRaisesRegex(engine.Problem, "Modell geändert"):
+            job.command(self.root, "resume")
         self.assertEqual((s["saved"], s["deferred"]), (3, 1))
         self.assertEqual(
             self.db.execute(

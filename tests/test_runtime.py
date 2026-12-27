@@ -78,6 +78,15 @@ class Runtime(unittest.TestCase):
         self.path.write_text(json.dumps(self.state))
         self.path.chmod(0o600)
 
+    def test_rejection_category(self):
+        import io
+
+        body = io.BytesIO(b"context_length_exceeded PRIVATE" + b"x" * 5000)
+        error = hr.Rejected.from_response(body)
+        self.assertEqual(body.tell(), 4096)
+        self.assertEqual(error.category, "Kontextlänge")
+        self.assertNotIn("PRIVATE", str(error))
+
     def test_rejected_image(self):
         import base64
         import io
@@ -92,6 +101,8 @@ class Runtime(unittest.TestCase):
             with self.assertRaisesRegex(engine.Problem, "422"):
                 engine.infer(cfg, prompts, image, samples.append)
             self.assertEqual(run.call_count, 2)
+            self.assertEqual([s["rejection"]["pixels"] for s in samples], [(950, 1900), (640, 1280)])
+            self.assertNotIn("Holz", repr(samples))
             content = run.call_args.args[0]["messages"][1]["content"]
             data = content[1]["image_url"]["url"].split(",")[1]
             with Image.open(io.BytesIO(base64.b64decode(data))) as result:

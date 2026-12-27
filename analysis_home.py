@@ -3,7 +3,7 @@
 from pathlib import Path
 
 from PySide6.QtCore import QTimer
-from PySide6.QtWidgets import QHBoxLayout
+from PySide6.QtWidgets import QHBoxLayout, QLineEdit, QPlainTextEdit
 
 import analysis_inventory as inventory
 import batch_metrics
@@ -75,6 +75,15 @@ class Home:
         self.error = label("")
         self.error.hide()
         box.addWidget(self.metrics)
+        self.search = QLineEdit()
+        self.search.setPlaceholderText("HTTP 422 nach PDF, Seite, Modell oder Kategorie filtern")
+        self.search.textChanged.connect(self.filter_rejections)
+        self.failures = QPlainTextEdit()
+        self.failures.setReadOnly(True)
+        self.failures.setMaximumHeight(180)
+        self.rejection_rows = []
+        box.addWidget(self.search)
+        box.addWidget(self.failures)
         box.addWidget(self.error)
         self.chat_card = task(
             flow.box,
@@ -112,8 +121,17 @@ class Home:
         screen(self.w)
         self.refresh()
 
+    def filter_rejections(self):
+        query = self.search.text().casefold()
+        rows = [row for row in self.rejection_rows if query in row.casefold()]
+        self.failures.setPlainText("\n".join(rows) or "Keine Treffer")
+
     def details(self):
         self.metrics.setVisible(self.more.isChecked() and not self.more.isHidden())
+
+        show = not self.metrics.isHidden() and bool(self.rejection_rows)
+        self.search.setVisible(show)
+        self.failures.setVisible(show)
 
     def refresh(self):
         if self.snapshot is not None and (
@@ -196,11 +214,14 @@ class Home:
             )
             rate = f" · {100 * done / total:.0f} %" if total else ""
             self.status.setText(
-                f"{heading}   ·   {detail}{rate}   ·   {n(s['saved'])} gespeichert"
+                f"{heading}   ·   {detail}{rate}   ·   {n(s['pass_saved'])} gespeichert"
             )
-            if s.get("deferred"):
+            if s.get("pass_summary"):
+                self.status.setText(s["pass_summary"])
+            elif s.get("deferred"):
                 self.status.setText(
                     self.status.text()
+                    + f" · {n(s['unattempted_pages'])} noch nicht versucht"
                     + f" · {n(s['deferred'])} zurückgestellt (HTTP 422)"
                 )
             if s.get("benchmark"):
@@ -218,20 +239,33 @@ class Home:
             ]
             if s.get("embedded") is not None:
                 lines.append(f"{n(s['embedded'])} Seiten mit Sprachvektor")
-            if not s.get("benchmark") and s["attempted"] > s["saved"]:
-                lines.append(
-                    f"{n(s['attempted'] - s['saved'])} bearbeitete Seiten ohne Entwurf"
+            other = s["attempted"] - s["saved"] - s.get("deferred", 0)
+            if not s.get("benchmark") and other > 0:
+                lines.append(f"{n(other)} weitere Seiten ohne neue Speicherung")
+        rows = []
+        if s.get("rejections"):
+            names = dict(self.w.db.execute("select id,name from documents"))
+            for item in s["rejections"]:
+                doc, number = item["ref"].rsplit(":", 1)
+                size = item["pixels"]
+                image = f"{size[0]}×{size[1]} px" if size else "Text"
+                status = "zurückgestellt" if item.get("deferred") else "Anfrage abgelehnt"
+                rows.append(
+                    f"HTTP 422 · {status} · {Path(names.get(doc, doc)).name} · S. {number} · "
+                    f"{item['model']} · {image} · {item['characters']} Zeichen · "
+                    f"{item['seconds']} s · Versuch {item['attempt']} · {item['category']}"
                 )
-        if s.get("deferred") and s.get("network_updated") and phase == "Pausiert":
-            rows = self.w.db.execute(
+        elif s.get("deferred") and s.get("network_updated") and phase == "Pausiert":
+            # Older workers recorded only the remaining queue.
+            for name, number in self.w.db.execute(
                 """select d.name,p.number from analysis_pending p
-                join documents d on d.id=p.doc where p.task=? order by d.name,p.number limit 10""",
+                join documents d on d.id=p.doc where p.task=? order by d.name,p.number""",
                 (s["task"],),
-            )
-            for name, number in rows:
-                lines.append(f"HTTP 422 · {Path(name).name} · S. {number}")
-            if s["deferred"] > 10:
-                lines.append(f"… und {n(s['deferred'] - 10)} weitere")
+            ):
+                rows.append(f"HTTP 422 · {Path(name).name} · S. {number}")
+        if rows != self.rejection_rows:
+            self.rejection_rows = rows
+            self.filter_rejections()
         if self.inventory["models"]:
             lines.append("Gespeicherte Ergebnisse · letzte Speicherung")
             for entry in self.inventory["models"]:

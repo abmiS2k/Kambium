@@ -116,7 +116,7 @@ def command(root, action, limit=None, scope="open"):
                 task = previous["task"]
             if (
                 scope != "open"
-                and previous.get("model") != model
+                and previous.get("task_model", previous.get("model")) != model
                 and not previous.get("graph_only")
             ):
                 raise engine.Problem(
@@ -157,6 +157,11 @@ def command(root, action, limit=None, scope="open"):
             run=uuid.uuid4().hex,
             **metrics.initial(),
         )
+        if graph_only:
+            # A graph restart has no model calls of its own.
+            state["task_model"] = previous.get("task_model", previous.get("model"))
+            state["pass_saved"] = previous.get("pass_saved", previous["saved"])
+            state["rejections"] = previous.get("rejections", [])
         write(root, STATE, state)
         args = [sys.executable]
         if not getattr(sys, "frozen", False):
@@ -213,6 +218,8 @@ def worker(root, run):
         def report(usage):
             if usage.get("failed"):
                 state["failed_calls"] = state.get("failed_calls", 0) + 1
+            if "rejection" in usage:
+                state.setdefault("rejections", []).append(usage["rejection"])
             metrics.server_sample(state, usage)
             state["request_seconds"] += usage["request_seconds"]
             update(
@@ -311,6 +318,10 @@ def worker(root, run):
                             ],
                             state["task"],
                         )
+                        if deferred:
+                            for item in state.get("rejections", []):
+                                if item["ref"] in deferred:
+                                    item["deferred"] = True
                         state["deferred"] += len(deferred)
                         now = time.monotonic()
                         metrics.completed(state, group, now - last)
