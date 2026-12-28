@@ -20,6 +20,7 @@ from semantic_index import Index
 CONFIG = "llama-batch.json"
 STATE = "llama-progress.json"
 STOP = "llama-pause"
+SOURCE_LOCK = "automatic-sources.lock"
 ACTIVE = {"Start", "Indexierung", "Analyse", "Vernetzung"}
 
 
@@ -62,6 +63,22 @@ def status(root):
         "configured": bool(read(root, CONFIG)),
         **metrics.snapshot(data, time.time()),
     }
+
+
+def active(root):
+    return status(root)["phase"] in ACTIVE
+
+
+def wait_for_sources(root, check):
+    # Start is already visible. Let any automatic import roll back its current
+    # document and shut down the OCR pool before opening the analysis index.
+    while True:
+        check()
+        try:
+            with lock(root, SOURCE_LOCK):
+                return
+        except engine.Problem:
+            time.sleep(0.15)
 
 
 def command(root, action, limit=None, scope="open"):
@@ -116,7 +133,7 @@ def command(root, action, limit=None, scope="open"):
                 task = previous["task"]
             if (
                 scope != "open"
-                and previous.get("model") != model
+                and previous.get("task_model", previous.get("model")) != model
                 and not previous.get("graph_only")
             ):
                 raise engine.Problem(
@@ -157,6 +174,11 @@ def command(root, action, limit=None, scope="open"):
             run=uuid.uuid4().hex,
             **metrics.initial(),
         )
+        if graph_only:
+            # A graph restart has no model calls of its own.
+            state["task_model"] = previous.get("task_model", previous.get("model"))
+            state["pass_saved"] = previous.get("pass_saved", previous["saved"])
+            state["rejections"] = previous.get("rejections", [])
         write(root, STATE, state)
         args = [sys.executable]
         if not getattr(sys, "frozen", False):
@@ -213,6 +235,8 @@ def worker(root, run):
         def report(usage):
             if usage.get("failed"):
                 state["failed_calls"] = state.get("failed_calls", 0) + 1
+            if "rejection" in usage:
+                state.setdefault("rejections", []).append(usage["rejection"])
             metrics.server_sample(state, usage)
             state["request_seconds"] += usage["request_seconds"]
             update(
@@ -224,7 +248,7 @@ def worker(root, run):
             )
 
         try:
-            check()
+            wait_for_sources(root, check)
             with closing(connect(root)) as db:
                 page_index(db)
                 state.setdefault("task", run)
@@ -311,6 +335,10 @@ def worker(root, run):
                             ],
                             state["task"],
                         )
+                        if deferred:
+                            for item in state.get("rejections", []):
+                                if item["ref"] in deferred:
+                                    item["deferred"] = True
                         state["deferred"] += len(deferred)
                         now = time.monotonic()
                         metrics.completed(state, group, now - last)

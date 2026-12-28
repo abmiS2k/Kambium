@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from formula_notation import GREEK, pretty
 from formula_preview import excerpt
 from formulas import STARTERS, calculate, candidates, parse
 from kambium_ui import (
@@ -46,14 +47,6 @@ from units import (
 )
 
 
-def pretty(expr):
-    return re.sub(
-        r"\bpi\b",
-        "π",
-        re.sub(r"\*\*\s*([23])", lambda m: "²" if m[1] == "2" else "³", expr),
-    ).replace("*", "·")
-
-
 KNOWN = {expr: (name, unit, fields) for name, expr, unit, fields in STARTERS}
 SCHEDULE = {
     "GP": "Gesamtpuffer",
@@ -71,12 +64,12 @@ def title_for(expr):
     name = expr.partition("=")[0].strip()
     if name in SCHEDULE and name != "D":
         return SCHEDULE[name]
-    if len(name) > 3 and not name.isupper():
+    if len(name) > 3 and not name.isupper() and "_" not in name:
         return name[0].upper() + name[1:].replace("_", " ")
     try:
         _, node, _ = parse(expr)
     except ValueError:
-        return f"{name} berechnen"
+        return f"{pretty(name)} berechnen"
     if isinstance(node, ast.BinOp):
         operation = {
             ast.Add: "Summe",
@@ -85,8 +78,8 @@ def title_for(expr):
             ast.Div: "Quotient",
             ast.Pow: "Potenz",
         }[type(node.op)]
-        return f"{operation} für {name}"
-    return f"{name} berechnen"
+        return f"{operation} für {pretty(name)}"
+    return f"{pretty(name)} berechnen"
 
 
 class Calculator(QWidget):
@@ -324,14 +317,14 @@ class Calculator(QWidget):
             if fields:
                 caption, _, base = fields[j].partition(" (")
                 base = base.rstrip(")") or "Stück"
-            value = Field(name + ("   ·   " + caption if caption else ""), edit)
+            value = Field(pretty(name) + ("   ·   " + caption if caption else ""), edit)
             unit_field = Field("Einheit", unit_picker(name, base))
             unit_field.control.setAccessibleName(f"{name} · Einheit")
             box.addLayout(Fields(value, unit_field))
             inputs[name] = edit
 
         target = QHBoxLayout()
-        target.addWidget(named(label("Gesucht    " + lhs), "flowTitle"), 1)
+        target.addWidget(named(label("Gesucht    " + pretty(lhs)), "flowTitle"), 1)
         target.addWidget(unit_picker(lhs, unit))
         box.addLayout(target)
         precision = Picker()
@@ -375,7 +368,7 @@ class Calculator(QWidget):
                     values[name] = convert(raw, chosen, base)
                     if chosen != base:
                         conversions.append(
-                            f"{name}   {exact_text(raw)} {chosen} = {exact_text(values[name])} {base}"
+                            f"{pretty(name)}   {exact_text(raw)} {chosen} = {exact_text(values[name])} {base}"
                         )
                 if fields and min(values.values()) <= 0:
                     steps.setText(
@@ -416,7 +409,7 @@ class Calculator(QWidget):
                     )
                 steps.setText("\n".join(lines))
                 answer.setText(
-                    f"{lhs} {'≈' if rounded else '='} {rendered} {chosen}".rstrip()
+                    f"{pretty(lhs)} {'≈' if rounded else '='} {rendered} {chosen}".rstrip()
                 )
                 if rounded:
                     count = precision.currentData()
@@ -545,8 +538,26 @@ class Calculator(QWidget):
                 "Vergleiche die Erkennung mit dem Bild. Eine Formel pro Screenshot, z. B. A = l * b. Bild und Formel bleiben lokal."
             )
         )
-        edit = text_input(hint="Formel eingeben · +  −  *  /  ^2  ^3  sqrt()  pi")
-        box.addWidget(edit)
+        row = QHBoxLayout()
+        edit = text_input(hint="Formel eingeben, z. B. σ₁ = F₁ / A oder v_c = π · D · n / 60000")
+        row.addWidget(edit, 1)
+        symbols = Picker()
+        symbols.addItem("Zeichen einfügen")
+        for char in "·×÷−²³√₀₁₂₃₄₅₆₇₈₉_":
+            symbols.addItem(char, "√(" if char == "√" else char)
+        for name, char in GREEK.items():
+            symbols.addItem(f"{char}  {name}", char)
+            symbols.addItem(f"{char.upper()}  {name.title()}", char.upper())
+
+        def insert_symbol(index):
+            if index:
+                edit.insert(symbols.itemData(index))
+                symbols.setCurrentIndex(0)
+                edit.setFocus()
+
+        symbols.activated.connect(insert_symbol)
+        row.addWidget(symbols)
+        box.addLayout(row)
         tip = named(label(""), "muted")
         box.addWidget(tip)
         ok = actions(dlg, box, "Im Fachrechner speichern")
@@ -554,7 +565,7 @@ class Calculator(QWidget):
         def validate():
             try:
                 lhs, node, names = parse(edit.text())
-                tip.setText(f"Gesucht   {lhs}     ·     Gegeben   " + ", ".join(names))
+                tip.setText(pretty(f"Gesucht   {lhs}     ·     Gegeben   " + ", ".join(names)))
                 ok.setEnabled(True)
             except ValueError:
                 ok.setEnabled(False)
@@ -563,7 +574,10 @@ class Calculator(QWidget):
                 )
 
         edit.textChanged.connect(validate)
-        edit.setText(next(candidates(text), ""))
+        lines = [line.strip() for line in text.splitlines() if line.strip()]
+        # Keep a failed single-line OCR attempt editable alongside the original.
+        fallback = lines[0] if len(lines) == 1 and len(lines[0]) <= 180 else ""
+        edit.setText(next((pretty(expr) for expr in candidates(text)), fallback))
         validate()
         if dlg.exec():
             lhs, node, _ = parse(edit.text())

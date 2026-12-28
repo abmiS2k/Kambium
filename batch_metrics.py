@@ -71,6 +71,17 @@ def snapshot(state, now):
     n = state["attempted"]
     total = state["total"]
     remaining = max(0, total - n)
+    deferred = state.get("deferred", 0)
+    saved = state.get("pass_saved", state.get("saved", 0))
+    result.update(
+        unattempted_pages=remaining,
+        pending_pages=remaining + deferred,
+        pass_saved=saved,
+    )
+    if deferred and state.get("network_updated") and state["phase"] == "Pausiert" and not remaining:
+        result["pass_summary"] = (
+            f"Durchgang beendet · {saved} gespeichert · {deferred} erneut versuchen"
+        )
     result.update(
         elapsed=round(elapsed, 2),
         remaining_pages=remaining,
@@ -126,6 +137,12 @@ def remaining(seconds):
 
 def details(s):
     lines = []
+    if s.get("pass_summary"):
+        lines.append(s["pass_summary"])
+    elif s.get("deferred"):
+        lines.append(
+            f"{s['unattempted_pages']} noch nicht versucht · {s['deferred']} zurückgestellt"
+        )
     if s.get("seconds_per_page") is not None:
         lines.append(
             f"Ø {s['seconds_per_page']:.1f} s/Seite · {s['pages_per_hour']:.1f} Seiten/h"

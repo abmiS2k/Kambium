@@ -32,6 +32,35 @@ class Math(unittest.TestCase):
         self.assertEqual(calculate(parse("d = √(a²+b²)")[1], dict(a=3, b=4)), 5)
         self.assertEqual(list(candidates("Volumen: V = l x b x h")), ["V = l * b * h"])
 
+    def test_technical_notation(self):
+        from formula_notation import pretty
+        from formula_preview import bounds
+
+        for sign in "×·⋅∙•∗✕✖⨯⋆＊":
+            self.assertEqual(list(candidates(f"A = b{sign}h")), ["A = b * h"])
+        for source, expected in [
+            ("V = lxbxh", "V = l * b * h"),
+            ("ΔT = T₂ − T₁", "ΔT = T_2 - T_1"),
+            ("𝜎₁₂ ＝ F₁₂ ∕ A", "σ_12 = F_12 / A"),
+            ("m = ρ\u202f⋅\u2009V", "m = ρ * V"),
+            ("d = 2r", "d = 2 * r"),
+            ("U = 2(a + b)", "U = 2 * (a + b)"),
+            ("A = axb", "A = a * b"),
+            ("U = 2πr", "U = 2 * pi * r"),
+            ("A = πr²", "A = pi * r ** 2"),
+            (r"v_{c} = \pi \cdot D \times n / 60000", "v_c = pi * D * n / 60000"),
+            (r"d = \sqrt{a^{2}+b^{2}}", "d = sqrt(a ** 2 + b ** 2)"),
+            ("F = x + x₁", "F = x + x_1"),
+            ("F = m ₐ × a", "F = m_a * a"),
+        ]:
+            self.assertEqual(list(candidates(source)), [expected], source)
+            self.assertEqual(list(candidates(pretty(expected))), [expected])
+        lhs, node, names = parse("σ₁ = (F₁ − F1) / A")
+        self.assertEqual((lhs, names), ("σ_1", ["F_1", "F1", "A"]))
+        self.assertEqual(calculate(node, dict(F_1=60, F1=20, A=4)), 10)
+        boxes = [(word, 0.1, 0.2, 0.4, 0.22) for word in "𝜎₁ = F₁ ⋅ α".split()]
+        self.assertIsNotNone(bounds("σ_1 = F_1 * α", boxes))
+
     def test_untrusted(self):
         for bad in [
             "A = __import__('os')",
@@ -39,6 +68,9 @@ class Math(unittest.TestCase):
             "V = a[1]",
             "A = a**999",
             "A = b + A",
+            "F₁ = F_1 + a",
+            "A = 2₁ × b",
+            "A = b^{999}",
             "m = l; print(1)",
             "a=1e999*b",
             "v = lambda: x",
@@ -179,6 +211,29 @@ class Workbench(unittest.TestCase):
             self.db.execute("select formula from captures").fetchone()[0],
             "V = l * b * h",
         )
+
+    @patch("quality.vision", return_value="σ₁ = F₁ ∕ A")
+    def test_screenshot_symbols(self, vision):
+        from kambium_ui import Form, Picker
+        from PySide6.QtWidgets import QLineEdit
+
+        w = self.window()
+        w.navigate(5)
+        image = QImage(160, 80, QImage.Format_RGB32)
+        image.fill(Qt.white)
+
+        def confirm(dialog):
+            edit = dialog.findChild(QLineEdit)
+            self.assertEqual(edit.text(), "σ₁ = F₁ / A")
+            picker = dialog.findChild(Picker)
+            edit.setCursorPosition(len(edit.text()))
+            picker.commit(picker.findData("₂"))
+            self.assertEqual(edit.text(), "σ₁ = F₁ / A₂")
+            return True
+
+        with patch.object(Form, "exec", confirm):
+            w.calculator.capture(image)
+        self.assertEqual(list(w.calculator.inputs), ["F_1", "A_2"])
 
     def test_reject(self):
         with self.db:

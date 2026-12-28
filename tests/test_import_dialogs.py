@@ -76,6 +76,22 @@ class SingleWindow(unittest.TestCase):
             [self.w],
         )
 
+    def test_source_timer_during_analysis(self):
+        w = self.w
+        with w.db:
+            w.db.execute("insert into sources values('sample', '', 1, 1, 1)")
+        with patch.object(w, "start") as start, patch("fast_job.active") as active:
+            active.return_value = True
+            w.timer.timeout.emit()
+            active.return_value = False
+            w.flow.running = True
+            w.timer.timeout.emit()
+            start.assert_not_called()
+            w.flow.running = False
+            w.timer.timeout.emit()
+            start.assert_called_once()
+            self.assertTrue(w.background)
+
     def test_routes(self):
         form = Form(self.w, "Test")
         form.push()

@@ -1,11 +1,13 @@
 import sqlite3
 import tempfile
+import time
 import unittest
 import zipfile
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
-from imports import import_batch, synchronize
+import fast_job
+from imports import background_sync, import_batch, synchronize
 from library import connect, digest, export, search
 from sample_pdf import Sample
 from structure import assign, change_folder, folders, resolve_pdf
@@ -41,6 +43,45 @@ class Sources(unittest.TestCase):
         return self.db.execute(
             "select folder from placement where doc=?", (key,)
         ).fetchone()[0]
+
+    @patch("imports.worker_count", return_value=1)
+    def test_analysis_interrupts_automatic_ocr(self, workers):
+        import library
+
+        self.batch(True)
+        make(self.p, "Schreinerarbeiten")
+        extract = library.extract
+
+        def start_analysis(*args):
+            result = extract(*args)
+            fast_job.write(self.root, fast_job.STATE, dict(phase="Start", started=time.time()))
+            return result
+
+        with patch("library.extract", side_effect=start_analysis) as read:
+            result = background_sync(self.root, quiet, lambda: False)
+            self.assertIn("pausiert", result)
+            self.assertEqual(read.call_count, 1)
+            self.assertEqual(self.db.execute("select doc from originals").fetchone()[0], self.key)
+            self.assertTrue(search(self.db, "Werkvertrag")[2])
+            for phase in fast_job.ACTIVE:
+                fast_job.write(self.root, fast_job.STATE, dict(phase=phase, started=time.time()))
+                self.assertIn("pausiert", background_sync(self.root, quiet, lambda: False))
+            self.assertEqual(read.call_count, 1)
+
+        fast_job.write(self.root, fast_job.STATE, dict(phase="Beendet"))
+        self.assertIn("1 neue", background_sync(self.root, quiet, lambda: False))
+        self.assertTrue(search(self.db, "Schreinerarbeiten")[2])
+        self.assertFalse(search(self.db, "Werkvertrag")[2])
+        self.assertIn("0 neue", background_sync(self.root, quiet, lambda: False))
+
+    def test_automatic_ocr_wait_is_interruptible(self):
+        check = Mock(side_effect=[None, fast_job.Pause])
+        with fast_job.lock(self.root, fast_job.SOURCE_LOCK):
+            with patch("fast_job.time.sleep") as wait:
+                with self.assertRaises(fast_job.Pause):
+                    fast_job.wait_for_sources(self.root, check)
+                wait.assert_called_once()
+        fast_job.wait_for_sources(self.root, lambda: None)
 
     def test_reference_refresh_and_offline(self):
         self.batch()

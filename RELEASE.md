@@ -1,8 +1,8 @@
-Kambium 0.36.1 für Apple Silicon ab macOS 15
+Kambium 0.37.0 für Apple Silicon ab macOS 15
 
-- Bei HTTP 422 stellt Kambium einzelne abgelehnte Seiten zurück und bearbeitet die übrigen Seiten weiter. Bisherige Entwürfe bleiben erhalten.
-- Nach der Vernetzung zeigen die Laufdetails bis zu zehn betroffene PDFs mit Seitenzahlen. «Fortsetzen» versucht nur die zurückgestellten Seiten erneut.
-- Nach drei Gruppen in Folge ohne gültigen Entwurf stoppt Kambium, damit du die Einstellungen prüfen kannst.
+- Hermes unterscheidet gespeicherte, noch nicht versuchte und zurückgestellte Seiten. In den Laufdetails kannst du abgelehnte Einzelanfragen (HTTP 422) nach PDF, Seite, Modell oder Fehlerkategorie filtern.
+- Der Fachrechner erkennt weitere Multiplikationszeichen, griechische Buchstaben und Indizes wie in ΔT = T₂ − T₁. Im Screenshot-Dialog kannst du fehlende Zeichen einfügen. Prüfe die erkannte Formel am Original.
+- Während einer Analyse pausiert die automatische Quellenprüfung mit OCR. Beim nächsten regulären Prüftermin nach der Analyse holt Kambium ausstehende Änderungen nach.
 
 **Vor dem Update** – Beende Importe, pausiere Analysen und schliesse Kambium und Hermes. Öffne Kambium.dmg und ersetze die App unter Programme. Die App ist nicht von Apple notarisiert.
 
