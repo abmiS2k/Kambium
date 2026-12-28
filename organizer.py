@@ -9,8 +9,9 @@ from PySide6.QtWidgets import (
 )
 
 import categories
+import fast_job
 from dialogs import Notice, confirm_removal, edit_value
-from imports import synchronize
+from imports import background_sync, synchronize
 from kambium_ui import (
     Field,
     Fields,
@@ -144,6 +145,7 @@ class Organizer:
             or self.forms
             or self.choice
             or (self.job and self.job.isRunning())
+            or (background and (self.flow.running or fast_job.active(self.root)))
         ):
             return
         if not self.db.execute("select 1 from sources where enabled=1").fetchone():
@@ -156,8 +158,9 @@ class Organizer:
         self.background = background
         self.stop.show()
         self.stop.setEnabled(True)
+        run = background_sync if background else synchronize
         self.start(
-            lambda notify: synchronize(
+            lambda notify: run(
                 self.root, notify, QThread.currentThread().isInterruptionRequested
             )
         )
@@ -166,7 +169,10 @@ class Organizer:
         dialog, layout = panel(self, "Importquellen")
         dialog.resize(670, 500)
         layout.addWidget(
-            label("Markierte Quellen werden geprüft, solange Kambium geöffnet ist.")
+            label(
+                "Kambium prüft markierte Quellen bei geöffneter App. "
+                "Während einer Analyse pausiert die automatische Prüfung."
+            )
         )
         items = records()
         layout.addWidget(items)

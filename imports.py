@@ -181,6 +181,7 @@ def import_batch(
                     folder=target,
                     automatic=automatic,
                     prepared=batch,
+                    check=check,
                     metrics=metrics,
                 ):
                     committed = True
@@ -261,6 +262,40 @@ def import_batch(
             + ("\nWeitere Fehler …" if len(errors) > 15 else "")
         )
     return added if automatic else summary
+
+
+def background_sync(root, notify, cancelled):
+    import fast_job
+
+    paused = "Automatische Quellenprüfung pausiert · Analyse läuft"
+
+    # Progress files are replaced atomically. Avoid decoding the same long
+    # run report for every folder, page and OCR scheduler checkpoint.
+    idle = None
+
+    def stop():
+        nonlocal idle
+        if cancelled():
+            return True
+        try:
+            info = (root / fast_job.STATE).stat()
+        except FileNotFoundError:
+            return False
+        revision = info.st_ino, info.st_mtime_ns
+        if revision != idle:
+            if fast_job.active(root):
+                return True
+            idle = revision
+        return False
+
+    try:
+        with fast_job.lock(root, fast_job.SOURCE_LOCK):
+            if fast_job.active(root):
+                return paused
+            result = synchronize(root, notify, stop)
+            return paused if fast_job.active(root) else result
+    except fast_job.engine.Problem:
+        return "Automatische Quellenprüfung bereits belegt"
 
 
 def synchronize(root, notify, cancelled=lambda: False):
