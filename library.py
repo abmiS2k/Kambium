@@ -93,6 +93,7 @@ def ingest(
     automatic=False,
     prepared=None,
     metrics=None,
+    check=lambda: None,
 ):
     path = Path(path).absolute()
     if source is not None:
@@ -191,6 +192,7 @@ def ingest(
                     "update placement set folder=? where doc=? and manual=0",
                     (target, key),
                 )
+            check()
             if (keep or image_data) and not local.exists():
                 tmp = Path(temp) / "source.pdf"
                 if image_data:
@@ -219,6 +221,7 @@ def ingest(
                 db.execute("delete from pages where doc=?", (previous,))
                 db.execute("delete from placement where doc=?", (previous,))
                 db.execute("delete from documents where id=?", (previous,))
+            check()
         return not bool(exists)
     finally:
         db.close()

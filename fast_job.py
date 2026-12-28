@@ -20,6 +20,7 @@ from semantic_index import Index
 CONFIG = "llama-batch.json"
 STATE = "llama-progress.json"
 STOP = "llama-pause"
+SOURCE_LOCK = "automatic-sources.lock"
 ACTIVE = {"Start", "Indexierung", "Analyse", "Vernetzung"}
 
 
@@ -62,6 +63,22 @@ def status(root):
         "configured": bool(read(root, CONFIG)),
         **metrics.snapshot(data, time.time()),
     }
+
+
+def active(root):
+    return status(root)["phase"] in ACTIVE
+
+
+def wait_for_sources(root, check):
+    # Start is already visible. Let any automatic import roll back its current
+    # document and shut down the OCR pool before opening the analysis index.
+    while True:
+        check()
+        try:
+            with lock(root, SOURCE_LOCK):
+                return
+        except engine.Problem:
+            time.sleep(0.15)
 
 
 def command(root, action, limit=None, scope="open"):
@@ -224,7 +241,7 @@ def worker(root, run):
             )
 
         try:
-            check()
+            wait_for_sources(root, check)
             with closing(connect(root)) as db:
                 page_index(db)
                 state.setdefault("task", run)
