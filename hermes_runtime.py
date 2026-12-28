@@ -20,6 +20,26 @@ class RuntimeIssue(ValueError):
 class Rejected(RuntimeIssue):
     """The completion endpoint rejected the input, not a discovery failure."""
 
+    category = "Unbekannt"
+
+    @classmethod
+    def from_response(cls, response):
+        error = cls("HTTP 422 · Anfrage abgelehnt")
+        try:
+            body = response.read(4096).lower()
+        except (OSError, http.client.HTTPException):
+            return error
+        for category, markers in (
+            ("Kontextlänge", (b"context_length_exceeded", b"context length", b"context window")),
+            ("Bildformat", (b"invalid_image", b"invalid image", b"unsupported image")),
+            ("Bildunterstützung", (b"does not support images", b"vision not supported")),
+            ("Antwortformat", (b"response_format", b"json_schema")),
+        ):
+            if any(marker in body for marker in markers):
+                error.category = category
+                break
+        return error
+
 
 class Unavailable(RuntimeIssue):
     pass
@@ -213,7 +233,7 @@ def exchange(endpoint, route, data=None, check=None):
                 f"Hermes-Runtime · HTTP {response.status}. Router und Modell prüfen."
             )
         if response.status == 422 and data is not None:
-            raise Rejected("HTTP 422 · Anfrage abgelehnt")
+            raise Rejected.from_response(response)
         if response.status != 200:
             raise RuntimeIssue(
                 f"Hermes-Runtime · HTTP {response.status}. Modell, Bildunterstützung und Kontext prüfen."
