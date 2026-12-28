@@ -261,6 +261,8 @@ Die automatische Erkennung prüft Formelzeichen, Kürzel und bekannte Grössen w
 
 Geeignet sind einzeilige Gleichungen wie `V = l * b * h` mit einer Zielgrösse links und bis zu acht Eingabegrössen rechts. Unterstützt werden die vier Grundrechenarten, Klammern, Quadrat, Kubik, pi und sqrt(). Für Brüche braucht es einen Schrägstrich und bei zusammengesetzten Nennern Klammern. Mehrzeilige Brüche, Tabellen und komplex gesetzte Formeln können fehlen. Bei Abweichungen gilt das Original.
 
+Für Produkte funktionieren unter anderem `×`, `·`, `⋅`, `∙` und `*`. Beispiele sind `m = ρ ⋅ V`, `ΔT = T₂ − T₁` und `A = πr²`. Schreibe Indizes als `F₁` oder `F_1`. `F1` bleibt eine eigene Grösse. Für Buchstaben ohne tiefgestelltes Zeichen verwende den Unterstrich, etwa `v_c`. Im Screenshot-Dialog kannst du über «Zeichen einfügen» die Erkennung korrigieren. Prüfe insbesondere, ob die Texterkennung Indizes und Exponenten erhalten hat.
+
 Links stehen Titel und Grundformel. Auch nach dem Dateinamen kannst du suchen. Bei PDF-Formeln zeigt Kambium über «Originalseite öffnen» den Ausschnitt der Fundstelle, sofern der Ausdruck den erfassten Textpositionen zugeordnet werden kann.
 
 Jede Eingabe und das Ergebnis haben genau eine Einheitenauswahl. Grundformeln und bekannte Zeitformeln bieten passende Einheiten an. Für die Vorgabezeit ergeben 60 s Rüstzeit und 120 min Ausführungszeit zusammen 121 min. Bei anderen Quellenformeln musst du alle Einheiten wählen. Fehlende oder unvereinbare Einheiten sperren die Ausgabe.

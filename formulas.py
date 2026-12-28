@@ -8,6 +8,8 @@ from contextlib import closing
 from decimal import Decimal, localcontext
 from fractions import Fraction
 
+from formula_notation import normalize
+
 STARTERS = [
     ("Plattenfläche", "A = l * b", "m²", ["Länge (m)", "Breite (m)"]),
     ("Holzvolumen", "V = l * b * h", "m³", ["Länge (m)", "Breite (m)", "Dicke (m)"]),
@@ -49,21 +51,14 @@ NAME = r"[^\W\d_]\w{0,15}"
 
 
 def parse(line):
-    if len(line) > 180 or not line.isprintable():
+    if len(line) > 180 or any(
+        not c.isprintable() and c not in "\t\u00a0\u2009\u202f" for c in line
+    ):
         raise ValueError
-    line = (
-        line.replace("·", "*")
-        .replace("×", "*")
-        .replace("÷", "/")
-        .replace("−", "-")
-        .replace("^", "**")
-        .replace("²", "**2")
-        .replace("³", "**3")
-        .replace("π", "pi")
-        .replace("√(", "sqrt(")
-    )
-    line = re.sub(r"(?<=\d),(?=\d)", ".", line)
-    line = re.sub(r"(?<=[\w)])\s+[xX]\s+(?=[\w(])", " * ", line)
+    line = normalize(re.sub(r"\s+", " ", line))
+    # Python treats 2_1 as 21. An index must belong to a symbol.
+    if re.search(r"\b\d+_", line):
+        raise ValueError
     lhs, sep, rhs = line.partition("=")
     lhs = lhs.strip()
     if not sep or not re.fullmatch(NAME, lhs) or lhs in ("pi", "sqrt") or "#" in rhs:
@@ -179,7 +174,7 @@ def symbol(name):
     ):
         return True
     return bool(
-        re.fullmatch(r"(?:[^\W\d_]|[A-Z]{2,4})(?:[0-9]{1,3}|_[^_]{1,8})?", name)
+        re.fullmatch(r"(?:Δ?[^\W\d_]|[A-Z]{2,4})(?:[0-9]{1,3}|_[^_]{1,8})?", name)
     )
 
 
@@ -198,7 +193,7 @@ def mathematical(line):
 def candidates(text):
     found = set()
     for line in text.splitlines():
-        if "=" not in line or len(line) > 300:
+        if len(line) > 300 or not ("=" in line or "＝" in line):
             continue
         line = line.rsplit(":", 1)[-1].strip()
         try:
