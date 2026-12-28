@@ -6,6 +6,10 @@ Kambium ist eine lokale PDF-Bibliothek für Unterrichtsunterlagen, Normen und ha
 
 [Design und Komponenten](docs/Komponenten.md) · [Entwicklung und Freigabe](CONTRIBUTING.md)
 
+## Neu in 0.37.0
+
+Hermes zeigt nach dem Durchgang, wie viele Seiten gespeichert wurden und welche einen neuen Versuch benötigen. Die Laufdetails lassen sich nach HTTP-422-Fehlern durchsuchen. Während einer Analyse pausiert die automatische Quellenprüfung mit OCR. Der [Fachrechner](docs/Handbuch.md#fachrechner) erkennt weitere mathematische Zeichen und bietet beim Einlesen von Screenshots eine Zeichenauswahl.
+
 ## Neu in 0.36.1
 
 Bei HTTP 422 stellt die Hermes-Schnellanalyse einzelne abgelehnte Seiten zurück und bearbeitet die übrigen weiter. Nach der Vernetzung kannst du gezielt die zurückgestellten Seiten erneut versuchen. [Anleitung](docs/Handbuch.md#schnellanalyse-und-wissensnetz)
